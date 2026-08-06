@@ -1,0 +1,126 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  --ink: #0d0e12;
+  --ivory: #f4f1ea;
+  --paper: #e7e3da;
+  --cobalt: #4c5cff;
+  --warm-grey: #b8b5ae;
+}
+
+* { border-color: rgb(13 14 18 / 0.14); }
+html { background: var(--ivory); }
+body { min-width: 320px; }
+::selection { background: var(--cobalt); color: white; }
+
+section[id] { scroll-margin-top: 4.5rem; }
+
+:where(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--cobalt);
+  outline-offset: 3px;
+}
+
+.brand-wordmark {
+  color: currentColor;
+  font-family: var(--font-instrument-sans), sans-serif;
+  font-weight: 650;
+  letter-spacing: -0.055em;
+}
+
+.brand-wordmark span { color: var(--cobalt); }
+
+.editorial-container {
+  width: min(100% - 2.5rem, 1240px);
+  margin-inline: auto;
+}
+
+.eyebrow {
+  color: currentColor;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.section-title {
+  color: currentColor;
+  font-family: var(--font-instrument-sans), sans-serif;
+  font-size: clamp(2rem, 3.8vw, 3.5rem);
+  font-weight: 560;
+  letter-spacing: -0.055em;
+  line-height: 1;
+}
+
+.editorial-rule { border-color: rgb(13 14 18 / 0.18); }
+.editorial-rule-dark { border-color: rgb(244 241 234 / 0.18); }
+
+.field-label {
+  display: grid;
+  gap: 0.5rem;
+  color: rgb(13 14 18 / 0.68);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.field {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid rgb(13 14 18 / 0.32);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  padding: 0.65rem 0;
+  font-size: 0.95rem;
+  outline: none;
+  transition: border-color 180ms ease;
+}
+
+.field:focus { border-color: var(--cobalt); box-shadow: 0 1px 0 var(--cobalt); }
+.field::placeholder { color: rgb(13 14 18 / 0.4); }
+
+.project-media {
+  clip-path: inset(0 0 0 0);
+  isolation: isolate;
+}
+
+.project-media::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.18) 50%, transparent 70%);
+  transform: translateX(-120%);
+  transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.group:hover .project-media::after { transform: translateX(120%); }
+
+.kinetic-line {
+  background: linear-gradient(90deg, var(--cobalt) 0 18%, rgb(244 241 234 / 0.22) 18% 100%);
+  background-size: 180% 100%;
+  animation: line-shift 8s ease-in-out infinite alternate;
+}
+
+@keyframes line-shift {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
+}
+
+@media (min-width: 640px) {
+  .editorial-container { width: min(100% - 4rem, 1240px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
