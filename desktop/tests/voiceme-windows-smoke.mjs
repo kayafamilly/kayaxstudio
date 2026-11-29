@@ -21,6 +21,8 @@ const operations = [];
 const downloads = [];
 const servedAssets = new Map();
 const fixture = process.env.KAYAX_VOICEME_TEST_MODEL_DIR || process.env.KAYAX_VOICEME_TEST_PRESET;
+// Windows profiles on slower volumes can take longer to write the 227 MB model and runtime.
+const installationTimeout = 240_000;
 const cloneReference = process.env.KAYAX_VOICEME_TEST_REFERENCE_WAV;
 const archive = process.env.KAYAX_VOICEME_TEST_RUNTIME_ZIP;
 let rejectFirstDownload = true;
@@ -110,7 +112,7 @@ try {
   console.log("The failed download leaves VoiceMe uninstalled and does not reserve the guest trial.");
   if (fixture) {
     await install.click();
-    await open.waitFor({ timeout: 90_000 });
+    await open.waitFor({ timeout: installationTimeout });
     const opened = desktop.waitForEvent("window");
     await open.click();
     const page = await opened;
@@ -184,7 +186,7 @@ try {
     assert.ok((await stat(voicePaths.profile)).size > 0);
     await store.locator("#store-tab").click();
     await install.click();
-    await open.waitFor({ timeout: 90_000 });
+    await open.waitFor({ timeout: installationTimeout });
     await store.locator("#library-tab").click();
     await uninstall(true);
     await assert.rejects(stat(voicePaths.profile), { code: "ENOENT" });
