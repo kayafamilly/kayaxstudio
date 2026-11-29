@@ -40,7 +40,7 @@ app.whenReady().then(async()=>{
     await launchOneForAllVideo(root,root,bundle,()=>{});
     throw new Error('Modified ASAR was launched');
   } catch (error) {
-    if (error.message !== 'INVALID_PACKAGE') throw error;
+    if (error.message !== 'VIDEO_RUNTIME_INVALID') throw error;
   }
   process.send?.('Changing an already-verified ASAR invalidates the launch receipt');
   app.quit();

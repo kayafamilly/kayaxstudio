@@ -30,6 +30,7 @@ interface DesktopBridge {
   action(action: "install", id: string, locale: Locale): Promise<CatalogItem>;
   action(action: "open" | "account" | "site" | "project", id: string, locale: Locale): Promise<void>;
   action(action: "remove", id: string, locale: Locale, deleteVoice?: boolean): Promise<void>;
+  videoLaunchError(listener: (code: "VIDEO_RUNTIME_INVALID" | "VIDEO_START_FAILED") => void): () => void;
   progress(listener: (event: { id: string; value: number }) => void): () => void;
 }
 

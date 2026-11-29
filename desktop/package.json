@@ -22,6 +22,7 @@
     "dist:release": "npm run dist -- --config.forceCodeSigning=true",
     "test": "node --test tests/packages.test.mjs tests/voiceme.test.mjs",
     "test:windows": "npm run build:renderer && node tests/windows-smoke.mjs",
+    "test:oneforallvideo:windows": "npm run build:renderer && node tests/oneforallvideo-cold-windows-smoke.mjs",
     "test:voiceme:windows": "npm run build:renderer && node tests/voiceme-windows-smoke.mjs"
   },
   "devDependencies": {

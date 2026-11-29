@@ -50,7 +50,7 @@ function Icon({ name }: { name: keyof typeof paths }) {
   return <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]} /></svg>;
 }
 
-type Operation = { command: Command; progress: number };
+type Operation = { command: Command; progress?: number };
 type Notice = { message: string; error?: boolean };
 const { kaya } = window;
 
@@ -105,10 +105,14 @@ function App() {
   useEffect(() => {
     void refresh();
     void kaya.action("installed").then((items) => setLibrary(items.map(storeBranding))).catch(() => {});
-    return kaya.progress(({ id, value }) => setOperations((state) => state[id]?.command === "install"
-      ? { ...state, [id]: { command: "install", progress: Math.round(Math.max(0, Math.min(1, value)) * 100) } }
+    return kaya.progress(({ id, value }) => setOperations((state) => state[id]
+      ? { ...state, [id]: { ...state[id], progress: Math.round(Math.max(0, Math.min(1, value)) * 100) } }
       : state));
   }, []);
+
+  useEffect(() => kaya.videoLaunchError(code => {
+    setNotice({ message: code === "VIDEO_RUNTIME_INVALID" ? t.videoRuntimeInvalid : t.videoStartFailed, error: true });
+  }), [t]);
 
   function setLanguage(language: Locale) {
     setLocale(language);
@@ -204,7 +208,7 @@ function App() {
   async function run(command: Command, item: CatalogItem, trigger?: HTMLElement, deleteVoice = false) {
     if (active.current.has(item.id)) return;
     active.current.add(item.id);
-    setOperations((state) => ({ ...state, [item.id]: { command, progress: 0 } }));
+    setOperations((state) => ({ ...state, [item.id]: { command, progress: command === "install" ? 0 : undefined } }));
     setNotice(undefined);
     try {
       if (command === "install") {
@@ -220,13 +224,13 @@ function App() {
         }
       }
     } catch (error) {
-      const code = String(error).match(/\b(ACCOUNT_REQUIRED|API_KEY_REQUIRED|SIGN_IN_REQUIRED|TRIAL_RESERVED|ACCESS_UNAVAILABLE|ENGINE_UPDATE_REQUIRED|VOICEME_INSTALL_FAILED|VOICEME_CLOSE_FIRST|VIDEO_DOWNLOAD_FAILED|UNSUPPORTED_PLATFORM|APP_BUSY)\b/)?.[0];
+      const code = String(error).match(/\b(ACCOUNT_REQUIRED|API_KEY_REQUIRED|SIGN_IN_REQUIRED|TRIAL_RESERVED|ACCESS_UNAVAILABLE|ENGINE_UPDATE_REQUIRED|VOICEME_INSTALL_FAILED|VOICEME_CLOSE_FIRST|VIDEO_DOWNLOAD_FAILED|VIDEO_RUNTIME_INVALID|VIDEO_START_FAILED|UNSUPPORTED_PLATFORM|APP_BUSY)\b/)?.[0];
       const errors: Record<string, string> = {
         ACCOUNT_REQUIRED: item.id === "voiceme" ? t.voiceMeTrialEnded : t.trialEnded,
         API_KEY_REQUIRED: t.keyRequired, SIGN_IN_REQUIRED: t.verifyEmail, TRIAL_RESERVED: t.trialReserved,
         ACCESS_UNAVAILABLE: t.accessUnavailable, ENGINE_UPDATE_REQUIRED: t.incompatible,
         VOICEME_INSTALL_FAILED: t.voiceMeInstallFailed, VOICEME_CLOSE_FIRST: t.voiceMeCloseFirst,
-        VIDEO_DOWNLOAD_FAILED: t.videoRetry,
+        VIDEO_DOWNLOAD_FAILED: t.videoRetry, VIDEO_RUNTIME_INVALID: t.videoRuntimeInvalid, VIDEO_START_FAILED: t.videoStartFailed,
         UNSUPPORTED_PLATFORM: item.id === "voiceme" ? t.voiceMeUnsupported : t.windowsRequired, APP_BUSY: ui.actionBusy,
       };
       setNotice({ message: code ? errors[code] : t.failed, error: true });
@@ -251,11 +255,14 @@ function App() {
     const operation = operations[item.id];
     const open = installed && !updating && (view === "library" || installed.version === item.version || offline);
     const label = open ? t.open : installed ? t.update : t.install;
-    const shown = operation?.command === "open" ? t.opening : operation?.command === "remove" ? ui.removing : operation ? `${t.busy} ${operation.progress}%` : label;
+    const verifying = operation?.command === "open" && operation.progress !== undefined && operation.progress < 100;
+    const shown = verifying ? `${t.videoVerifying} · ${operation.progress} %`
+      : operation?.command === "open" ? t.opening : operation?.command === "remove" ? ui.removing
+      : operation ? `${t.busy} ${operation.progress ?? 0}%` : label;
     return <div className="action">
       <Button id={id} label={shown} variant="primary" size="sm" data-control={updating ? "update" : "primary"} isDisabled={Boolean(operation || (!open && offline))}
         onClick={(event) => void run(open ? "open" : "install", item, event.currentTarget)} />
-      {operation?.command === "install" && <ProgressBar label={`${t.busy} ${item.name[locale]}`} value={operation.progress} max={100} isLabelHidden />}
+      {operation?.command === "install" && <ProgressBar label={`${t.busy} ${item.name[locale]}`} value={operation.progress ?? 0} max={100} isLabelHidden />}
     </div>;
   }
 

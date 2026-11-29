@@ -24,6 +24,7 @@ const windows = new Map();
 const busy = new Set();
 const localAgents = new Map();
 let oneForAllVideoProcess;
+let pendingVideoLaunchError;
 const oneForAllVideoRuntime = () => join(app.getPath("userData"), "runtimes", oneForAllVideoId);
 
 async function relayOneForAllVideo(child, message, locale) {
@@ -243,7 +244,12 @@ function showAccount(locale, parent = storeWindow, fromVoiceMe = false) {
   void accountWindow.loadURL(`${source}/${language}/account?mode=login&from=${fromVoiceMe ? "voiceme" : "desktop"}`);
 }
 
-async function openAgent(id, locale) {
+function reportVideoLaunchError(code) {
+  pendingVideoLaunchError = code;
+  if (storeWindow && !storeWindow.isDestroyed()) storeWindow.webContents.send("store:video-launch-error");
+}
+
+async function openAgent(id, locale, progress) {
   if (windows.has(id)) {
     const window = windows.get(id);
     if (window.isMinimized()) window.restore();
@@ -258,10 +264,11 @@ async function openAgent(id, locale) {
     const profile = join(app.getPath("userData"), "agent-profiles", oneForAllVideoId);
     await mkdir(profile, { recursive: true });
     const child = await launchOneForAllVideo(oneForAllVideoRuntime(), profile, bundle,
-      (message, sender) => void relayOneForAllVideo(sender, message, locale));
+      (message, sender) => void relayOneForAllVideo(sender, message, locale), progress);
     oneForAllVideoProcess = child;
-    child.once("exit", () => {
+    child.once("exit", (code) => {
       if (oneForAllVideoProcess === child) oneForAllVideoProcess = undefined;
+      if (code !== null && code !== 0) reportVideoLaunchError("VIDEO_START_FAILED");
       if (BrowserWindow.getAllWindows().length === 0) app.quit();
     });
     return;
@@ -368,6 +375,11 @@ function registerCommands() {
     if (event.sender !== storeWindow?.webContents || event.senderFrame?.parent || !event.senderFrame?.url.startsWith(storeOrigin + "/")) throw new Error("FORBIDDEN");
     if (action === "catalog") return store.catalog();
     if (action === "installed") return store.installed();
+    if (action === "video-launch-error") {
+      const code = pendingVideoLaunchError;
+      pendingVideoLaunchError = undefined;
+      return code;
+    }
     if (action === "account") return showAccount(locale, storeWindow, id === "voiceme");
     if (action === "site") return shell.openExternal(`${site}/${locale === "en" ? "en" : "fr"}/desktop`);
     if (action === "project") {
@@ -376,13 +388,17 @@ function registerCommands() {
     }
     if (typeof id !== "string" || !idPattern.test(id) || busy.has(id)) throw new Error("APP_BUSY");
     busy.add(id);
+    let previousPercent = -1;
+    const publishProgress = (value) => {
+      const percent = Math.floor(value * 100);
+      if (percent === previousPercent || event.sender.isDestroyed()) return;
+      previousPercent = percent;
+      event.sender.send("store:progress", { id, value: percent / 100 });
+    };
     try {
-      if (action === "open") return await openAgent(id, locale);
+      if (action === "open") return await openAgent(id, locale, publishProgress);
       if (action === "install") {
         const previous = await store.load(id).catch(() => null);
-        const publishProgress = (value) => {
-          if (!event.sender.isDestroyed()) event.sender.send("store:progress", { id, value });
-        };
         const item = await store.install(id, (value) => publishProgress(id === "voiceme" || id === oneForAllVideoId ? value * .05 : value), async (bundle) => {
           if (bundle.permissions.includes("oneforallvideo-local")) {
             if (oneForAllVideoProcess) throw new Error("APP_BUSY");
@@ -441,7 +457,10 @@ async function openFromArguments(args) {
   const locale = app.getLocale().startsWith("fr") ? "fr" : "en";
   busy.add(id);
   try { await openAgent(id, locale); }
-  catch (error) { if (accountErrors.has(error.message)) showAccount(locale, storeWindow, id === "voiceme"); }
+  catch (error) {
+    if (accountErrors.has(error.message)) showAccount(locale, storeWindow, id === "voiceme");
+    else if (id === oneForAllVideoId) reportVideoLaunchError(error.message === "VIDEO_RUNTIME_INVALID" ? error.message : "VIDEO_START_FAILED");
+  }
   finally { busy.delete(id); }
 }
 

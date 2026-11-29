@@ -69,30 +69,48 @@ async function checkRuntimeFile(path, file, previousStamp) {
   if (file.size <= 64 * 1024) {
     hash.update(await readFile(path));
   } else {
-    for await (const chunk of runtimeFs.createReadStream(path)) hash.update(chunk);
+    for await (const chunk of runtimeFs.createReadStream(path, { highWaterMark: 1024 * 1024 })) hash.update(chunk);
   }
   return hash.digest("hex") === file.sha256 && await runtimeStamp(path, file) === stamp ? stamp : null;
 }
 
-async function verify(directory, files) {
-  const tree = runtimeTree(directory, files);
-  for (const path of tree) if (!(await lstat(path).catch(() => null))?.isDirectory()) return false;
-  const allowed = new Set([...tree, ...Object.keys(files).map(name => join(directory, name))]);
-  for (const path of tree) {
-    const entries = await readdir(path);
-    if (entries.some(name => !allowed.has(join(path, name)))) return false;
+async function verify(directory, files, progress) {
+  if (!(await lstat(directory).catch(() => null))?.isDirectory()) return false;
+  const directories = new Set(runtimeTree(directory, files));
+  const remaining = new Set(Object.keys(files).map(name => join(directory, name)));
+  const queue = [directory];
+  while (queue.length) {
+    const batch = queue.splice(0, 16);
+    const results = await Promise.all(batch.map(async path => {
+      const entries = await readdir(path, { withFileTypes: true });
+      return entries.every(entry => {
+        const target = join(path, entry.name);
+        if (!entry.isDirectory()) return entry.isFile() && remaining.delete(target);
+        if (!directories.has(target)) return false;
+        queue.push(target);
+        return true;
+      });
+    }));
+    if (results.includes(false)) return false;
   }
+  if (remaining.size) return false;
+
   const entries = Object.entries(files);
   const prior = verifiedRuntime?.directory === directory ? verifiedRuntime.stamps : undefined;
   const stamps = new Map();
   let next = 0;
+  let checked = 0;
   let valid = true;
   await Promise.all(Array.from({ length: 6 }, async () => {
     while (valid && next < entries.length) {
       const [name, file] = entries[next++];
       const stamp = await checkRuntimeFile(join(directory, name), file, prior?.get(name));
-      if (stamp) stamps.set(name, stamp);
-      else valid = false;
+      if (!stamp) {
+        valid = false;
+        return;
+      }
+      stamps.set(name, stamp);
+      progress?.(++checked / entries.length);
     }
   }));
   if (valid) verifiedRuntime = { directory, stamps };
@@ -205,9 +223,14 @@ export async function removeOneForAllVideoRuntime(userData) {
   verifiedRuntime = undefined;
 }
 
-export async function launchOneForAllVideo(root, profile, bundle, receive) {
+export async function launchOneForAllVideo(root, profile, bundle, receive, progress) {
   const directory = runtimeDirectory(root, bundle);
-  if (!await verify(directory, oneForAllVideoFiles(bundle))) throw new Error("INVALID_PACKAGE");
+  progress?.(0);
+  const valid = await verify(directory, oneForAllVideoFiles(bundle), progress).catch(error => {
+    if (error.code === "ENOENT" || error.code === "ENOTDIR") return false;
+    throw new Error("VIDEO_START_FAILED", { cause: error });
+  });
+  if (!valid) throw new Error("VIDEO_RUNTIME_INVALID");
   const env = { ...process.env, KAYAX_ONEFORALLVIDEO: "1", KAYAX_ONEFORALLVIDEO_PROFILE: profile };
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.NODE_OPTIONS;
@@ -216,7 +239,7 @@ export async function launchOneForAllVideo(root, profile, bundle, receive) {
   });
   child.on("message", message => receive(message, child));
   await new Promise((resolve, reject) => {
-    child.once("error", reject);
+    child.once("error", () => reject(new Error("VIDEO_START_FAILED")));
     child.once("spawn", resolve);
   });
   return child;

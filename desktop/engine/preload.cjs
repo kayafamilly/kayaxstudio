@@ -10,6 +10,16 @@ function subscribe(event, listener) {
 if (context === "store") contextBridge.exposeInMainWorld("kaya", {
   action: (action, id, locale, deleteVoice) => ipcRenderer.invoke("store:action", action, id, locale, deleteVoice),
   progress: (listener) => subscribe("store:progress", listener),
+  videoLaunchError: (listener) => {
+    const consume = () => {
+      void ipcRenderer.invoke("store:action", "video-launch-error").then(code => {
+        if (code) listener(code);
+      }).catch(() => {});
+    };
+    const remove = subscribe("store:video-launch-error", consume);
+    consume();
+    return remove;
+  },
 });
 
 if (context === "vibetest") contextBridge.exposeInMainWorld("kayaAgent", {
