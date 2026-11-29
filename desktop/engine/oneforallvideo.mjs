@@ -9,7 +9,7 @@ import { downloadVerified } from "./voiceme-assets.mjs";
 // Electron exposes an ASAR archive as a virtual directory. Verify the bytes
 // that will be launched, including app.asar itself.
 const runtimeFs = process.versions.electron ? createRequire(import.meta.url)("original-fs") : fs;
-const { lstat, mkdir, readdir, realpath, rename, rm } = runtimeFs.promises;
+const { lstat, mkdir, readFile, readdir, realpath, rename, rm } = runtimeFs.promises;
 
 export const oneForAllVideoId = "oneforallvideo";
 const entry = "OneForAllVideo.exe";
@@ -59,7 +59,11 @@ async function matchesRuntimeFile(path, file) {
   });
   if (!stats?.isFile() || stats.size !== file.size) return false;
   const hash = createHash("sha256");
-  for await (const chunk of runtimeFs.createReadStream(path)) hash.update(chunk);
+  if (file.size <= 64 * 1024) {
+    hash.update(await readFile(path));
+  } else {
+    for await (const chunk of runtimeFs.createReadStream(path)) hash.update(chunk);
+  }
   return hash.digest("hex") === file.sha256;
 }
 
@@ -71,10 +75,16 @@ async function verify(directory, files) {
     const entries = await readdir(path);
     if (entries.some(name => !allowed.has(join(path, name)))) return false;
   }
-  for (const [name, file] of Object.entries(files)) {
-    if (!await matchesRuntimeFile(join(directory, name), file)) return false;
-  }
-  return true;
+  const entries = Object.entries(files);
+  let next = 0;
+  let valid = true;
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    while (valid && next < entries.length) {
+      const [name, file] = entries[next++];
+      if (!await matchesRuntimeFile(join(directory, name), file)) valid = false;
+    }
+  }));
+  return valid;
 }
 
 async function prepareStaging(root, staging, files) {
