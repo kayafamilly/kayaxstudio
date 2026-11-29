@@ -16,13 +16,34 @@ await writeFile(join(electronApp,'package.json'),JSON.stringify({name:'oneforall
 for(const name of ['oneforallvideo.mjs','voiceme-assets.mjs']) await cp(resolve('engine',name),join(electronApp,name));
 await writeFile(join(electronApp,'main.mjs'), `
 import { app } from 'electron';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { readdir } from 'node:fs/promises';
 import { installOneForAllVideo, launchOneForAllVideo } from './oneforallvideo.mjs';
 app.whenReady().then(async()=>{
   const root=process.env.ONEFORALL_ASAR_FOLDER;
   const bundle=JSON.parse(process.env.ONEFORALL_ASAR_BUNDLE);
   await installOneForAllVideo(root,bundle,process.env.ONEFORALL_ASAR_FEED,()=>{});
   const child=await launchOneForAllVideo(root,root,bundle,()=>{});
-  child.on('exit',()=>{process.send?.('ASAR verified by Electron and executable spawned');app.quit();});
+  await new Promise(resolve => child.on('exit', resolve));
+  process.send?.('ASAR verified by Electron and executable spawned');
+  const [version] = await readdir(root);
+  const originalFs = createRequire(import.meta.url)('original-fs');
+  const archive = await originalFs.promises.open(join(root, version, 'resources', 'app.asar'), 'r+');
+  try {
+    const byte = Buffer.alloc(1);
+    await archive.read(byte, 0, 1, 0);
+    byte[0] ^= 1;
+    await archive.write(byte, 0, 1, 0);
+  } finally { await archive.close(); }
+  try {
+    await launchOneForAllVideo(root,root,bundle,()=>{});
+    throw new Error('Modified ASAR was launched');
+  } catch (error) {
+    if (error.message !== 'INVALID_PACKAGE') throw error;
+  }
+  process.send?.('Changing an already-verified ASAR invalidates the launch receipt');
+  app.quit();
 }).catch(error=>{process.send?.(String(error));app.exit(1);});
 `);
 const files={
@@ -59,12 +80,10 @@ try{
   const code=await new Promise((resolve,reject)=>{child.once('exit',resolve);child.once('error',reject);});
   clearTimeout(timer);
   assert.equal(code,0,messages.join('\n'));
-  assert.deepEqual(messages,['ASAR verified by Electron and executable spawned']);
-  console.log(messages[0]);
+  assert.deepEqual(messages,['ASAR verified by Electron and executable spawned','Changing an already-verified ASAR invalidates the launch receipt']);
+  for (const message of messages) console.log(message);
 }finally{
   server.closeAllConnections();
   await new Promise(resolve=>server.close(resolve));
   if (dirname(temp) === testRoot) await rm(temp, { recursive: true, force: true });
 }
-
-

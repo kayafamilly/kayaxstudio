@@ -13,6 +13,7 @@ const { lstat, mkdir, readFile, readdir, realpath, rename, rm } = runtimeFs.prom
 
 export const oneForAllVideoId = "oneforallvideo";
 const entry = "OneForAllVideo.exe";
+let verifiedRuntime;
 const fileName = /^(?:[a-zA-Z0-9_+@.-][a-zA-Z0-9_+@. -]*\/)*[a-zA-Z0-9_+@.-][a-zA-Z0-9_+@. -]*$/;
 
 export function oneForAllVideoFiles(bundle) {
@@ -52,19 +53,25 @@ function runtimeTree(directory, files) {
   }))];
 }
 
-async function matchesRuntimeFile(path, file) {
-  const stats = await lstat(path).catch(error => {
+async function runtimeStamp(path, file) {
+  const stats = await lstat(path, { bigint: true }).catch(error => {
     if (error.code !== "ENOENT") throw error;
     return null;
   });
-  if (!stats?.isFile() || stats.size !== file.size) return false;
+  if (!stats?.isFile() || stats.size !== BigInt(file.size)) return null;
+  return [stats.dev, stats.ino, stats.ctimeNs, stats.mtimeNs, file.sha256].join(":");
+}
+
+async function checkRuntimeFile(path, file, previousStamp) {
+  const stamp = await runtimeStamp(path, file);
+  if (!stamp || stamp === previousStamp) return stamp;
   const hash = createHash("sha256");
   if (file.size <= 64 * 1024) {
     hash.update(await readFile(path));
   } else {
     for await (const chunk of runtimeFs.createReadStream(path)) hash.update(chunk);
   }
-  return hash.digest("hex") === file.sha256;
+  return hash.digest("hex") === file.sha256 && await runtimeStamp(path, file) === stamp ? stamp : null;
 }
 
 async function verify(directory, files) {
@@ -76,14 +83,19 @@ async function verify(directory, files) {
     if (entries.some(name => !allowed.has(join(path, name)))) return false;
   }
   const entries = Object.entries(files);
+  const prior = verifiedRuntime?.directory === directory ? verifiedRuntime.stamps : undefined;
+  const stamps = new Map();
   let next = 0;
   let valid = true;
   await Promise.all(Array.from({ length: 6 }, async () => {
     while (valid && next < entries.length) {
       const [name, file] = entries[next++];
-      if (!await matchesRuntimeFile(join(directory, name), file)) valid = false;
+      const stamp = await checkRuntimeFile(join(directory, name), file, prior?.get(name));
+      if (stamp) stamps.set(name, stamp);
+      else valid = false;
     }
   }));
+  if (valid) verifiedRuntime = { directory, stamps };
   return valid;
 }
 
@@ -136,6 +148,7 @@ export async function installOneForAllVideo(root, bundle, feed, progress) {
   const entries = Object.entries(files);
   const total = entries.reduce((sum, [, item]) => sum + item.size, 0);
   let downloaded = 0;
+  const stamps = new Map();
   await prepareStaging(root, staging, files);
   const workers = Array.from({ length: 6 }, async (_, start) => {
     try {
@@ -143,9 +156,13 @@ export async function installOneForAllVideo(root, bundle, feed, progress) {
         signal.throwIfAborted();
         const [name, file] = entries[index];
         const destination = join(staging, name);
-        if (!await matchesRuntimeFile(destination, file)) {
+        let stamp = await checkRuntimeFile(destination, file);
+        if (!stamp) {
           await downloadRuntimeFile(new URL(oneForAllVideoAssetPath(bundle, name, file), feed), destination, signal, file);
+          stamp = await runtimeStamp(destination, file);
+          if (!stamp) throw new Error("INVALID_PACKAGE");
         }
+        stamps.set(name, stamp);
         downloaded += file.size;
         progress(downloaded / Math.max(total, 1));
       }
@@ -159,6 +176,8 @@ export async function installOneForAllVideo(root, bundle, feed, progress) {
   // Only an invalid installation of this exact runtime can be replaced here.
   await rm(directory, { recursive: true, force: true });
   await rename(staging, directory);
+  // Reuse hashes only within this process and while Windows reports the same file identity and timestamps.
+  verifiedRuntime = { directory, stamps };
 }
 
 export async function removeOneForAllVideoRuntime(userData) {
@@ -172,6 +191,7 @@ export async function removeOneForAllVideoRuntime(userData) {
     throw error;
   }
   await rm(directory, { recursive: true, force: true });
+  verifiedRuntime = undefined;
 }
 
 export async function launchOneForAllVideo(root, profile, bundle, receive) {
