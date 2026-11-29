@@ -36,7 +36,7 @@ async function relayOneForAllVideo(child, message, locale) {
   try {
     const body = JSON.stringify(message.request);
     if (Buffer.byteLength(body) > 1_200_000) return reply(400);
-    const response = await accountSession.fetch(source + "/api/desktop/oneforallvideo", {
+    const response = await getAccountSession().fetch(source + "/api/desktop/oneforallvideo", {
       method: "POST", headers: { "Content-Type": "application/json" }, body,
       credentials: "include", useSessionCookies: true, redirect: "error",
       signal: AbortSignal.timeout(92_000),
@@ -71,7 +71,7 @@ async function callPrivatePdf(request, operation) {
   const body = limit ? await request.arrayBuffer() : undefined;
   if (body && body.byteLength > limit) return new Response(null, { status: 413 });
   try {
-    const response = await accountSession.fetch(`${source}/api/vibepdf/${operation}`, {
+    const response = await getAccountSession().fetch(`${source}/api/vibepdf/${operation}`, {
       method: request.method, body, headers: { "Content-Type": "application/json" },
       credentials: "include", useSessionCookies: true, redirect: "error",
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(240_000)]),
@@ -87,8 +87,24 @@ let storeWindow;
 let accountWindow;
 let store;
 let accountSession;
+let voiceCleanup;
 const voiceRoot = () => join(app.getPath("userData"), "voiceme");
 const voiceModelsFrom = (bundle) => readModelCatalog(Buffer.from(bundle.files["models.json"] || "", "base64").toString("utf8"));
+
+function getAccountSession() {
+  if (!accountSession) {
+    accountSession = session.fromPartition("persist:kayax-account");
+    accountSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
+    accountSession.setPermissionCheckHandler(() => false);
+    accountSession.on("will-download", (event) => event.preventDefault());
+  }
+  return accountSession;
+}
+
+function cleanVoiceJobs() {
+  return voiceCleanup ??= removeAbandonedVoiceMeJobs(voiceRoot())
+    .catch(() => console.warn("VoiceMe could not remove abandoned jobs."));
+}
 
 protocol.registerSchemesAsPrivileged([{ scheme, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
 app.setAppUserModelId("com.kayaxstudio.desktop");
@@ -134,7 +150,7 @@ let accessQueue = Promise.resolve();
 
 async function authorizeApp(appId, action) {
   const check = accessQueue.then(async () => {
-    const data = await accountSession.fetch(`${source}/api/desktop/access`, {
+    const data = await getAccountSession().fetch(`${source}/api/desktop/access`, {
       method: "POST", body: JSON.stringify({ appId, action }),
       headers: { "Content-Type": "application/json" },
       credentials: "include", useSessionCookies: true, redirect: "error",
@@ -159,7 +175,7 @@ async function callVibeTest(request, operation) {
       if (body.byteLength > limit) return apiError(413, "INVALID_INPUT");
       headers.set("Content-Type", request.headers.get("Content-Type") || "application/json");
     }
-    const response = await accountSession.fetch(`${source}/api/vibetest/${operation}`, {
+    const response = await getAccountSession().fetch(`${source}/api/vibetest/${operation}`, {
       method, headers, body, credentials: "include", redirect: "error", useSessionCookies: true,
       signal: AbortSignal.timeout(140000),
     });
@@ -174,7 +190,7 @@ async function callVibeTest(request, operation) {
 async function draftVoiceMe(value, signal) {
   if (!value || typeof value.prompt !== "string" || value.prompt.length > 3000 ||
       typeof value.sources !== "string" || value.sources.length > 8000) throw new Error("INVALID_INPUT");
-  const response = await accountSession.fetch(new URL("/api/desktop/voiceme/draft", draftOrigin).href, {
+  const response = await getAccountSession().fetch(new URL("/api/desktop/voiceme/draft", draftOrigin).href, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ prompt: value.prompt, language: value.language, seconds: value.seconds,
@@ -213,7 +229,10 @@ function showStore() {
   }, { preload, additionalArguments: ["--kayax-context=store"] }, false);
   protect(storeWindow, (url) => url.startsWith(storeOrigin + "/"));
   if (preview) storeWindow.on("page-title-updated", (event) => event.preventDefault());
-  storeWindow.once("ready-to-show", () => storeWindow.show());
+  storeWindow.once("ready-to-show", () => {
+    storeWindow.show();
+    void cleanVoiceJobs();
+  });
   void storeWindow.loadURL(storeOrigin + "/");
 }
 
@@ -224,7 +243,7 @@ function showAccount(locale, parent = storeWindow, fromVoiceMe = false) {
     const url = new URL(target);
     return url.origin === source && /^\/(?:fr|en)\/account(?:\/|$)/.test(url.pathname);
   };
-  const window = makeWindow({ width: 1000, height: 760, parent: parent?.isDestroyed() ? undefined : parent, title: "Compte kayaXstudio" }, { session: accountSession });
+  const window = makeWindow({ width: 1000, height: 760, parent: parent?.isDestroyed() ? undefined : parent, title: "Compte kayaXstudio" }, { session: getAccountSession() });
   accountWindow = window;
   protect(window, (url) => {
     const destination = new URL(url);
@@ -276,6 +295,7 @@ async function openAgent(id, locale, progress) {
   const pdf = bundle.permissions.includes("vibepdf-local");
   const voiceMe = bundle.permissions.includes("voiceme-local");
   const models = voiceMe ? voiceModelsFrom(bundle) : null;
+  if (voiceMe) await cleanVoiceJobs();
   if (!pdf && !voiceMe) await authorizeApp(id, "open");
   const title = pdf ? "AnythingPDF" : item.name[locale] || item.name.fr;
   const ses = session.fromPartition(`agent-${id}`);
@@ -374,6 +394,7 @@ function registerCommands() {
   ipcMain.handle("store:action", async (event, action, id, locale, deleteVoice = false) => {
     if (event.sender !== storeWindow?.webContents || event.senderFrame?.parent || !event.senderFrame?.url.startsWith(storeOrigin + "/")) throw new Error("FORBIDDEN");
     if (action === "catalog") return store.catalog();
+    if (action === "cached-catalog") return store.cachedCatalog();
     if (action === "installed") return store.installed();
     if (action === "video-launch-error") {
       const code = pendingVideoLaunchError;
@@ -468,13 +489,8 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   const ready = app.whenReady().then(async () => {
     Menu.setApplicationMenu(null);
-    accountSession = session.fromPartition("persist:kayax-account");
-    accountSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
-    accountSession.setPermissionCheckHandler(() => false);
-    accountSession.on("will-download", (event) => event.preventDefault());
     const publicKey = await readFile(join(root, "trust", "public.pem"), "utf8");
     store = new PackageStore(join(app.getPath("userData"), "packages"), feed, publicKey, app.getVersion());
-    await removeAbandonedVoiceMeJobs(voiceRoot()).catch(() => console.warn("VoiceMe could not remove abandoned jobs."));
     registerShell();
     registerCommands();
     showStore();

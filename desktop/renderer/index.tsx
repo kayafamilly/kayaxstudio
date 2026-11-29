@@ -86,10 +86,19 @@ function App() {
     setRemove(item);
   }
 
-  async function refresh() {
+  async function refresh(useCache = false) {
     if (refreshing.current) return;
     refreshing.current = true;
     setLoading(true);
+    let finished = false;
+    if (useCache) {
+      void kaya.action("cached-catalog").then((items) => {
+        if (!finished && items.length) {
+          setCatalog(items.map(storeBranding));
+          setOffline(true);
+        }
+      }).catch(() => {});
+    }
     try {
       const response = await kaya.action("catalog");
       setCatalog(response.apps.map(storeBranding));
@@ -97,13 +106,14 @@ function App() {
     } catch {
       setOffline(true);
     } finally {
+      finished = true;
       refreshing.current = false;
       setLoading(false);
     }
   }
 
   useEffect(() => {
-    void refresh();
+    void refresh(true);
     void kaya.action("installed").then((items) => setLibrary(items.map(storeBranding))).catch(() => {});
     return kaya.progress(({ id, value }) => setOperations((state) => state[id]
       ? { ...state, [id]: { ...state[id], progress: Math.round(Math.max(0, Math.min(1, value)) * 100) } }

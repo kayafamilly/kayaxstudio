@@ -123,6 +123,11 @@ export class PackageStore {
     this.engineVersion = engineVersion;
   }
 
+  cachedCatalog() {
+    return readFile(join(this.directory, "catalog.json"))
+      .then((raw) => readSignedCatalog(raw, this.publicKey)).catch(() => []);
+  }
+
   async catalog() {
     await mkdir(this.directory, { recursive: true });
     const cache = join(this.directory, "catalog.json");
@@ -132,8 +137,7 @@ export class PackageStore {
       await atomicWrite(cache, raw);
       return { apps, offline: false };
     } catch {
-      const apps = await readFile(cache).then((raw) => readSignedCatalog(raw, this.publicKey)).catch(() => []);
-      return { apps, offline: true };
+      return { apps: await this.cachedCatalog(), offline: true };
     }
   }
 

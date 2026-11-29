@@ -145,7 +145,9 @@ test("installs an independently produced agent, preserves it on failure, and rem
   const feed = `http://127.0.0.1:${server.address().port}/`;
   const store = new PackageStore(directory, feed, publicKey, "1.0.0");
   assert.deepEqual(await store.installed(), []);
+  assert.deepEqual(await store.cachedCatalog(), []);
   assert.deepEqual(await store.catalog(), { apps: [item], offline: false });
+  assert.deepEqual(await store.cachedCatalog(), [item]);
   await store.install(item.id, () => {});
   assert.deepEqual((await store.load(item.id)).bundle, bundle);
   servedBundle = Buffer.alloc(item.bytes, 1);
@@ -169,4 +171,6 @@ test("installs an independently produced agent, preserves it on failure, and rem
   assert.deepEqual((await store.load(item.id)).bundle, updated);
   await store.remove(item.id);
   assert.deepEqual(await store.installed(), []);
+  await writeFile(join(directory, "catalog.json"), "{}");
+  assert.deepEqual(await store.cachedCatalog(), []);
 });

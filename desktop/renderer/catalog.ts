@@ -26,6 +26,7 @@ export function storeBranding(item: CatalogItem): CatalogItem {
 
 interface DesktopBridge {
   action(action: "catalog"): Promise<{ apps: CatalogItem[]; offline: boolean }>;
+  action(action: "cached-catalog"): Promise<CatalogItem[]>;
   action(action: "installed"): Promise<CatalogItem[]>;
   action(action: "install", id: string, locale: Locale): Promise<CatalogItem>;
   action(action: "open" | "account" | "site" | "project", id: string, locale: Locale): Promise<void>;
