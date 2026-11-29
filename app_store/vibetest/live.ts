@@ -1,0 +1,461 @@
+import { GoogleGenAI, type LiveServerMessage, type Session } from "@google/genai";
+import type { TranscriptTurn } from "./types";
+
+type LiveEvents = {
+  onStatus: (status: "connecting" | "connected" | "reconnecting" | "failed") => void;
+  onTurn: (turn: TranscriptTurn) => void;
+  onLevel: (level: number) => void;
+  onFailure: (reason?: string) => void;
+  onComplete: () => void;
+};
+
+export type LiveModel = "gemini-3.8-live" | "gemini-3.1-flash-live-preview";
+const FALLBACK_MODEL: LiveModel = "gemini-3.1-flash-live-preview";
+
+function isQuotaError(value: unknown): boolean {
+  const message = value instanceof Error ? value.message : String(value || "");
+  return /429|RESOURCE_EXHAUSTED|quota|rate.limit/i.test(message);
+}
+
+function accessError(value: unknown): "API_KEY_REQUIRED" | "SIGN_IN_REQUIRED" | null {
+  const message = value instanceof Error ? value.message : String(value || "");
+  return message === "API_KEY_REQUIRED" || message === "SIGN_IN_REQUIRED" ? message : null;
+}
+
+function pcmBase64(samples: Float32Array, inputRate: number): string {
+  const ratio = inputRate / 16000;
+  const length = Math.floor(samples.length / ratio);
+  const bytes = new Uint8Array(length * 2);
+  const view = new DataView(bytes.buffer);
+  for (let i = 0; i < length; i += 1) {
+    const start = Math.floor(i * ratio);
+    const end = Math.min(samples.length, Math.floor((i + 1) * ratio));
+    let sum = 0;
+    for (let j = start; j < end; j += 1) sum += samples[j];
+    const sample = Math.max(-1, Math.min(1, sum / Math.max(1, end - start)));
+    view.setInt16(i * 2, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+  }
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary);
+}
+
+function mergeChunk(previous: string, incoming: string): string {
+  if (!previous) return incoming;
+  if (incoming === previous || previous.endsWith(incoming)) return previous;
+  if (incoming.startsWith(previous)) return incoming;
+  return `${previous}${incoming}`;
+}
+
+export class VibeTestLive {
+  private readonly lifetime = new AbortController();
+  private session: Session | null = null;
+  private audioContext: AudioContext | null = null;
+  private inputNode: AudioWorkletNode | null = null;
+  private sourceNode: MediaStreamAudioSourceNode | null = null;
+  private gainNode: GainNode | null = null;
+  private playback = new Set<AudioBufferSourceNode>();
+  private nextPlaybackTime = 0;
+  private handle: string | null = null;
+  private generation = 0;
+  private connected = false;
+  private reconnecting = false;
+  private quotaFailure = false;
+  private closed = false;
+  private goAwayTimer: number | null = null;
+  private goAwayDeadline = 0;
+  private transcript: TranscriptTurn[] = [];
+  private candidateChunk = "";
+  private recruiterChunk = "";
+  private finishRequested = false;
+  private finishReady = false;
+  private finishCallId: string | null = null;
+  private finishTimer: number | null = null;
+  private finishFallbackTimer: number | null = null;
+
+  constructor(
+    private token: string,
+    private model: LiveModel,
+    private readonly id: string,
+    private readonly recovery: string,
+    private readonly stream: MediaStream,
+    private readonly events: LiveEvents,
+    private readonly rolePlay = false,
+  ) {}
+
+  getTranscript(): TranscriptTurn[] {
+    const current = [...this.transcript];
+    if (this.candidateChunk.trim()) current.push({ speaker: "candidate", text: this.candidateChunk.trim() });
+    if (this.recruiterChunk.trim()) current.push({ speaker: "recruiter", text: this.recruiterChunk.trim() });
+    return current;
+  }
+
+  async start(): Promise<void> {
+    if (this.closed) return;
+    this.events.onStatus("connecting");
+    const context = this.audioContext = new AudioContext();
+    await context.resume();
+    if (this.closed) return;
+    await context.audioWorklet.addModule("/vibetest-mic-worklet.js");
+    if (this.closed) return;
+    this.sourceNode = context.createMediaStreamSource(this.stream);
+    this.inputNode = new AudioWorkletNode(context, "vibetest-mic");
+    this.gainNode = context.createGain();
+    this.gainNode.gain.value = 0;
+    this.sourceNode.connect(this.inputNode).connect(this.gainNode).connect(this.audioContext.destination);
+    this.inputNode.port.onmessage = (event: MessageEvent<Float32Array>) => {
+      if (!this.connected || !this.session || !this.audioContext) return;
+      const samples = event.data;
+      let power = 0;
+      for (let i = 0; i < samples.length; i += 8) power += samples[i] * samples[i];
+      this.events.onLevel(Math.min(1, Math.sqrt(power / (samples.length / 8)) * 5));
+      try {
+        this.session.sendRealtimeInput({ audio: { data: pcmBase64(samples, this.audioContext.sampleRate), mimeType: "audio/pcm;rate=16000" } });
+      } catch {
+        // A socket can close between the connection check and this audio chunk.
+      }
+    };
+    try {
+      await this.connect(this.token, this.model);
+    } catch (error) {
+      if (this.closed) return;
+      try {
+        this.token = await this.requestToken(false, FALLBACK_MODEL);
+        if (this.closed) return;
+        this.handle = null;
+        await this.connect(this.token, FALLBACK_MODEL);
+      } catch (fallbackError) {
+        if (this.closed) return;
+        if (accessError(fallbackError)) throw fallbackError;
+        if (this.quotaFailure || isQuotaError(error) || isQuotaError(fallbackError)) throw new Error("PROVIDER_QUOTA");
+        throw fallbackError;
+      }
+    }
+    if (this.closed) return;
+    this.sendPrompt(this.rolePlay ? "Begin the selected voice exercise now, in the assigned role and language." : this.model === FALLBACK_MODEL
+      ? "Start the interview with one question."
+      : "Please welcome the candidate and ask one opening question now, using the CV-to-role comparison in your instructions when the evidence supports it.");
+  }
+
+  private sendPrompt(text: string): void {
+    this.session?.sendClientContent({ turns: [{ role: "user", parts: [{ text }] }], turnComplete: true });
+  }
+
+  private async connect(token: string, model: LiveModel, handle?: string): Promise<void> {
+    if (this.closed) return;
+    const generation = ++this.generation;
+    const client = new GoogleGenAI({ apiKey: token, httpOptions: { apiVersion: model === FALLBACK_MODEL ? "v1alpha" : "v1beta" } });
+    let setupResolve: (() => void) | null = null;
+    let setupReject: ((error: Error) => void) | null = null;
+    const setup = new Promise<void>((resolve, reject) => { setupResolve = resolve; setupReject = reject; });
+    // WebSocket setup may fail before live.connect resolves and starts awaiting setup.
+    void setup.catch(() => {});
+    let rejectDeadline: ((error: Error) => void) | null = null;
+    const deadline = new Promise<never>((_, reject) => { rejectDeadline = reject; });
+    void deadline.catch(() => {});
+    const timeout = window.setTimeout(() => rejectDeadline?.(new Error("Live setup timed out")), 12_000);
+    let session: Session | null = null;
+    let abandoned = false;
+    let connectionError: Error | undefined;
+    try {
+      const pending = client.live.connect({
+        model,
+        config: handle ? { sessionResumption: { handle } } : {},
+        callbacks: {
+          onmessage: (message) => {
+            if (generation !== this.generation || this.closed) return;
+            if (message.setupComplete) setupResolve?.();
+            this.onMessage(message);
+          },
+          onerror: (event) => {
+            if (generation !== this.generation || this.closed) return;
+            if (isQuotaError(event?.message || event)) this.quotaFailure = true;
+            connectionError = new Error("Live connection failed");
+            setupReject?.(connectionError);
+            if (this.connected) void this.recover();
+          },
+          onclose: (event) => {
+            if (generation !== this.generation || this.closed) return;
+            if (isQuotaError(event?.reason)) this.quotaFailure = true;
+            const wasConnected = this.connected;
+            this.connected = false;
+            connectionError = new Error("Live connection closed");
+            setupReject?.(connectionError);
+            if (wasConnected) void this.recover();
+          },
+        },
+      });
+      void pending.then((lateSession) => {
+        if (abandoned || generation !== this.generation || this.closed) lateSession.close();
+      }).catch(() => {});
+      session = await Promise.race([pending, deadline]);
+      await Promise.race([setup, deadline]);
+      if (generation !== this.generation || this.closed) { session.close(); return; }
+      if (connectionError) throw connectionError;
+      this.session = session;
+      this.model = model;
+      this.connected = true;
+      this.quotaFailure = false;
+      this.events.onStatus("connected");
+    } catch (error) {
+      abandoned = true;
+      session?.close();
+      if (generation === this.generation) this.connected = false;
+      throw error;
+    } finally {
+      window.clearTimeout(timeout);
+    }
+  }
+
+  private onMessage(message: LiveServerMessage): void {
+    if (this.finishCallId && message.toolCallCancellation?.ids?.includes(this.finishCallId)) this.cancelNaturalFinish();
+    const finishCall = message.toolCall?.functionCalls?.find((call) => call.name === "finish_interview");
+    if (finishCall && this.session) {
+      const hasAnswer = this.getTranscript().some((turn) => turn.speaker === "candidate");
+      try {
+        this.session.sendToolResponse({ functionResponses: [{
+          id: finishCall.id, name: "finish_interview",
+          response: hasAnswer ? { output: "Interview complete." } : { error: "The candidate has not answered yet. Continue the interview." },
+        }] });
+      } catch { return; }
+      if (hasAnswer && !this.finishRequested) {
+        this.finishRequested = true;
+        this.finishCallId = finishCall.id || null;
+        this.finishFallbackTimer = window.setTimeout(() => {
+          this.finishFallbackTimer = null;
+          this.finishReady = true;
+          this.scheduleNaturalFinish();
+        }, 12_000);
+      }
+    }
+    const update = message.sessionResumptionUpdate;
+    if (update?.resumable && update.newHandle) this.handle = update.newHandle;
+    if (message.goAway) {
+      const seconds = Number.parseFloat(message.goAway.timeLeft || "");
+      const remaining = Number.isFinite(seconds) ? seconds * 1000 : 5_000;
+      this.goAwayDeadline = Date.now() + Math.max(1_000, remaining - 1_000);
+      if (this.goAwayTimer !== null) window.clearTimeout(this.goAwayTimer);
+      this.goAwayTimer = window.setTimeout(() => { this.goAwayTimer = null; void this.recover(); }, Math.max(1_000, remaining - 1_000));
+    }
+    const content = message.serverContent;
+    if (!content) return;
+    if (this.finishRequested && (content.interrupted || content.inputTranscription?.text)) this.cancelNaturalFinish();
+    if (content.inputTranscription?.text) this.candidateChunk = mergeChunk(this.candidateChunk, content.inputTranscription.text);
+    if (content.interrupted) {
+      // Gemini can attach the interrupted model's last audio/transcription to
+      // this very message. None of it should be played or carried into the
+      // next recruiter turn.
+      this.stopPlayback();
+      this.recruiterChunk = "";
+      if (content.inputTranscription?.finished && this.candidateChunk.trim()) {
+        this.addTurn("candidate", this.candidateChunk.trim());
+        this.candidateChunk = "";
+      }
+      if (this.goAwayTimer !== null) void this.recoverAfterPlayback();
+      return;
+    }
+    if (content.outputTranscription?.text) this.recruiterChunk = mergeChunk(this.recruiterChunk, content.outputTranscription.text);
+    if (content.inputTranscription?.finished && this.candidateChunk.trim()) {
+      this.addTurn("candidate", this.candidateChunk.trim());
+      this.candidateChunk = "";
+    }
+    if (content.outputTranscription?.finished && this.recruiterChunk.trim()) {
+      this.addTurn("recruiter", this.recruiterChunk.trim());
+      this.recruiterChunk = "";
+    }
+    for (const part of content.modelTurn?.parts || []) {
+      if (part.inlineData?.data) this.playAudio(part.inlineData.data, part.inlineData.mimeType || "audio/pcm;rate=24000");
+    }
+    if (content.turnComplete) {
+      this.flushTranscript();
+      if (this.finishRequested) {
+        this.finishReady = true;
+        if (this.finishFallbackTimer !== null) window.clearTimeout(this.finishFallbackTimer);
+        this.finishFallbackTimer = null;
+        this.scheduleNaturalFinish();
+      }
+      if (this.goAwayTimer !== null) void this.recoverAfterPlayback();
+    }
+  }
+
+  private cancelNaturalFinish(): void {
+    this.finishRequested = false;
+    this.finishReady = false;
+    this.finishCallId = null;
+    if (this.finishTimer !== null) window.clearTimeout(this.finishTimer);
+    if (this.finishFallbackTimer !== null) window.clearTimeout(this.finishFallbackTimer);
+    this.finishTimer = null;
+    this.finishFallbackTimer = null;
+  }
+
+  private scheduleNaturalFinish(): void {
+    if (!this.finishReady || this.closed) return;
+    if (this.finishTimer !== null) window.clearTimeout(this.finishTimer);
+    const audioRemaining = this.audioContext ? Math.max(0, (this.nextPlaybackTime - this.audioContext.currentTime) * 1000) : 0;
+    this.finishTimer = window.setTimeout(() => {
+      this.finishTimer = null;
+      if (!this.finishReady || this.closed) return;
+      if (this.playback.size) { this.scheduleNaturalFinish(); return; }
+      this.cancelNaturalFinish();
+      this.events.onComplete();
+    }, audioRemaining + 300);
+  }
+
+  private async recoverAfterPlayback(): Promise<void> {
+    if (this.goAwayTimer === null || this.closed) return;
+    const queuedMs = this.audioContext ? Math.max(0, (this.nextPlaybackTime - this.audioContext.currentTime) * 1000) : 0;
+    const waitMs = Math.min(queuedMs, Math.max(0, this.goAwayDeadline - Date.now()));
+    if (waitMs > 0) await new Promise((resolve) => window.setTimeout(resolve, waitMs));
+    if (!this.closed && this.goAwayTimer !== null) void this.recover();
+  }
+
+  private flushTranscript(): void {
+    if (this.candidateChunk.trim()) this.addTurn("candidate", this.candidateChunk.trim());
+    if (this.recruiterChunk.trim()) this.addTurn("recruiter", this.recruiterChunk.trim());
+    this.candidateChunk = "";
+    this.recruiterChunk = "";
+  }
+
+  private addTurn(speaker: TranscriptTurn["speaker"], text: string): void {
+    const turn = { speaker, text };
+    this.transcript.push(turn);
+    this.events.onTurn(turn);
+  }
+
+  private playAudio(base64: string, mimeType: string): void {
+    if (!this.audioContext || this.closed) return;
+    const match = mimeType.match(/rate=(\d+)/);
+    const rate = match ? Number(match[1]) : 24000;
+    const binary = atob(base64);
+    const view = new DataView(new ArrayBuffer(binary.length));
+    for (let i = 0; i < binary.length; i += 1) view.setUint8(i, binary.charCodeAt(i));
+    const samples = this.audioContext.createBuffer(1, Math.floor(binary.length / 2), rate);
+    const channel = samples.getChannelData(0);
+    for (let i = 0; i < channel.length; i += 1) channel[i] = view.getInt16(i * 2, true) / 32768;
+    const source = this.audioContext.createBufferSource();
+    source.buffer = samples;
+    source.connect(this.audioContext.destination);
+    const when = Math.max(this.audioContext.currentTime + 0.02, this.nextPlaybackTime);
+    source.start(when);
+    this.nextPlaybackTime = when + samples.duration;
+    source.onended = () => this.playback.delete(source);
+    this.playback.add(source);
+    if (this.finishReady) this.scheduleNaturalFinish();
+  }
+
+  private stopPlayback(): void {
+    for (const source of this.playback) { try { source.stop(); } catch {} }
+    this.playback.clear();
+    this.nextPlaybackTime = this.audioContext?.currentTime || 0;
+  }
+
+  private async requestToken(resume: boolean, model: LiveModel): Promise<string> {
+    const response = await fetch("/api/vibetest/reconnect", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: this.id, recovery: this.recovery, transcript: resume ? [] : this.reconnectTranscript(), resume, model }),
+      signal: AbortSignal.any([this.lifetime.signal, AbortSignal.timeout(15_000)]),
+    });
+    if (!response.ok) {
+      const payload = await response.json().catch(() => null) as { error?: string } | null;
+      throw new Error(payload?.error || "Fresh connection unavailable");
+    }
+    const payload = await response.json() as { token: string; model: LiveModel };
+    if (payload.model !== model || !payload.token) throw new Error("Invalid Live token response");
+    return payload.token;
+  }
+
+  private async recover(): Promise<void> {
+    if (this.closed || this.reconnecting || this.finishRequested) return;
+    if (this.goAwayTimer !== null) window.clearTimeout(this.goAwayTimer);
+    this.goAwayTimer = null;
+    this.reconnecting = true;
+    this.connected = false;
+    this.events.onStatus("reconnecting");
+    const previous = this.session;
+    this.session = null;
+    this.generation += 1;
+    previous?.close();
+    let quotaExceeded = this.quotaFailure;
+    let requiredAccess: "API_KEY_REQUIRED" | "SIGN_IN_REQUIRED" | null = null;
+    try {
+      if (this.handle) {
+        try {
+          this.token = await this.requestToken(true, this.model);
+          if (this.closed) return;
+          await this.connect(this.token, this.model, this.handle);
+          if (this.closed) return;
+          return;
+        } catch (error) {
+          if (isQuotaError(error) || this.quotaFailure) quotaExceeded = true;
+          requiredAccess = accessError(error) || requiredAccess;
+          // Resume handles can be rejected after a network interruption.
+        }
+      }
+      try {
+        this.token = await this.requestToken(false, this.model);
+        if (this.closed) return;
+        this.handle = null;
+        await this.connect(this.token, this.model);
+        if (this.closed) return;
+        this.sendPrompt(this.rolePlay ? "Continue the exercise in the assigned role from the previous conversation." : this.model === FALLBACK_MODEL ? "Continue the interview with one question." : "Please continue the interview from the previous conversation without repeating a question.");
+      } catch (error) {
+        if (isQuotaError(error) || this.quotaFailure) quotaExceeded = true;
+        requiredAccess = accessError(error) || requiredAccess;
+        if (this.model !== FALLBACK_MODEL) {
+          try {
+            this.token = await this.requestToken(false, FALLBACK_MODEL);
+            if (this.closed) return;
+            this.handle = null;
+            await this.connect(this.token, FALLBACK_MODEL);
+            if (this.closed) return;
+            this.sendPrompt(this.rolePlay ? "Continue the exercise in the assigned role." : "Continue the interview with one question.");
+            return;
+          } catch (fallbackError) {
+            if (isQuotaError(fallbackError) || this.quotaFailure) quotaExceeded = true;
+            requiredAccess = accessError(fallbackError) || requiredAccess;
+            // Both Live models are unavailable.
+          }
+        }
+        if (!this.closed) {
+          this.events.onStatus("failed");
+          this.events.onFailure(requiredAccess || (quotaExceeded ? "PROVIDER_QUOTA" : undefined));
+        }
+      }
+    } finally {
+      this.reconnecting = false;
+    }
+  }
+
+  private reconnectTranscript(): TranscriptTurn[] {
+    const tail: TranscriptTurn[] = [];
+    let length = 0;
+    for (const turn of this.getTranscript().slice(-40).reverse()) {
+      const text = turn.text.slice(0, 2000);
+      length += text.length;
+      if (length > 12_000) break;
+      tail.unshift({ ...turn, text });
+    }
+    return tail;
+  }
+
+  async close(): Promise<void> {
+    if (this.closed) return;
+    this.cancelNaturalFinish();
+    this.flushTranscript();
+    this.closed = true;
+    this.lifetime.abort();
+    if (this.goAwayTimer !== null) window.clearTimeout(this.goAwayTimer);
+    this.goAwayTimer = null;
+    this.generation += 1;
+    this.connected = false;
+    this.session?.close();
+    this.session = null;
+    this.stopPlayback();
+    this.inputNode?.disconnect();
+    this.sourceNode?.disconnect();
+    this.gainNode?.disconnect();
+    this.stream.getTracks().forEach((track) => track.stop());
+    await this.audioContext?.close();
+    this.audioContext = null;
+  }
+}
