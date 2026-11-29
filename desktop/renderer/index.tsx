@@ -259,12 +259,12 @@ function App() {
     </div>;
   }
 
-  function meta(item: CatalogItem) {
+  function displayDownloadSize(item: CatalogItem) {
     const bytes = downloadSize(item, locale);
     const gigabytes = bytes >= 1_000_000_000;
     const size = new Intl.NumberFormat(locale, { maximumFractionDigits: gigabytes ? 2 : 1 })
       .format(bytes / (gigabytes ? 1_000_000_000 : 1_000_000));
-    return `v${item.version} · ${size} ${gigabytes ? t.largeSize : t.size}`;
+    return `${size} ${gigabytes ? t.largeSize : t.size}`;
   }
 
   const inStore = view === "store";
@@ -301,6 +301,8 @@ function App() {
         <div className="card-category">{item.category[locale]}</div>
         <h3><button type="button" className="card-title" data-control="title" onClick={() => showDetail(item, anchor)}>{item.name[locale]}<Icon name="arrow" /></button></h3>
         <p className="card-description">{item.description[locale]}</p>
+        {inStore && !development && downloadSize(item, locale) >= 1_000_000_000 &&
+          <p className="card-download-size">{t.downloadSize(displayDownloadSize(item))}</p>}
         {development ? <div className="card-actions"><span className="development-status">{ui.development}</span>{webAction(item)}</div> : <div className="card-actions">
           {action(item)}
           {update && action(update, undefined, true)}
@@ -349,7 +351,7 @@ function App() {
                       <p className="detail-meta">{ui.developmentInfo}</p>
                       {webAction(detail)}
                     </> : <>
-                      <div className="detail-meta">{meta(detail)} {detailInstalled ? `· ${ui.installed}` : ""}</div>
+                      <div className="detail-meta">v{detail.version} · {displayDownloadSize(detail)} {detailInstalled ? `· ${ui.installed}` : ""}</div>
                       <div className="card-actions">{action(detail, "detail-action")}{detailUpdate && action(detailUpdate, undefined, true)}
                         {!inStore && <Button variant="ghost" size="sm" label={t.remove} isDisabled={Boolean(operations[detail.id])} onClick={() => confirmRemoval(detail)} />}</div>
                     </>}
