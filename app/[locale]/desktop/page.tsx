@@ -10,7 +10,7 @@ import { isLocale } from "@/lib/site";
 import styles from "./desktop.module.css";
 
 export const dynamic = "force-dynamic";
-const desktopVersions = ["1.7.3", "1.7.2", "1.7.1", "1.7.0", "1.6.1", "1.6.0", "1.5.0", "1.4.2"];
+const desktopVersions = ["1.7.4", "1.7.3", "1.7.2", "1.7.1", "1.7.0", "1.6.1", "1.6.0", "1.5.0", "1.4.2"];
 const installerName = (version: string) => `kayaXstudio-Desktop-${version}-Windows-x64.exe`;
 const downloads = "/downloads/desktop";
 
@@ -34,6 +34,7 @@ export default async function DesktopPage({ params }: { params: Promise<{ locale
   ).map((entry) => entry.then(() => true, () => false)));
   const desktopVersion = desktopVersions.find((_, index) => artifacts[index + 1]);
   const setup = desktopVersion ? installerName(desktopVersion) : null;
+  const screenshot = desktopVersion === "1.7.4" || desktopVersion === "1.7.3" ? "1.7.3" : "1.4.2";
   return <>
     <SiteHeader locale={locale} />
     <main>
@@ -51,7 +52,7 @@ export default async function DesktopPage({ params }: { params: Promise<{ locale
           </div>
           <figure className={styles.preview}>
             <div className={styles.screen}>
-              <Image src={`/desktop/app-store-${desktopVersion === "1.7.3" ? "1.7.3" : "1.4.2"}-${locale}.webp`} width={1600} height={desktopVersion === "1.7.3" ? 982 : 981} unoptimized loading="eager" className="h-auto w-full" alt={fr ? "Le catalogue kayaXstudio Desktop sous Windows." : "The kayaXstudio Desktop catalog on Windows."} />
+              <Image src={`/desktop/app-store-${screenshot}-${locale}.webp`} width={1600} height={screenshot === "1.7.3" ? 982 : 981} unoptimized loading="eager" className="h-auto w-full" alt={fr ? "Le catalogue kayaXstudio Desktop sous Windows." : "The kayaXstudio Desktop catalog on Windows."} />
             </div>
             <figcaption>{fr ? "Capture de kayaXstudio Desktop sous Windows" : "kayaXstudio Desktop on Windows"}</figcaption>
           </figure>

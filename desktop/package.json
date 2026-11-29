@@ -1,6 +1,6 @@
 {
   "name": "kayaxstudio-desktop",
-  "version": "1.7.3",
+  "version": "1.7.4",
   "description": "Le store et le moteur d’exécution des applications kayaXstudio.",
   "author": "kayaXstudio",
   "private": true,
