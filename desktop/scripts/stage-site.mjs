@@ -17,17 +17,29 @@ const destination = resolve(process.env.KAYAX_DESKTOP_STAGE_DIR || join(desktop,
 const publicKey = await readFile(join(desktop, "trust", "public.pem"));
 const installer = join(dist, setup);
 const publisher = process.env.KAYAX_DESKTOP_WINDOWS_SIGNER_THUMBPRINT?.replace(/\s/g, "").toUpperCase();
-if (process.platform !== "win32" || !/^[0-9A-F]{40}$/.test(publisher || "")) {
-  throw new Error("Stage on Windows with KAYAX_DESKTOP_WINDOWS_SIGNER_THUMBPRINT set to the publisher certificate.");
+const profileEku = process.env.KAYAX_DESKTOP_WINDOWS_ARTIFACT_SIGNING_EKU?.trim();
+const subject = process.env.KAYAX_DESKTOP_WINDOWS_SIGNER_SUBJECT?.trim();
+const certificatePin = /^[0-9A-F]{40}$/.test(publisher || "") && !profileEku && !subject;
+const azurePin = !publisher && Boolean(subject) && /^1\.3\.6\.1\.4\.1\.311\.97(?:\.\d+){4,}$/.test(profileEku || "");
+if (process.platform !== "win32" || !(certificatePin || azurePin)) {
+  throw new Error("Stage on Windows with either the approved certificate thumbprint or the approved Azure Public Trust profile EKU and signer subject.");
 }
 const windowsPowerShell = join(process.env.SystemRoot || "C:/Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
 const powerShellEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toLowerCase() !== "psmodulepath"));
 execFileSync(windowsPowerShell, ["-NoProfile", "-NonInteractive", "-Command", [
   "$ErrorActionPreference = 'Stop'",
   "$signature = Get-AuthenticodeSignature -LiteralPath $env:KAYAX_DESKTOP_STAGE_INSTALLER",
-  "if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Thumbprint -ne $env:KAYAX_DESKTOP_STAGE_PUBLISHER -or !$signature.TimeStamperCertificate) { throw ('Expected a trusted, timestamped kayaXstudio Authenticode signature. Windows status: ' + $signature.Status) }",
+  "if ($signature.Status -ne 'Valid' -or $signature.SignatureType -ne 'Authenticode' -or !$signature.TimeStamperCertificate) { throw ('Expected a trusted, timestamped Authenticode signature. Windows status: ' + $signature.Status) }",
+  "$signer = $signature.SignerCertificate",
+  "if ($env:KAYAX_DESKTOP_STAGE_PUBLISHER) { if ($signer.Thumbprint -ne $env:KAYAX_DESKTOP_STAGE_PUBLISHER) { throw 'Unexpected signing certificate.' } } else {",
+  "  $ekus = $signer.Extensions['2.5.29.37'].EnhancedKeyUsages | ForEach-Object { $_.Value }",
+  "  if ($signer.Subject -cne $env:KAYAX_DESKTOP_STAGE_SUBJECT -or $ekus -notcontains '1.3.6.1.4.1.311.97.1.0' -or $ekus -notcontains $env:KAYAX_DESKTOP_STAGE_PROFILE_EKU) { throw 'Unexpected signer or Azure Public Trust certificate profile.' }",
+  "}",
 ].join("\n")], {
-  env: { ...powerShellEnv, KAYAX_DESKTOP_STAGE_INSTALLER: installer, KAYAX_DESKTOP_STAGE_PUBLISHER: publisher },
+  env: {
+    ...powerShellEnv, KAYAX_DESKTOP_STAGE_INSTALLER: installer, KAYAX_DESKTOP_STAGE_PUBLISHER: publisher || "",
+    KAYAX_DESKTOP_STAGE_PROFILE_EKU: profileEku || "", KAYAX_DESKTOP_STAGE_SUBJECT: subject || "",
+  },
   stdio: "inherit", windowsHide: true,
 });
 const catalog = await readFile(join(release, "catalog.json"));

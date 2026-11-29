@@ -22,6 +22,10 @@ const customFolders = args.filter((arg) => !arg.startsWith("--"));
 const sources = customFolders.map((folder) => resolve(folder));
 const inheritArg = args.find((arg) => arg.startsWith("--inherit="));
 const inherit = inheritArg && resolve(inheritArg.slice("--inherit=".length));
+const appsOnly = args.includes("--apps-only");
+if (appsOnly && (!inherit || !args.includes("--no-default"))) {
+  throw new Error("--apps-only requires --inherit and --no-default.");
+}
 const videoRuntimeArg = args.find((arg) => arg.startsWith("--oneforallvideo-runtime="));
 const videoRuntime = videoRuntimeArg && resolve(videoRuntimeArg.slice("--oneforallvideo-runtime=".length));
 if (inherit === output) throw new Error("Use a separate output directory for an inherited release.");
@@ -74,12 +78,12 @@ function describeDownload(item, bundle) {
 for (const item of previous) {
   const raw = await readFile(join(inherit, item.package));
   const bundle = readBundle(raw, item);
-  describeDownload(item, bundle);
+  if (!appsOnly) describeDownload(item, bundle);
   await writeFile(join(output, item.package), raw);
-  if (bundle.permissions.includes("oneforallvideo-local")) {
+  if (!appsOnly && bundle.permissions.includes("oneforallvideo-local")) {
     await stageOneForAllVideoFiles(bundle, output, (name, file) => join(inherit, oneForAllVideoAssetPath(bundle, name, file)));
   }
-  if (bundle.permissions.includes("voiceme-local")) {
+  if (!appsOnly && bundle.permissions.includes("voiceme-local")) {
     const models = readModelCatalog(Buffer.from(bundle.files["models.json"], "base64").toString("utf8"));
     await stageModelAssets(models, (_language, name, descriptor) => join(inherit, modelAssetPath(name, descriptor)), output);
     await stageRuntimeAsset(join(inherit, modelAssetPath(runtimeArchive.name, runtimeArchive)), output);
@@ -102,6 +106,9 @@ for (const source of sources) {
     const order = compareVersion(version, existing.version);
     if (order === 0 && existing.sha256 === item.sha256) continue;
     if (order <= 0) throw new Error(`Increment the published version before replacing ${id} ${existing.version}.`);
+  }
+  if (appsOnly && bundle.permissions.some(permission => permission === "voiceme-local" || permission === "oneforallvideo-local")) {
+    throw new Error(`Use full staging when updating external runtime assets for ${id}.`);
   }
   if (bundle.permissions.includes("oneforallvideo-local")) {
     if (!videoRuntime) throw new Error("Provide --oneforallvideo-runtime=PORTABLE_WINDOWS_DIRECTORY.");
