@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import { createRequire } from "node:module";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { downloadVerified } from "./voiceme-assets.mjs";
 
@@ -103,23 +103,30 @@ async function prepareStaging(root, staging, files) {
   const allowedFiles = new Set(Object.keys(files).map(name => join(staging, name)));
   const tree = runtimeTree(staging, files);
   const allowedDirs = new Set(tree);
-  // Check parents before opening or creating any children in an earlier download.
-  for (const path of [root, ...tree]) {
-    await mkdir(path, { recursive: path === root }).catch(error => {
-      if (error.code !== "EEXIST") throw error;
-    });
-    if (!(await lstat(path)).isDirectory()) throw new Error("INVALID_PACKAGE");
-  }
-  for (const path of tree) {
+  await mkdir(root, { recursive: true });
+  if (!(await lstat(root)).isDirectory()) throw new Error("INVALID_PACKAGE");
+  const created = await mkdir(staging).then(() => true, error => {
+    if (error.code !== "EEXIST") throw error;
+    return false;
+  });
+  if (created) return;
+  if (!(await lstat(staging)).isDirectory()) throw new Error("INVALID_PACKAGE");
+
+  async function inspect(path) {
     for (const entry of await readdir(path, { withFileTypes: true })) {
       const target = join(path, entry.name);
-      if (entry.isDirectory() && allowedDirs.has(target) || entry.isFile() && allowedFiles.has(target)) continue;
+      if (entry.isDirectory() && allowedDirs.has(target)) {
+        await inspect(target);
+        continue;
+      }
+      if (entry.isFile() && allowedFiles.has(target)) continue;
       // An interrupted process can leave an unverified temporary download.
       const original = target.replace(/\.[0-9a-f-]{36}\.part$/i, "");
       if (entry.isFile() && original !== target && allowedFiles.has(original)) await rm(target);
       else throw new Error("INVALID_PACKAGE");
     }
   }
+  await inspect(staging);
 }
 
 async function downloadRuntimeFile(url, destination, signal, file) {
@@ -149,6 +156,7 @@ export async function installOneForAllVideo(root, bundle, feed, progress) {
   const total = entries.reduce((sum, [, item]) => sum + item.size, 0);
   let downloaded = 0;
   const stamps = new Map();
+  const directories = new Map();
   await prepareStaging(root, staging, files);
   const workers = Array.from({ length: 6 }, async (_, start) => {
     try {
@@ -158,6 +166,9 @@ export async function installOneForAllVideo(root, bundle, feed, progress) {
         const destination = join(staging, name);
         let stamp = await checkRuntimeFile(destination, file);
         if (!stamp) {
+          const parent = dirname(destination);
+          if (!directories.has(parent)) directories.set(parent, mkdir(parent, { recursive: true }));
+          await directories.get(parent);
           await downloadRuntimeFile(new URL(oneForAllVideoAssetPath(bundle, name, file), feed), destination, signal, file);
           stamp = await runtimeStamp(destination, file);
           if (!stamp) throw new Error("INVALID_PACKAGE");
