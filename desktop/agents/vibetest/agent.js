@@ -1,0 +1,441 @@
+import { VibeTestLive } from "../../../app_store/vibetest/live.ts";
+import { prepareFeedbackTranscript } from "../../../app_store/vibetest/feedback-transcript.ts";
+import { categories, pitchStages, socialScenarios, socialLevels } from "../../../app_store/vibetest/practice.ts";
+import { changeScene } from "../../ui/motion.js";
+
+const language = new URLSearchParams(location.search).get("lang") === "en" ? "en" : "fr";
+const fr = language === "fr";
+const t = fr ? {
+  account:"Compte et clé IA", prepare:"Préparer", interview:"Passer l’entretien", report:"Lire le bilan",
+  readyStep:"Prêt à démarrer", transcript:"Transcription", transcriptEmpty:"La conversation s’affichera ici au fil de l’entretien.",
+  setupTitle:"Préparez votre entretien", setupLead:"Indiquez le poste visé. TestMe adaptera les questions à votre candidature.",
+  guide:"Le déroulement",
+  guideRole:"Préparer", guideRoleCopy:"Renseignez le poste. Ajoutez un CV si vous voulez des questions sur votre parcours.",
+  guideTalk:"Passer l’entretien", guideTalkCopy:"Répondez à voix haute. La transcription apparaît au fil de l’échange.",
+  guideReview:"Relire le bilan", guideReviewCopy:"Repérez vos points forts et choisissez une réponse à retravailler.",
+  mode:"Comment renseigner le poste ?", manual:"Décrire le poste", url:"Utiliser le lien d’une offre", role:"Intitulé du poste",
+  jobDescription:"Description de l’offre (facultatif)", jobUrl:"Lien HTTPS de l’offre", language:"Langue de l’entretien", cv:"CV (facultatif)", cvFormat:"PDF, DOCX ou TXT",
+  cvNeedsText:"Ce PDF volumineux ne contient pas de texte lisible. Choisissez une version avec texte sélectionnable, un DOCX ou un TXT.",
+  privacy:"Le micro s’active au démarrage. L’entretien utilise Google Gemini en ligne. Les éléments de candidature servent à personnaliser les questions.",
+  prepareAction:"Préparer les questions", preparing:"Préparation en cours…", ready:"Prêt à vous entraîner ?", readyLead:"Le recruteur IA posera la première question. Vous pouvez terminer à tout moment.",
+  edit:"Modifier le poste", start:"Démarrer l’entretien", interviewTitle:"Entretien en direct", finish:"Terminer et voir le bilan",
+  reportTitle:"Votre bilan", restart:"Nouvel entretien", retry:"Réessayer le bilan", generating:"Analyse de vos réponses…",
+  reportBusy:"Gemini met trop de temps à répondre. Vous pouvez relancer le bilan de cet entretien.",
+  reportFailed:"Le bilan n’a pas pu être produit. Vous pouvez réessayer avec vos réponses actuelles.",
+  candidate:"Vous", recruiter:"Recruteur IA", strengths:"Points forts", improvements:"Axes d’amélioration", nextSteps:"Prochaines étapes",
+  connecting:"Connexion du micro et du recruteur…", connected:"Micro actif. Parlez naturellement.", reconnecting:"Reconnexion en cours…", failed:"Connexion interrompue.",
+  empty:"Il faut au moins une réponse pour produire un bilan.",
+  trial:"Le premier entretien est offert. Les suivants utilisent votre clé Google AI Studio.",
+  accountSet:"Votre accès IA est prêt.",
+  accountNeeded:"Votre essai est terminé. Ouvrez Compte et clé IA pour vous connecter et ajouter votre clé Google AI Studio.",
+  verify:"Validez votre email, puis reconnectez-vous dans Compte et clé IA.",
+  network:"La connexion au service a échoué. Vérifiez Internet et réessayez.",
+  invalid:"Vérifiez les champs et le format du CV, puis réessayez.",
+  jobError:"Cette offre est inaccessible. Collez sa description pour continuer.",
+  microphone:"Le micro est inaccessible. Vérifiez le périphérique et les autorisations microphone dans Windows.",
+  quota:"Le quota Google Gemini est atteint. Réessayez plus tard ou vérifiez votre clé.",
+  expired:"La session a expiré. Démarrez un nouvel entretien.",
+  generic:"TestMe est temporairement indisponible. Réessayez dans un instant.",
+} : {
+  account:"Account and AI key", prepare:"Prepare", interview:"Take the interview", report:"Read your review",
+  readyStep:"Ready", transcript:"Transcript", transcriptEmpty:"The conversation will appear here as the interview progresses.",
+  setupTitle:"Prepare for your interview", setupLead:"Tell TestMe what role you’re applying for so it can tailor its questions.",
+  guide:"What to expect",
+  guideRole:"Prepare", guideRoleCopy:"Enter the role. Add a résumé if you want questions about your experience.",
+  guideTalk:"Take the interview", guideTalkCopy:"Answer out loud and follow the transcript as it appears.",
+  guideReview:"Read your review", guideReviewCopy:"See what worked and choose an answer to improve.",
+  mode:"How would you like to add the role?", manual:"Describe the role", url:"Use a job posting link", role:"Job title",
+  jobDescription:"Job description (optional)", jobUrl:"HTTPS job posting link", language:"Interview language", cv:"Résumé (optional)", cvFormat:"PDF, DOCX or TXT",
+  cvNeedsText:"This large PDF has no readable text. Choose a PDF with selectable text, a DOCX or a TXT file.",
+  privacy:"The microphone turns on when you start. The interview uses Google Gemini online. Your application details help tailor the questions.",
+  prepareAction:"Prepare the questions", preparing:"Preparing your interview…", ready:"Ready to practise?", readyLead:"The AI recruiter will ask the first question. You can finish at any time.",
+  edit:"Edit the role", start:"Start interview", interviewTitle:"Live interview", finish:"Finish and see my review",
+  reportTitle:"Your review", restart:"New interview", retry:"Retry review", generating:"Reviewing your answers…",
+  reportBusy:"Gemini is taking too long to respond. You can retry the review for this interview.",
+  reportFailed:"The review could not be generated. You can try again with your current answers.",
+  candidate:"You", recruiter:"AI recruiter", strengths:"Strengths", improvements:"Areas to improve", nextSteps:"Next steps",
+  connecting:"Connecting the microphone and recruiter…", connected:"Microphone on. Speak naturally.", reconnecting:"Reconnecting…", failed:"Connection interrupted.",
+  empty:"Give at least one answer to get a review.",
+  trial:"Your first interview is free. Later interviews use your Google AI Studio key.",
+  accountSet:"Your AI access is ready.",
+  accountNeeded:"Your trial has ended. Open Account and AI key to sign in and add your Google AI Studio key.",
+  verify:"Verify your email, then sign in again through Account and AI key.",
+  network:"The service connection failed. Check your internet connection and try again.",
+  invalid:"Check the fields and the résumé format, then try again.",
+  jobError:"This posting is unavailable. Paste the job description to continue.",
+  microphone:"The microphone is unavailable. Check your device and microphone permissions in Windows.",
+  quota:"The Google Gemini quota has been reached. Try again later or check your key.",
+  expired:"This session expired. Start a new interview.",
+  generic:"TestMe is temporarily unavailable. Try again in a moment.",
+};
+Object.assign(t, fr ? {
+  chooseStep: "Choisir", chooseTitle: "Choisissez votre entraînement", chooseLead: "Pratiquez à voix haute et repartez avec des pistes concrètes.",
+  projectName: "Nom du projet", projectStage: "Stade du projet", projectSummary: "Décrivez votre projet",
+  projectHint: "Quel problème résolvez-vous, pour qui et avec quelle solution ? Ajoutez les premiers résultats si vous en avez.",
+  scenario: "Situation", difficulty: "Difficulté", context: "Contexte personnel (facultatif)",
+  otherCategory: "Choisir un autre agent", replay: "Rejouer la situation", prepareExercise: "Préparer la simulation",
+  startExercise: "Démarrer la simulation", editExercise: "Modifier la préparation", liveExercise: "Simulation en direct",
+  practice: "Passer la simulation", investor: "Jury d’investisseurs", partner: "Interlocuteur IA",
+  exerciseGuide: "Choisissez une situation et donnez le contexte utile. Les relances s’adaptent à vos réponses.",
+  exercisePrivacy: "Le micro s’active au démarrage. La simulation utilise Google Gemini en ligne.",
+  connectingExercise: "Connexion du micro et de l’interlocuteur…",
+  exerciseTranscript: "La transcription s’affiche au fil de la simulation.",
+  trial: "Le premier entraînement est offert. Les suivants utilisent votre clé Google AI Studio.",
+} : {
+  chooseStep: "Choose", chooseTitle: "Choose your practice", chooseLead: "Practise out loud and get concrete feedback.",
+  projectName: "Project name", projectStage: "Project stage", projectSummary: "Describe your project",
+  projectHint: "What problem do you solve, for whom, and how? Add initial results if you have them.",
+  scenario: "Situation", difficulty: "Difficulty", context: "Personal context (optional)",
+  otherCategory: "Choose another agent", replay: "Practise again", prepareExercise: "Prepare the simulation",
+  startExercise: "Start simulation", editExercise: "Edit preparation", liveExercise: "Live simulation",
+  practice: "Run the simulation", investor: "Investor panel", partner: "AI conversation partner",
+  exerciseGuide: "Choose a situation and add any useful context. Follow-up questions adapt to your answers.",
+  exercisePrivacy: "The microphone turns on when you start. The simulation uses Google Gemini online.",
+  connectingExercise: "Connecting the microphone and the other speaker…",
+  exerciseTranscript: "The transcript appears as the simulation progresses.",
+  trial: "Your first practice is free. Later sessions use your Google AI Studio key.",
+});
+const $ = (id) => document.getElementById(id);
+const audioDisplay = document.querySelector(".audio-display");
+document.documentElement.lang = language;
+$("language").value = language;
+$("role").placeholder = fr ? "Ex. Chef de projet" : "E.g. Project manager";
+for (const el of document.querySelectorAll("[data-text]")) el.textContent = t[el.dataset.text];
+const apiRoot = "/api/vibetest/";
+let preparation;
+let live;
+let recovery;
+let liveModel;
+let sessionDeadline = 0;
+let turns = [];
+let stream;
+let finishing = false;
+let reportBusy = false;
+const stages = ["choose", "setup", "ready", "interview", "report"];
+let category = "job-interview";
+let activeStage;
+let closeAt;
+let needsAccount = false;
+let accessRequest = 0;
+
+function show(stage) {
+  const previous = activeStage;
+  if (stage === previous) return;
+  activeStage = stage;
+  const render = () => {
+    for (const id of stages) $(id).hidden = id !== stage;
+    for (const item of document.querySelectorAll("[data-step]")) {
+      item.setAttribute("aria-current", item.dataset.step === stage ? "step" : "false");
+      item.toggleAttribute("data-complete", stages.indexOf(item.dataset.step) < stages.indexOf(stage));
+    }
+    $(stage + "-title").focus({ preventScroll: true });
+    document.scrollingElement.scrollTop = 0;
+  };
+  if (!previous) return render();
+  const direction = stages.indexOf(stage) < stages.indexOf(previous) ? "back" : "forward";
+  const root = document.documentElement;
+  root.toggleAttribute("data-report-arrival", previous === "interview" && stage === "report");
+  changeScene($("scene"), render, direction, stage === "report" ? 420 : 370);
+}
+
+function banner(message = "", info = false) {
+  $("warning").hidden = !message;
+  $("warning").textContent = message;
+  $("warning").setAttribute("role", info ? "status" : "alert");
+}
+
+async function call(operation, data) {
+  const options = data === undefined ? {} : {
+    method: "POST",
+    body: data instanceof FormData ? data : JSON.stringify(data),
+    headers: data instanceof FormData ? undefined : { "Content-Type": "application/json" },
+  };
+  let response;
+  try { response = await fetch(apiRoot + operation, options); }
+  catch { throw new Error("NETWORK_ERROR"); }
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result) throw new Error(result?.error || "NETWORK_ERROR");
+  return result;
+}
+
+function errorMessage(code) {
+  if (code === "ACCOUNT_REQUIRED" || code === "API_KEY_REQUIRED") { requireAccount(true); return t.accountNeeded; }
+  if (code === "SIGN_IN_REQUIRED") { requireAccount(true); return t.verify; }
+  if (code === "CV_PDF_NEEDS_TEXT") return t.cvNeedsText;
+  if (["INVALID_CV", "UNREADABLE_CV", "INVALID_INPUT"].includes(code)) return t.invalid;
+  if (["UNREADABLE_JOB", "JOB_SOURCE_BLOCKED"].includes(code)) return t.jobError;
+  if (["PROVIDER_QUOTA", "DAILY_LIMIT"].includes(code)) return t.quota;
+  if (code === "INVALID_SESSION") return t.expired;
+  if (code === "NETWORK_ERROR") return t.network;
+  if (code === "MIC_DENIED") return t.microphone;
+  return t.generic;
+}
+
+function requireAccount(required) {
+  needsAccount = required;
+  $("prepare-action").formNoValidate = required;
+}
+
+async function access() {
+  const request = ++accessRequest;
+  try {
+    const state = await call("access");
+    if (request !== accessRequest) return;
+    requireAccount(state.verificationRequired || !state.keyConnected && !state.trialAvailable);
+    if (activeStage === "setup" || activeStage === "choose") {
+      if (state.verificationRequired) banner(t.verify);
+      else if (needsAccount) banner(t.accountNeeded);
+      else banner(state.keyConnected ? t.accountSet : t.trial, true);
+    }
+  } catch (error) {
+    if (request === accessRequest && (activeStage === "setup" || activeStage === "choose")) banner(errorMessage(error.message));
+  }
+}
+
+const fields = { "job-interview": "job-fields", "business-pitch": "pitch-fields", "social-me": "social-fields" };
+const jobMode = () => category === "job-interview";
+const partner = () => jobMode() ? t.recruiter : category === "business-pitch" ? t.investor : t.partner;
+for (const [id, options] of [["project-stage", pitchStages], ["scenario", socialScenarios], ["difficulty", socialLevels]]) {
+  for (const [key, value] of Object.entries(options)) $(id).add(new Option(value[language], key));
+}
+$("difficulty").value = "realistic";
+for (const [id, info] of Object.entries(categories)) {
+  const card = document.createElement("button");
+  card.type = "button";
+  card.className = "training-card";
+  card.dataset.category = id;
+  const title = document.createElement("strong");
+  title.textContent = info.name;
+  const description = document.createElement("span");
+  description.textContent = info[language];
+  card.append(title, description);
+  card.onclick = () => {
+    category = id;
+    for (const [key, field] of Object.entries(fields)) $(field).disabled = $(field).hidden = key !== category;
+    const job = jobMode();
+    const strings = {
+      "setup-title": job ? t.setupTitle : info.name,
+      "prepare-action": job ? t.prepareAction : t.prepareExercise,
+      "interview-title": job ? t.interviewTitle : t.liveExercise,
+      start: job ? t.start : t.startExercise,
+      edit: job ? t.edit : t.editExercise,
+      restart: t.replay,
+    };
+    for (const [element, value] of Object.entries(strings)) $(element).textContent = value;
+    for (const [key, value] of Object.entries({
+      setupLead: job ? t.setupLead : info[language], privacy: job ? t.privacy : t.exercisePrivacy,
+      guideRoleCopy: job ? t.guideRoleCopy : t.exerciseGuide, readyLead: job ? t.readyLead : t.exercisePrivacy,
+      interview: job ? t.interview : t.practice, guideTalk: job ? t.guideTalk : t.practice,
+      transcriptEmpty: job ? t.transcriptEmpty : t.exerciseTranscript,
+    })) document.querySelector(`[data-text="${key}"]`).textContent = value;
+    banner();
+    show("setup");
+    void access();
+  };
+  $("categories").append(card);
+}
+
+function switchMode() {
+  const manual = $("mode").value === "manual";
+  $("role-row").hidden = $("description-row").hidden = !manual;
+  $("role").disabled = $("description").disabled = !manual;
+  $("url-row").hidden = manual;
+  $("url").disabled = manual;
+  $("url").required = !manual;
+}
+
+$("mode").onchange = switchMode;
+$("account").onclick = () => void window.kayaAgent.account(language).catch(() => banner(t.network));
+window.kayaAgent.accountClosed(() => void access());
+$("prepare-form").onsubmit = async (event) => {
+  event.preventDefault();
+  if (needsAccount) return $("account").click();
+  const form = new FormData(event.currentTarget);
+  form.set("category", category);
+  const cv = jobMode() ? $("cv").files[0] : null;
+  if (!cv) form.delete("cv");
+  $("prepare-action").disabled = true;
+  $("back-to-categories").disabled = true;
+  $("prepare-action").textContent = t.preparing;
+  banner();
+  try {
+    if (cv) {
+      const { prepareCv } = await import("/cv.js");
+      form.set("cv", await prepareCv(cv));
+    }
+    preparation = await call("prepare", form);
+    recovery = liveModel = null;
+    sessionDeadline = 0;
+    const context = category === "business-pitch" ? pitchStages[form.get("projectStage")][language]
+      : category === "social-me" ? socialLevels[form.get("difficulty")][language] : "";
+    $("prepared-role").textContent = context ? `${preparation.role} · ${context}` : preparation.role;
+    show("ready");
+  } catch (error) {
+    if (["UNREADABLE_JOB", "JOB_SOURCE_BLOCKED"].includes(error.message)) {
+      $("mode").value = "manual";
+      switchMode();
+      $("role").focus();
+    }
+    banner(errorMessage(error.message));
+  } finally {
+    $("prepare-action").disabled = false;
+    $("back-to-categories").disabled = false;
+    $("prepare-action").textContent = jobMode() ? t.prepareAction : t.prepareExercise;
+  }
+};
+
+function appendTurn(turn) {
+  const transcript = $("transcript");
+  const nearBottom = transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight < 36;
+  const line = document.createElement("p");
+  line.className = turn.speaker;
+  const label = document.createElement("strong");
+  label.textContent = turn.speaker === "recruiter" ? partner() : t.candidate;
+  line.append(label, document.createTextNode(turn.text));
+  transcript.append(line);
+  if (nearBottom) transcript.scrollTop = transcript.scrollHeight;
+}
+
+$("start").onclick = async () => {
+  if ($("start").disabled) return;
+  $("start").disabled = true;
+  $("finish").disabled = true;
+  $("transcript").replaceChildren();
+  audioDisplay.style.removeProperty("--volume");
+  $("status").textContent = jobMode() ? t.connecting : t.connectingExercise;
+  $("interview").dataset.connection = "connecting";
+  banner();
+  show("interview");
+  try {
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+    catch { throw new Error("MIC_DENIED"); }
+    const session = recovery
+      ? await call("reconnect", { id: preparation.id, recovery, model: liveModel, resume: false, transcript: [] })
+      : await call("session", { id: preparation.id });
+    recovery = session.recovery || recovery;
+    liveModel = session.model;
+    if (!sessionDeadline) sessionDeadline = Date.now() + 29 * 60 * 1000;
+    live = new VibeTestLive(session.token, session.model, preparation.id, recovery, stream, {
+      onStatus: (status) => {
+        $("status").textContent = status === "connecting" && !jobMode() ? t.connectingExercise : t[status];
+        $("interview").dataset.connection = status;
+      },
+      onTurn: appendTurn,
+      onLevel: (level) => audioDisplay.style.setProperty("--volume", level),
+      onFailure: (reason) => void finish(reason || "NETWORK_ERROR"),
+      onComplete: () => void finish(),
+    }, !jobMode());
+    await live.start();
+    if (activeStage !== "interview") return;
+    $("finish").disabled = false;
+    closeAt = setTimeout(() => void finish(), Math.max(0, sessionDeadline - Date.now()));
+  } catch (error) {
+    await stop();
+    if (["INVALID_SESSION", "ACCOUNT_REQUIRED", "API_KEY_REQUIRED", "SIGN_IN_REQUIRED"].includes(error.message)) {
+      recovery = liveModel = null;
+      show("setup");
+    } else show("ready");
+    banner(errorMessage(error.message));
+  } finally { $("start").disabled = false; }
+};
+
+async function stop() {
+  clearTimeout(closeAt);
+  const current = live;
+  live = null;
+  try { await current?.close(); }
+  finally {
+    stream?.getTracks().forEach((track) => track.stop());
+    stream = null;
+  }
+  return current?.getTranscript() || [];
+}
+
+async function finish(reason) {
+  if (finishing) return;
+  finishing = true;
+  $("finish").disabled = true;
+  try {
+    turns = prepareFeedbackTranscript(await stop());
+    banner(reason ? errorMessage(reason) : "");
+    show("report");
+    await getReport();
+  } finally { finishing = false; }
+}
+
+function reportGroup(key, values) {
+  const section = document.createElement("section");
+  section.className = "results-group";
+  section.dataset.group = key;
+  const heading = document.createElement("h3");
+  heading.textContent = t[key];
+  section.append(heading);
+  if (key === "nextSteps") {
+    const list = document.createElement("ol");
+    for (const step of values) {
+      const item = document.createElement("li");
+      item.textContent = step;
+      list.append(item);
+    }
+    section.append(list);
+    return section;
+  }
+  for (const value of values) {
+    const point = document.createElement("article");
+    const title = document.createElement("strong");
+    const quote = document.createElement("blockquote");
+    const advice = document.createElement("p");
+    title.textContent = value.title;
+    quote.textContent = value.evidence;
+    advice.textContent = value.advice;
+    point.append(title, quote, advice);
+    section.append(point);
+  }
+  return section;
+}
+
+async function getReport() {
+  if (reportBusy) return;
+  $("retry").hidden = true;
+  if (!turns.some((turn) => turn.speaker === "candidate")) {
+    $("report-status").textContent = t.empty;
+    return;
+  }
+  reportBusy = true;
+  $("restart").disabled = true;
+  $("other-category").disabled = true;
+  $("report-status").textContent = t.generating;
+  try {
+    const report = await call("feedback", { id: preparation.id, recovery, transcript: turns });
+    $("report-status").textContent = report.summary;
+    const groups = ["nextSteps", "strengths", "improvements"].filter((key) => report[key].length);
+    $("results").toggleAttribute("data-single-analysis", !report.strengths.length || !report.improvements.length);
+    $("results").replaceChildren(...groups.map((key) => reportGroup(key, report[key])));
+  } catch (error) {
+    $("report-status").textContent = error.message === "PROVIDER_BUSY" ? t.reportBusy
+      : error.message === "FEEDBACK_FAILED" ? t.reportFailed : errorMessage(error.message);
+    $("retry").hidden = error.message === "INVALID_SESSION";
+  } finally {
+    reportBusy = false;
+    $("restart").disabled = false;
+    $("other-category").disabled = false;
+  }
+}
+
+$("finish").onclick = () => void finish();
+$("retry").onclick = () => void getReport();
+$("edit").onclick = () => { banner(); show("setup"); };
+function reset(stage) {
+  preparation = recovery = liveModel = null;
+  sessionDeadline = 0;
+  turns = [];
+  $("results").replaceChildren();
+  banner();
+  show(stage);
+  void access();
+}
+$("restart").onclick = () => reset("setup");
+$("other-category").onclick = $("back-to-categories").onclick = () => reset("choose");
+window.addEventListener("pagehide", () => { void stop(); });
+show("choose");
+void access();

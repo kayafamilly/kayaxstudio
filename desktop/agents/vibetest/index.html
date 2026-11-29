@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TestMe</title>
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/agent.css">
+</head>
+<body>
+  <main class="window-launch">
+    <header class="top">
+      <div class="brand"><span class="pulse-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 12h3l3-6 4 12 4-14 3 8h3"/></svg></span> TestMe</div>
+      <button id="account" type="button" class="quiet" data-text="account"></button>
+    </header>
+    <ol class="journey"><li data-step="choose" data-text="chooseStep"></li><li data-step="setup" data-text="prepare"></li><li data-step="ready" data-text="readyStep"></li><li data-step="interview" data-text="interview"></li><li data-step="report" data-text="report"></li></ol>
+    <p id="warning" class="notice" role="alert" hidden></p>
+    <div id="scene">
+    <section class="panel stage choose-panel" id="choose" aria-labelledby="choose-title">
+      <h1 id="choose-title" data-text="chooseTitle" tabindex="-1"></h1>
+      <p class="lead" data-text="chooseLead"></p>
+      <div id="categories" class="training-categories"></div>
+    </section>
+    <section class="panel preparation" id="setup" aria-labelledby="setup-title" hidden>
+      <form id="prepare-form">
+        <h1 id="setup-title" data-text="setupTitle" tabindex="-1"></h1>
+        <p class="lead" data-text="setupLead"></p>
+        <fieldset id="job-fields">
+        <label><span data-text="mode"></span>
+          <select id="mode"><option value="manual" data-text="manual"></option><option value="url" data-text="url"></option></select>
+        </label>
+        <label id="role-row"><span data-text="role"></span><input id="role" name="role" minlength="3" maxlength="120" required></label>
+        <label id="description-row"><span data-text="jobDescription"></span><textarea id="description" name="jobDescription" maxlength="6000" rows="3"></textarea></label>
+        <label id="url-row" hidden><span data-text="jobUrl"></span><input id="url" name="jobUrl" type="url" pattern="https://.+" maxlength="2048" disabled></label>
+        <label><span data-text="cv"></span><input id="cv" name="cv" type="file" accept=".pdf,.docx,.txt"><small data-text="cvFormat"></small></label>
+        </fieldset>
+        <fieldset id="pitch-fields" hidden disabled>
+          <label><span data-text="projectName"></span><input name="projectName" minlength="3" maxlength="120" required></label>
+          <label><span data-text="projectStage"></span><select name="projectStage" id="project-stage"></select></label>
+          <label><span data-text="projectSummary"></span><textarea name="projectSummary" minlength="20" maxlength="6000" rows="5" required></textarea><small data-text="projectHint"></small></label>
+        </fieldset>
+        <fieldset id="social-fields" hidden disabled>
+          <label><span data-text="scenario"></span><select id="scenario" name="scenario"></select></label>
+          <label><span data-text="difficulty"></span><select id="difficulty" name="difficulty"></select></label>
+          <label><span data-text="context"></span><textarea name="context" maxlength="1200" rows="3"></textarea></label>
+        </fieldset>
+        <div>
+          <label><span data-text="language"></span><select id="language" name="locale"><option value="fr" lang="fr">Français</option><option value="en" lang="en">English</option></select></label>
+        </div>
+        <p class="privacy" data-text="privacy"></p>
+        <div class="actions"><button id="prepare-action" class="primary" type="submit" data-text="prepareAction"></button><button id="back-to-categories" class="quiet" type="button" data-text="otherCategory"></button></div>
+      </form>
+      <aside class="session-guide" aria-labelledby="guide-title">
+        <h2 id="guide-title" data-text="guide"></h2>
+        <ul>
+          <li><h3 data-text="guideRole"></h3><p data-text="guideRoleCopy"></p></li>
+          <li><h3 data-text="guideTalk"></h3><p data-text="guideTalkCopy"></p></li>
+          <li><h3 data-text="guideReview"></h3><p data-text="guideReviewCopy"></p></li>
+        </ul>
+      </aside>
+    </section>
+    <section class="panel stage ready-panel" id="ready" aria-labelledby="ready-title" hidden>
+      <div>
+        <h1 id="ready-title" tabindex="-1" data-text="ready"></h1>
+        <h2 id="prepared-role"></h2>
+        <p data-text="readyLead"></p>
+        <div class="actions"><button class="primary" id="start" data-text="start"></button><button class="quiet" id="edit" data-text="edit"></button></div>
+      </div>
+      <div class="ready-signal" aria-hidden="true"><svg viewBox="0 0 110 110"><circle cx="55" cy="55" r="49"/><circle cx="55" cy="55" r="39"/><path d="M27 55h12l6-12 9 25 10-28 7 15h12"/></svg></div>
+    </section>
+    <section class="panel stage" id="interview" aria-labelledby="interview-title" hidden>
+      <div class="live-studio">
+        <h1 id="interview-title" tabindex="-1" data-text="interviewTitle"></h1>
+        <div class="audio-display" aria-hidden="true">
+          <div class="orbit"></div>
+          <div class="audio-core">
+            <svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-3 0h6"/></svg>
+          </div>
+        </div>
+        <p id="status" role="status"></p>
+      </div>
+      <div class="transcript-panel">
+        <h2 id="transcript-title" data-text="transcript"></h2>
+        <p class="transcript-empty" data-text="transcriptEmpty"></p>
+        <div class="transcript" id="transcript" role="log" aria-labelledby="transcript-title" tabindex="0"></div>
+        <div class="live-controls">
+          <button class="primary" id="finish"><span data-text="finish"></span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button>
+        </div>
+      </div>
+    </section>
+    <section class="panel stage" id="report" aria-labelledby="report-title" hidden>
+      <header class="report-intro">
+        <div class="report-orbit" aria-hidden="true"><div></div></div>
+        <div class="report-heading">
+          <h1 id="report-title" tabindex="-1" data-text="reportTitle"></h1>
+          <div class="actions"><button class="quiet" id="other-category" data-text="otherCategory"></button><button class="primary" id="restart" data-text="restart"></button></div>
+        </div>
+        <p id="report-status" role="status"></p>
+      </header>
+      <div class="report-content">
+        <div id="results"></div>
+        <button class="quiet" id="retry" data-text="retry" hidden></button>
+      </div>
+    </section>
+    </div>
+  </main>
+  <script type="module" src="/agent.js"></script>
+</body>
+</html>

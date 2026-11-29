@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VoiceMe</title>
+  <link rel="stylesheet" href="agent.css">
+  <script type="module" src="agent.js"></script>
+</head>
+<body>
+  <main>
+    <header class="masthead">
+      <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><h1>VoiceMe</h1></div>
+      <label for="language" class="language"><span data-copy="language">Langue de la voix</span>
+        <select id="language"><option value="fr">Français</option><option value="en">English</option></select>
+      </label>
+    </header>
+    <div class="workspace">
+      <section class="panel voice" aria-labelledby="voice-title">
+        <h2 id="voice-title" data-copy="yourVoice">Votre voix</h2>
+        <p id="voice-status"></p>
+        <div id="setup" hidden>
+          <p data-copy="setupHint">VoiceMe télécharge environ 219 Mo pour cette langue. Vous pourrez ensuite utiliser votre voix hors ligne.</p>
+          <button type="button" id="install" class="primary" data-copy="downloadModel">Télécharger le modèle</button>
+          <progress id="download" max="100" hidden></progress>
+        </div>
+        <div id="enrollment" hidden>
+          <p data-copy="referenceHint">Enregistrez ou importez 10 à 30 secondes de votre propre voix. Choisissez un passage clair, sans musique.</p>
+          <label class="check"><input type="checkbox" id="consent"><span data-copy="consent">J’utilise ma propre voix et j’autorise sa réplication sur cet ordinateur.</span></label>
+          <div class="row">
+            <button type="button" id="record" data-copy="record">Enregistrer</button>
+            <button type="button" id="import" data-copy="import">Importer</button>
+            <input type="file" id="file" accept=".wav,.mp3,.m4a,.ogg,.webm,audio/*" hidden>
+          </div>
+          <p id="recording" role="status" hidden></p>
+          <button type="button" id="delete" class="link danger" hidden data-copy="delete">Supprimer ma voix</button>
+        </div>
+        <div class="credits"><button type="button" id="model-link" class="link">Pocket TTS · Kyutai</button>
+          <button type="button" id="license-link" class="link">CC BY 4.0</button></div>
+      </section>
+      <section class="panel script" aria-labelledby="script-title">
+        <h2 id="script-title" data-copy="script">Script</h2>
+        <form id="draft-form" hidden>
+          <label for="prompt" data-copy="prompt">Que voulez-vous faire dire à votre voix ?</label>
+          <textarea rows="3" id="prompt" maxlength="3000" required></textarea>
+          <div class="row options">
+            <label for="seconds"><span data-copy="seconds">Durée cible (secondes)</span><input type="number" id="seconds" min="15" max="300" step="1" value="120" required></label>
+            <label class="check"><input type="checkbox" id="news"><span data-copy="news">Sujet d’actualité</span></label>
+          </div>
+          <div id="sources-box" hidden>
+            <label for="sources" data-copy="sources">Faits et extraits de sources datées</label>
+            <textarea rows="3" id="sources" maxlength="8000"></textarea>
+          </div>
+          <button type="submit" id="draft" data-copy="draft">Rédiger le script</button>
+        </form>
+        <label for="text" class="text-label" data-copy="spoken">Texte à lire</label>
+        <textarea id="text" maxlength="8000" rows="9"></textarea>
+        <div class="row options synthesis">
+          <label for="tone"><span data-copy="tone">Ton</span><select id="tone">
+            <option value="neutral" data-copy="neutral">Naturel</option>
+            <option value="calm" data-copy="calm">Posé</option>
+            <option value="energetic" data-copy="energetic">Dynamique</option>
+          </select></label>
+          <button type="button" id="generate" class="primary" data-copy="generate">Générer l’audio</button>
+        </div>
+        <p class="subtle" data-copy="toneHint">La ponctuation et les choix de formulation influencent le rendu.</p>
+      </section>
+    </div>
+    <div id="activity" class="activity"><p id="status" role="status" aria-live="polite"></p><button type="button" id="cancel" hidden data-copy="cancel">Annuler</button></div>
+    <section id="result" class="panel result" aria-labelledby="result-title" hidden>
+      <div><h2 id="result-title" data-copy="result">Votre audio</h2><p id="duration"></p></div>
+      <audio id="audio" controls preload="metadata"></audio>
+      <button type="button" id="save" class="primary" data-copy="save">Enregistrer le WAV</button>
+    </section>
+  </main>
+</body>
+</html>

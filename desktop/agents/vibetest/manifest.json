@@ -1,0 +1,15 @@
+{
+  "id": "vibetest",
+  "version": "1.5.0",
+  "minEngineVersion": "1.2.0",
+  "kind": "agent",
+  "entry": "index.html",
+  "permissions": ["microphone", "vibetest-api"],
+  "network": ["https://generativelanguage.googleapis.com"],
+  "name": {"fr": "TestMe", "en": "TestMe"},
+  "category": {"fr": "Entraînement vocal", "en": "Voice practice"},
+  "description": {
+    "fr": "Pratiquez un entretien d’embauche, un pitch face à des investisseurs ou une conversation du quotidien.",
+    "en": "Rehearse a job interview, an investor pitch or an everyday conversation."
+  }
+}

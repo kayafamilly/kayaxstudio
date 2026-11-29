@@ -1,0 +1,51 @@
+:root {
+  color-scheme: dark;
+  font-family: Geist, "Segoe UI", sans-serif;
+  font-synthesis: none;
+  --canvas: #0b1219;
+  --chrome: #101920;
+  --surface: #131f29;
+  --raised: #192933;
+  --line: #2b404e;
+  --ink: #f1f8fa;
+  --muted: #b6c8d4;
+  --dim: #99afbd;
+  --accent: #a9f6e4;
+  --cyan: #a9f6e4;
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  background: var(--canvas);
+  color: var(--ink);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body, h1, h2, h3, p, figure { margin: 0; }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: .64; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+h1:focus { outline: none; }
+svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+::view-transition { pointer-events: none; }
+::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+::view-transition-old(scene), ::view-transition-new(scene) { mix-blend-mode: normal; height: auto; }
+::view-transition-old(scene) { animation: scene-exit var(--scene-duration, 390ms) both ease-in; }
+::view-transition-new(scene) { animation: scene-enter var(--scene-duration, 390ms) both var(--ease); }
+::view-transition-group(scene) { animation-duration: var(--scene-duration, 390ms); }
+
+@keyframes scene-exit {
+  68%, to { opacity: 0; transform: translateX(calc(var(--scene-offset, 46px) * -.6)) scale(.986); }
+}
+@keyframes scene-enter {
+  from { opacity: 0; transform: translateX(var(--scene-offset, 46px)) scale(.985); }
+}
+@keyframes lift-in {
+  from { opacity: 0; transform: translateY(14px); }
+}
+@keyframes unfold {
+  from { opacity: 0; transform: translateY(10px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

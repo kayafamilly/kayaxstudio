@@ -1,0 +1,9 @@
+dist/
+release/
+.local/
+ui/assets/geist.woff2
+ui/assets/geist-license.txt
+ui/assets/logo.ico
+ui/assets/renderer-*
+ui/renderer.js
+ui/renderer.css

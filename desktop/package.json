@@ -1,0 +1,70 @@
+{
+  "name": "kayaxstudio-desktop",
+  "version": "1.7.2",
+  "description": "Le store et le moteur d’exécution des applications kayaXstudio.",
+  "author": "kayaXstudio",
+  "private": true,
+  "type": "module",
+  "main": "engine/main.mjs",
+  "scripts": {
+    "start": "npm run build:renderer && electron .",
+    "preview": "npm run build:renderer && node scripts/preview.mjs",
+    "build:renderer": "node scripts/renderer.mjs",
+    "typecheck:renderer": "tsc -p tsconfig.renderer.json",
+    "build:vibepdf": "node scripts/vibepdf.mjs",
+    "build:oneforallvideo": "node scripts/oneforallvideo.mjs",
+    "assets": "node scripts/assets.mjs",
+    "release:prepare": "node scripts/release.mjs",
+    "release:stage-site": "node scripts/stage-site.mjs",
+    "voiceme:models": "node scripts/voiceme-models.mjs",
+    "dist": "npm run assets && npm run build:renderer && electron-builder --win nsis --x64 --publish never",
+    "test": "node --test tests/packages.test.mjs tests/voiceme.test.mjs",
+    "test:windows": "npm run build:renderer && node tests/windows-smoke.mjs",
+    "test:voiceme:windows": "npm run build:renderer && node tests/voiceme-windows-smoke.mjs"
+  },
+  "devDependencies": {
+    "@astryxdesign/cli": "0.7.17",
+    "@astryxdesign/core": "0.7.17",
+    "@astryxdesign/theme-neutral": "0.7.17",
+    "@fontsource-variable/geist": "5.3.0",
+    "@fontsource/barlow-condensed": "5.3.0",
+    "@stylexjs/stylex": "0.19.2",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "electron": "44.11.5",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.65.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "5.9.3"
+  },
+  "build": {
+    "appId": "com.kayaxstudio.desktop",
+    "productName": "kayaXstudio Desktop",
+    "artifactName": "kayaXstudio-Desktop-${version}-Windows-x64.${ext}",
+    "files": [
+      "engine/**/*",
+      "ui/**/*",
+      "trust/public.pem",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "ui/assets/logo.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "installerLanguages": [
+        "fr_FR",
+        "en_US"
+      ],
+      "createDesktopShortcut": true,
+      "shortcutName": "kayaXstudio Desktop"
+    }
+  }
+}

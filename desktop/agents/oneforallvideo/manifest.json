@@ -1,0 +1,15 @@
+{
+  "id": "oneforallvideo",
+  "version": "1.0.0",
+  "minEngineVersion": "1.7.0",
+  "kind": "agent",
+  "entry": "index.html",
+  "permissions": ["oneforallvideo-local"],
+  "network": [],
+  "name": { "fr": "OneForAllVideo", "en": "OneForAllVideo" },
+  "category": { "fr": "Montage vidéo", "en": "Video editing" },
+  "description": {
+    "fr": "Montez vos rushs en Reels avec Gemini, retouchez la timeline et exportez le MP4 sur votre PC.",
+    "en": "Edit footage into Reels with Gemini, refine the timeline and export MP4 on your PC."
+  }
+}

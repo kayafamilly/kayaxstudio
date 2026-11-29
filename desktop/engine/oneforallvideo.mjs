@@ -1,0 +1,154 @@
+import { createHash, randomUUID } from "node:crypto";
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import { createRequire } from "node:module";
+import { basename, dirname, join, resolve } from "node:path";
+import { setTimeout as wait } from "node:timers/promises";
+import { downloadVerified } from "./voiceme-assets.mjs";
+
+// Electron exposes an ASAR archive as a virtual directory. Verify the bytes
+// that will be launched, including app.asar itself.
+const runtimeFs = process.versions.electron ? createRequire(import.meta.url)("original-fs") : fs;
+const { lstat, mkdir, readdir, realpath, rename, rm } = runtimeFs.promises;
+
+export const oneForAllVideoId = "oneforallvideo";
+const entry = "OneForAllVideo.exe";
+const fileName = /^(?:[a-zA-Z0-9_+@.-][a-zA-Z0-9_+@. -]*\/)*[a-zA-Z0-9_+@.-][a-zA-Z0-9_+@. -]*$/;
+
+export function oneForAllVideoFiles(bundle) {
+  try {
+    const files = JSON.parse(Buffer.from(bundle.files["runtime.json"] || "", "base64").toString("utf8"));
+    const names = Object.keys(files);
+    if (!Object.hasOwn(files, entry) || !Object.hasOwn(files, "resources/app.asar") ||
+        names.length > 20_000 || new Set(names.map(name => name.toLowerCase())).size !== names.length) throw new Error();
+    let total = 0;
+    for (const [name, file] of Object.entries(files)) {
+      if (name.length > 200 || !fileName.test(name) || name.split("/").some(part =>
+        part === "." || part === ".." || /[ .]$/.test(part) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part)) ||
+        !file || !Number.isSafeInteger(file.size) || file.size < 0 || file.size > 950_000_000 ||
+        !/^[a-f0-9]{64}$/.test(file.sha256)) throw new Error();
+      total += file.size;
+      if (total > 2_500_000_000) throw new Error();
+    }
+    return files;
+  } catch {
+    throw new Error("INVALID_PACKAGE");
+  }
+}
+
+export function oneForAllVideoAssetPath(bundle, name, file) {
+  return `runtime/oneforallvideo/${bundle.version}/${file.sha256}/${basename(name)}`;
+}
+
+function runtimeDirectory(root, bundle) {
+  const hash = createHash("sha256").update(bundle.files["runtime.json"]).digest("hex");
+  return join(root, bundle.version + "-" + hash);
+}
+
+async function verify(directory, files) {
+  const tree = [directory, ...new Set(Object.keys(files).flatMap(name => {
+    const parts = name.split("/");
+    return parts.slice(0, -1).map((_, index) => join(directory, ...parts.slice(0, index + 1)));
+  }))];
+  for (const path of tree) if (!(await lstat(path).catch(() => null))?.isDirectory()) return false;
+  const allowed = new Set([...tree, ...Object.keys(files).map(name => join(directory, name))]);
+  for (const path of tree) {
+    const entries = await readdir(path);
+    if (entries.some(name => !allowed.has(join(path, name)))) return false;
+  }
+  for (const [name, file] of Object.entries(files)) {
+    const path = join(directory, name);
+    const stats = await lstat(path).catch(() => null);
+    if (!stats?.isFile() || stats.size !== file.size) return false;
+    const hash = createHash("sha256");
+    for await (const chunk of runtimeFs.createReadStream(path)) hash.update(chunk);
+    if (hash.digest("hex") !== file.sha256) return false;
+  }
+  return true;
+}
+
+async function downloadRuntimeFile(url, destination, signal, file) {
+  let lastError;
+  for (const delay of [0, 400, 1200]) {
+    if (delay) await wait(delay, undefined, { signal });
+    try {
+      await downloadVerified(url, destination, signal, file);
+      return;
+    } catch (error) {
+      signal.throwIfAborted();
+      lastError = error;
+    }
+  }
+  throw lastError;
+}
+
+export async function installOneForAllVideo(root, bundle, feed, progress) {
+  if (process.platform !== "win32" || process.arch !== "x64") throw new Error("UNSUPPORTED_PLATFORM");
+  const files = oneForAllVideoFiles(bundle);
+  const directory = runtimeDirectory(root, bundle);
+  if (await verify(directory, files)) return;
+  const staging = directory + "-" + randomUUID();
+  const controller = new AbortController();
+  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(1_800_000)]);
+  const entries = Object.entries(files);
+  const total = entries.reduce((sum, [, item]) => sum + item.size, 0);
+  let downloaded = 0;
+  await mkdir(staging, { recursive: true });
+  try {
+    const workers = Array.from({ length: 6 }, async (_, start) => {
+      try {
+        for (let index = start; index < entries.length; index += 6) {
+          const [name, file] = entries[index];
+          const destination = join(staging, name);
+          await mkdir(dirname(destination), { recursive: true });
+          await downloadRuntimeFile(new URL(oneForAllVideoAssetPath(bundle, name, file), feed), destination, signal, file);
+          downloaded += file.size;
+          progress(downloaded / Math.max(total, 1));
+        }
+      } catch (error) {
+        controller.abort();
+        throw error;
+      }
+    });
+    const outcomes = await Promise.allSettled(workers);
+    if (outcomes.some(result => result.status === "rejected")) throw new Error("DOWNLOAD_FAILED");
+    // A version has an immutable manifest hash. A broken copy can be repaired
+    // once all replacement files are downloaded.
+    const runtimeParent = dirname(directory);
+    if (runtimeParent !== root || !directory.startsWith(root + "\\")) throw new Error("INVALID_PACKAGE");
+    await rm(directory, { recursive: true, force: true });
+    await rename(staging, directory);
+  } finally {
+    await rm(staging, { recursive: true, force: true });
+  }
+}
+
+export async function removeOneForAllVideoRuntime(userData) {
+  const runtimes = join(await realpath(resolve(userData)), "runtimes");
+  const directory = join(runtimes, oneForAllVideoId);
+  try {
+    if (!(await lstat(runtimes)).isDirectory() || !(await lstat(directory)).isDirectory() ||
+        await realpath(directory) !== directory) throw new Error("INVALID_PACKAGE");
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    throw error;
+  }
+  await rm(directory, { recursive: true, force: true });
+}
+
+export async function launchOneForAllVideo(root, profile, bundle, receive) {
+  const directory = runtimeDirectory(root, bundle);
+  if (!await verify(directory, oneForAllVideoFiles(bundle))) throw new Error("INVALID_PACKAGE");
+  const env = { ...process.env, KAYAX_ONEFORALLVIDEO: "1", KAYAX_ONEFORALLVIDEO_PROFILE: profile };
+  delete env.ELECTRON_RUN_AS_NODE;
+  delete env.NODE_OPTIONS;
+  const child = spawn(join(directory, entry), [`--user-data-dir=${profile}`], {
+    env, cwd: directory, stdio: ["ignore", "ignore", "ignore", "ipc"],
+  });
+  child.on("message", message => receive(message, child));
+  await new Promise((resolve, reject) => {
+    child.once("error", reject);
+    child.once("spawn", resolve);
+  });
+  return child;
+}
