@@ -4,13 +4,17 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { packageFileType, idPattern, PackageStore } from "./packages.mjs";
 import { createVoiceMe, removeAbandonedVoiceMeJobs } from "./voiceme.mjs";
-import { installModel, readModelCatalog } from "./voiceme-assets.mjs";
+import { installModel, readModelCatalog, removeVoiceMeAssets } from "./voiceme-assets.mjs";
 import { installOneForAllVideo, launchOneForAllVideo, oneForAllVideoId, removeOneForAllVideoRuntime } from "./oneforallvideo.mjs";
 
 const scheme = "kayax";
 const storeOrigin = "kayax://store";
 const site = "https://kayaxstudio.com";
 const source = !app.isPackaged && process.env.KAYAX_DESKTOP_SOURCE || site;
+const projectWebsites = {
+  nomadrent: () => "https://nomadrent.kayaxstudio.com/",
+  gmailvibe: (locale) => `${site}/${locale}/labs/gmailvibe`,
+};
 const feed = !app.isPackaged && process.env.KAYAX_DESKTOP_FEED || site + "/downloads/desktop/";
 const preview = !app.isPackaged && process.env.KAYAX_DESKTOP_PREVIEW === "true";
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -265,16 +269,18 @@ async function openAgent(id, locale) {
   const pdf = bundle.permissions.includes("vibepdf-local");
   const voiceMe = bundle.permissions.includes("voiceme-local");
   const models = voiceMe ? voiceModelsFrom(bundle) : null;
-  if (!(pdf && pdfChat)) await authorizeApp(id, "open");
+  if (!pdf && !voiceMe) await authorizeApp(id, "open");
+  const title = pdf ? "AnythingPDF" : item.name[locale] || item.name.fr;
   const ses = session.fromPartition(`agent-${id}`);
   const origin = `${scheme}://${id}`;
   const api = bundle.permissions.includes("vibetest-api");
   const network = bundle.network || [];
   const microphone = bundle.permissions.includes("microphone");
-  const window = makeWindow({ width: 1080, height: 810, parent: storeWindow, title: item.name[locale] || item.name.fr }, {
+  const window = makeWindow({ width: 1080, height: 810, parent: storeWindow, title }, {
     session: ses, preload, additionalArguments: [`--kayax-context=${pdf ? "vibepdf" : voiceMe ? "voiceme" : api ? "vibetest" : "agent"}`],
   }, false);
   windows.set(id, window);
+  if (pdf) window.on("page-title-updated", event => event.preventDefault());
   if (voiceMe) {
     const agent = createVoiceMe({
       root: voiceRoot(), window, dialog, models, feed,
@@ -323,16 +329,18 @@ function shortcut(id) {
 async function addShortcut(item) {
   if (!app.isPackaged || process.platform !== "win32") return;
   const filename = shortcut(item.id);
-  const displayName = item.name.fr.replace(/[^\p{L}\p{N} _-]/gu, "").slice(0, 80);
+  const name = item.id === "vibepdf" ? "AnythingPDF" : item.name.fr;
+  const displayName = name.replace(/[^\p{L}\p{N} _-]/gu, "").slice(0, 80);
   await mkdir(join(filename, ".."), { recursive: true });
   const named = join(filename, "..", `${displayName} (${item.id}).lnk`);
-  shell.writeShortcutLink(named, { target: process.execPath, args: `--open-agent=${item.id}`, description: item.name.fr, appUserModelId: "com.kayaxstudio.desktop" });
+  shell.writeShortcutLink(named, { target: process.execPath, args: `--open-agent=${item.id}`, description: name, appUserModelId: "com.kayaxstudio.desktop" });
 }
 
 async function removeShortcut(item) {
   if (!app.isPackaged || process.platform !== "win32" || !item) return;
   const displayName = item.name.fr.replace(/[^\p{L}\p{N} _-]/gu, "").slice(0, 80);
-  await rm(join(shortcut(item.id), "..", `${displayName} (${item.id}).lnk`), { force: true });
+  const names = item.id === "vibepdf" ? new Set([displayName, "VibePDF", "AnythingPDF"]) : [displayName];
+  for (const name of names) await rm(join(shortcut(item.id), "..", `${name} (${item.id}).lnk`), { force: true });
 }
 
 function registerCommands() {
@@ -356,18 +364,21 @@ function registerCommands() {
     }
     return agent.invoke(action, value);
   });
-  ipcMain.handle("store:action", async (event, action, id, locale) => {
+  ipcMain.handle("store:action", async (event, action, id, locale, deleteVoice = false) => {
     if (event.sender !== storeWindow?.webContents || event.senderFrame?.parent || !event.senderFrame?.url.startsWith(storeOrigin + "/")) throw new Error("FORBIDDEN");
     if (action === "catalog") return store.catalog();
     if (action === "installed") return store.installed();
     if (action === "account") return showAccount(locale, storeWindow, id === "voiceme");
     if (action === "site") return shell.openExternal(`${site}/${locale === "en" ? "en" : "fr"}/desktop`);
+    if (action === "project") {
+      if (typeof id !== "string" || !Object.hasOwn(projectWebsites, id)) throw new Error("FORBIDDEN");
+      return shell.openExternal(projectWebsites[id](locale === "en" ? "en" : "fr"));
+    }
     if (typeof id !== "string" || !idPattern.test(id) || busy.has(id)) throw new Error("APP_BUSY");
     busy.add(id);
     try {
       if (action === "open") return await openAgent(id, locale);
       if (action === "install") {
-        if (id !== oneForAllVideoId && !(id === "vibepdf" && pdfChat)) await authorizeApp(id, "check");
         const previous = await store.load(id).catch(() => null);
         const publishProgress = (value) => {
           if (!event.sender.isDestroyed()) event.sender.send("store:progress", { id, value });
@@ -393,7 +404,6 @@ function registerCommands() {
               event.sender.removeListener("destroyed", cancel);
             }
           }
-          if (id !== oneForAllVideoId && !(id === "vibepdf" && pdfChat)) await authorizeApp(id, "reserve");
         });
         try {
           if (previous) await removeShortcut(previous.item);
@@ -405,6 +415,10 @@ function registerCommands() {
         if (id === oneForAllVideoId) {
           if (oneForAllVideoProcess) throw new Error("APP_BUSY");
           await removeOneForAllVideoRuntime(app.getPath("userData"));
+        }
+        if (id === "voiceme") {
+          if (windows.has(id)) throw new Error("VOICEME_CLOSE_FIRST");
+          await removeVoiceMeAssets(voiceRoot(), deleteVoice === true);
         }
         const previous = await store.load(id).catch(() => null);
         windows.get(id)?.destroy();

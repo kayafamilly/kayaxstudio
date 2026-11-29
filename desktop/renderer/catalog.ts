@@ -10,7 +10,7 @@ export type ListingCopy = {
   description: Record<Locale, string>;
   category: Record<Locale, string>;
 };
-export type CatalogItem = ListingCopy & { version: string; bytes: number };
+export type CatalogItem = ListingCopy & { version: string; bytes: number; downloadBytes?: Record<Locale, number> };
 export type ProjectPreview = ListingCopy & { status: "development" };
 export type StoreListing = CatalogItem | ProjectPreview;
 
@@ -28,7 +28,8 @@ interface DesktopBridge {
   action(action: "catalog"): Promise<{ apps: CatalogItem[]; offline: boolean }>;
   action(action: "installed"): Promise<CatalogItem[]>;
   action(action: "install", id: string, locale: Locale): Promise<CatalogItem>;
-  action(action: "open" | "remove" | "account" | "site", id: string, locale: Locale): Promise<void>;
+  action(action: "open" | "account" | "site" | "project", id: string, locale: Locale): Promise<void>;
+  action(action: "remove", id: string, locale: Locale, deleteVoice?: boolean): Promise<void>;
   progress(listener: (event: { id: string; value: number }) => void): () => void;
 }
 
@@ -41,6 +42,14 @@ export function catalogMatches(item: ListingCopy, locale: Locale, query: string,
   return (filter === "all" || item.kind === filter) && normalize(
     [item.name[locale], item.description[locale], item.category[locale], item.id].join(" "),
   ).includes(normalize(query.trim()));
+}
+
+export function downloadSize(item: CatalogItem, locale: Locale) {
+  if (item.downloadBytes) return item.downloadBytes[locale];
+  // The immutable public 1.0.0 packages predate download-size metadata.
+  if (item.id === "voiceme" && item.version === "1.0.0") return 227_261_587;
+  if (item.id === "oneforallvideo" && item.version === "1.0.0") return 1_787_303_687;
+  return item.bytes;
 }
 
 export function artworkFor(id: string) {

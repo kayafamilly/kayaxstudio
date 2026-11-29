@@ -2,11 +2,11 @@ import { createHash, createPublicKey, sign } from "node:crypto";
 import { copyFile, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { build } from "esbuild";
+import { stageTestMe } from "./testme.mjs";
 import { compareVersion, format, idPattern, readBundle, readSignedCatalog, versionPattern } from "../engine/packages.mjs";
 import { modelAssetPath, readModelCatalog, runtimeArchive } from "../engine/voiceme-assets.mjs";
 import { prepareModelAssets, stageModelAssets, stageRuntimeAsset } from "./voiceme-models.mjs";
-import { oneForAllVideoAssetPath } from "../engine/oneforallvideo.mjs";
+import { oneForAllVideoAssetPath, oneForAllVideoFiles } from "../engine/oneforallvideo.mjs";
 import { stageOneForAllVideoFiles } from "./oneforallvideo.mjs";
 
 const desktop = fileURLToPath(new URL("..", import.meta.url));
@@ -26,32 +26,12 @@ const videoRuntimeArg = args.find((arg) => arg.startsWith("--oneforallvideo-runt
 const videoRuntime = videoRuntimeArg && resolve(videoRuntimeArg.slice("--oneforallvideo-runtime=".length));
 if (inherit === output) throw new Error("Use a separate output directory for an inherited release.");
 const previous = inherit ? readSignedCatalog(await readFile(join(inherit, "catalog.json")), publicKey) : [];
-const buildTestMe = !args.includes("--no-default") && !previous.some((item) => item.id === "vibetest");
+const buildTestMe = args.includes("--testme") || (!args.includes("--no-default") && !previous.some((item) => item.id === "vibetest"));
 if (buildTestMe) {
-  const vibetest = join(desktop, "agents", "vibetest");
-  const manifest = JSON.parse(await readFile(join(vibetest, "manifest.json"), "utf8"));
-  const stage = join(desktop, ".local", `vibetest-${manifest.version}`);
-  await mkdir(stage, { recursive: true });
-  const assets = [
-    [join(vibetest, "index.html"), "index.html"], [join(vibetest, "agent.css"), "agent.css"],
-    [join(desktop, "ui", "theme.css"), "theme.css"],
-    [join(vibetest, "manifest.json"), "manifest.json"], [join(desktop, "ui", "assets", "geist.woff2"), "geist.woff2"],
-    [join(desktop, "..", "public", "vibetest-mic-worklet.js"), "vibetest-mic-worklet.js"],
-    [join(desktop, "..", "node_modules", "pdfjs-dist", "build", "pdf.worker.min.mjs"), "pdf.worker.js"],
-  ];
-  await Promise.all(assets.map(([from, to]) => copyFile(from, join(stage, to))));
-  const cvLicenses = Object.fromEntries(await Promise.all(["pdfjs-dist", "mammoth"].map(async (name) => [
-    name, await readFile(join(desktop, "..", "node_modules", name, "LICENSE"), "utf8"),
-  ])));
-  await writeFile(join(stage, "cv-licenses.json"), JSON.stringify(cvLicenses));
-  await build({
-    entryPoints: [join(vibetest, "agent.js"), join(vibetest, "cv.js")], outdir: stage,
-    bundle: true, minify: true, format: "esm", platform: "browser", external: ["/cv.js"],
-  });
-  sources.unshift(stage);
+  sources.unshift(await stageTestMe());
 }
 
-if (!args.includes("--no-default")) {
+if (!args.includes("--no-default") && !previous.some((item) => item.id === "voiceme")) {
   const voiceme = join(desktop, "agents", "voiceme");
   const voiceManifest = JSON.parse(await readFile(join(voiceme, "manifest.json"), "utf8"));
   const voiceStage = join(desktop, ".local", `voiceme-${voiceManifest.version}`);
@@ -79,9 +59,22 @@ async function collect(folder, relative = "") {
 await mkdir(join(output, "packages"), { recursive: true });
 const apps = [...previous];
 const packaged = new Set();
+
+function describeDownload(item, bundle) {
+  if (bundle.permissions.includes("oneforallvideo-local")) {
+    const bytes = Object.values(oneForAllVideoFiles(bundle)).reduce((sum, file) => sum + file.size, item.bytes);
+    item.downloadBytes = { fr: bytes, en: bytes };
+  } else if (bundle.permissions.includes("voiceme-local")) {
+    const models = readModelCatalog(Buffer.from(bundle.files["models.json"], "base64").toString("utf8"));
+    item.downloadBytes = Object.fromEntries(Object.entries(models).map(([lang, files]) => [
+      lang, Object.values(files).reduce((sum, file) => sum + file.size, item.bytes + runtimeArchive.size),
+    ]));
+  }
+}
 for (const item of previous) {
   const raw = await readFile(join(inherit, item.package));
   const bundle = readBundle(raw, item);
+  describeDownload(item, bundle);
   await writeFile(join(output, item.package), raw);
   if (bundle.permissions.includes("oneforallvideo-local")) {
     await stageOneForAllVideoFiles(bundle, output, (name, file) => join(inherit, oneForAllVideoAssetPath(bundle, name, file)));
@@ -102,6 +95,7 @@ for (const source of sources) {
     bytes: raw.length, sha256: createHash("sha256").update(raw).digest("hex"),
   };
   const bundle = readBundle(raw, item);
+  describeDownload(item, bundle);
   const prior = apps.findIndex((candidate) => candidate.id === id);
   if (prior >= 0) {
     const existing = apps[prior];

@@ -1,8 +1,8 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import { createRequire } from "node:module";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { downloadVerified } from "./voiceme-assets.mjs";
 
@@ -45,11 +45,26 @@ function runtimeDirectory(root, bundle) {
   return join(root, bundle.version + "-" + hash);
 }
 
-async function verify(directory, files) {
-  const tree = [directory, ...new Set(Object.keys(files).flatMap(name => {
+function runtimeTree(directory, files) {
+  return [directory, ...new Set(Object.keys(files).flatMap(name => {
     const parts = name.split("/");
     return parts.slice(0, -1).map((_, index) => join(directory, ...parts.slice(0, index + 1)));
   }))];
+}
+
+async function matchesRuntimeFile(path, file) {
+  const stats = await lstat(path).catch(error => {
+    if (error.code !== "ENOENT") throw error;
+    return null;
+  });
+  if (!stats?.isFile() || stats.size !== file.size) return false;
+  const hash = createHash("sha256");
+  for await (const chunk of runtimeFs.createReadStream(path)) hash.update(chunk);
+  return hash.digest("hex") === file.sha256;
+}
+
+async function verify(directory, files) {
+  const tree = runtimeTree(directory, files);
   for (const path of tree) if (!(await lstat(path).catch(() => null))?.isDirectory()) return false;
   const allowed = new Set([...tree, ...Object.keys(files).map(name => join(directory, name))]);
   for (const path of tree) {
@@ -57,14 +72,32 @@ async function verify(directory, files) {
     if (entries.some(name => !allowed.has(join(path, name)))) return false;
   }
   for (const [name, file] of Object.entries(files)) {
-    const path = join(directory, name);
-    const stats = await lstat(path).catch(() => null);
-    if (!stats?.isFile() || stats.size !== file.size) return false;
-    const hash = createHash("sha256");
-    for await (const chunk of runtimeFs.createReadStream(path)) hash.update(chunk);
-    if (hash.digest("hex") !== file.sha256) return false;
+    if (!await matchesRuntimeFile(join(directory, name), file)) return false;
   }
   return true;
+}
+
+async function prepareStaging(root, staging, files) {
+  const allowedFiles = new Set(Object.keys(files).map(name => join(staging, name)));
+  const tree = runtimeTree(staging, files);
+  const allowedDirs = new Set(tree);
+  // Check parents before opening or creating any children in an earlier download.
+  for (const path of [root, ...tree]) {
+    await mkdir(path, { recursive: path === root }).catch(error => {
+      if (error.code !== "EEXIST") throw error;
+    });
+    if (!(await lstat(path)).isDirectory()) throw new Error("INVALID_PACKAGE");
+  }
+  for (const path of tree) {
+    for (const entry of await readdir(path, { withFileTypes: true })) {
+      const target = join(path, entry.name);
+      if (entry.isDirectory() && allowedDirs.has(target) || entry.isFile() && allowedFiles.has(target)) continue;
+      // An interrupted process can leave an unverified temporary download.
+      const original = target.replace(/\.[0-9a-f-]{36}\.part$/i, "");
+      if (entry.isFile() && original !== target && allowedFiles.has(original)) await rm(target);
+      else throw new Error("INVALID_PACKAGE");
+    }
+  }
 }
 
 async function downloadRuntimeFile(url, destination, signal, file) {
@@ -72,7 +105,7 @@ async function downloadRuntimeFile(url, destination, signal, file) {
   for (const delay of [0, 400, 1200]) {
     if (delay) await wait(delay, undefined, { signal });
     try {
-      await downloadVerified(url, destination, signal, file);
+      await downloadVerified(url, destination, AbortSignal.any([signal, AbortSignal.timeout(30 * 60_000)]), file);
       return;
     } catch (error) {
       signal.throwIfAborted();
@@ -87,40 +120,35 @@ export async function installOneForAllVideo(root, bundle, feed, progress) {
   const files = oneForAllVideoFiles(bundle);
   const directory = runtimeDirectory(root, bundle);
   if (await verify(directory, files)) return;
-  const staging = directory + "-" + randomUUID();
+  const staging = directory + ".partial";
   const controller = new AbortController();
-  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(1_800_000)]);
+  const signal = controller.signal;
   const entries = Object.entries(files);
   const total = entries.reduce((sum, [, item]) => sum + item.size, 0);
   let downloaded = 0;
-  await mkdir(staging, { recursive: true });
-  try {
-    const workers = Array.from({ length: 6 }, async (_, start) => {
-      try {
-        for (let index = start; index < entries.length; index += 6) {
-          const [name, file] = entries[index];
-          const destination = join(staging, name);
-          await mkdir(dirname(destination), { recursive: true });
+  await prepareStaging(root, staging, files);
+  const workers = Array.from({ length: 6 }, async (_, start) => {
+    try {
+      for (let index = start; index < entries.length; index += 6) {
+        signal.throwIfAborted();
+        const [name, file] = entries[index];
+        const destination = join(staging, name);
+        if (!await matchesRuntimeFile(destination, file)) {
           await downloadRuntimeFile(new URL(oneForAllVideoAssetPath(bundle, name, file), feed), destination, signal, file);
-          downloaded += file.size;
-          progress(downloaded / Math.max(total, 1));
         }
-      } catch (error) {
-        controller.abort();
-        throw error;
+        downloaded += file.size;
+        progress(downloaded / Math.max(total, 1));
       }
-    });
-    const outcomes = await Promise.allSettled(workers);
-    if (outcomes.some(result => result.status === "rejected")) throw new Error("DOWNLOAD_FAILED");
-    // A version has an immutable manifest hash. A broken copy can be repaired
-    // once all replacement files are downloaded.
-    const runtimeParent = dirname(directory);
-    if (runtimeParent !== root || !directory.startsWith(root + "\\")) throw new Error("INVALID_PACKAGE");
-    await rm(directory, { recursive: true, force: true });
-    await rename(staging, directory);
-  } finally {
-    await rm(staging, { recursive: true, force: true });
-  }
+    } catch (error) {
+      controller.abort();
+      throw error;
+    }
+  });
+  const outcomes = await Promise.allSettled(workers);
+  if (outcomes.some(result => result.status === "rejected")) throw new Error("VIDEO_DOWNLOAD_FAILED");
+  // Only an invalid installation of this exact runtime can be replaced here.
+  await rm(directory, { recursive: true, force: true });
+  await rename(staging, directory);
 }
 
 export async function removeOneForAllVideoRuntime(userData) {

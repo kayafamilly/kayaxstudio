@@ -24,7 +24,6 @@ const fixture = process.env.KAYAX_VOICEME_TEST_MODEL_DIR || process.env.KAYAX_VO
 const cloneReference = process.env.KAYAX_VOICEME_TEST_REFERENCE_WAV;
 const archive = process.env.KAYAX_VOICEME_TEST_RUNTIME_ZIP;
 let rejectFirstDownload = true;
-let trialOpened = false;
 const unavailable = Object.fromEntries(Object.entries(modelFiles).map(([name, size]) => [name, { size, sha256: "0".repeat(64) }]));
 const models = { fr: { ...unavailable }, en: unavailable };
 if (fixture) {
@@ -51,11 +50,6 @@ const catalog = JSON.stringify({ payload: payload.toString("base64"), signature:
 const server = createServer(async (request, response) => {
   if (request.url === "/catalog.json") return response.end(catalog);
   if (request.url === "/" + item.package) return response.end(bundle);
-  if (request.url === "/fr/account?mode=login&from=voiceme") {
-    response.setHeader("content-type", "text/html; charset=utf-8");
-    response.setHeader("set-cookie", "test_account=verified; Path=/; HttpOnly");
-    return response.end('<a href="/fr/account/settings?desktop=return">Revenir à VoiceMe</a>');
-  }
   if (request.url.startsWith("/models/voiceme/")) {
     downloads.push({ path: request.url, authenticated: Boolean(request.headers.authorization) });
     if (rejectFirstDownload) {
@@ -71,12 +65,7 @@ const server = createServer(async (request, response) => {
     for await (const chunk of request) parts.push(chunk);
     const operation = JSON.parse(Buffer.concat(parts).toString());
     operations.push(operation);
-    response.setHeader("content-type", "application/json");
-    if (operation.action === "open" && !request.headers.cookie?.includes("test_account=verified")) {
-      if (trialOpened) return response.writeHead(403).end('{"error":"ACCOUNT_REQUIRED"}');
-      trialOpened = true;
-    }
-    return response.end('{"allowed":true}');
+    return response.writeHead(503).end();
   }
   response.writeHead(404).end();
 });
@@ -112,11 +101,11 @@ try {
   assert.ok((await stat(keep)).isDirectory());
   await store.getByRole("button", { name: "VoiceMe", exact: true }).waitFor();
   assert.equal(await store.evaluate(() => Boolean(window.voiceMe)), false);
-  const install = store.getByRole("button", { name: "Installer", exact: true });
-  const open = store.getByRole("button", { name: "Ouvrir", exact: true });
+  const install = store.locator("article[data-app=voiceme]").getByRole("button", { name: "Installer", exact: true });
+  const open = store.locator("article[data-app=voiceme]").getByRole("button", { name: "Ouvrir", exact: true });
   await install.click();
   await store.getByText("Le modèle de VoiceMe n’a pas pu être installé.", { exact: false }).waitFor();
-  assert.deepEqual(operations.map(({ action }) => action), ["check"]);
+  assert.deepEqual(operations, []);
   assert.equal(await open.count(), 0);
   console.log("The failed download leaves VoiceMe uninstalled and does not reserve the guest trial.");
   if (fixture) {
@@ -176,28 +165,30 @@ try {
     await page.getByText("Le téléchargement a échoué. Vérifiez votre connexion, puis réessayez.").waitFor();
     assert.equal(downloads.length, 6);
     assert.deepEqual(errors, []);
-    assert.deepEqual(operations.map(({ appId, action }) => [appId, action]), [
-      ["voiceme", "check"], ["voiceme", "check"], ["voiceme", "reserve"], ["voiceme", "open"],
-    ]);
+    assert.deepEqual(operations, []);
     await page.close();
-    const accountOpened = desktop.waitForEvent("window");
-    await open.click();
-    const account = await accountOpened;
-    await account.waitForURL(/from=voiceme$/);
-    const accountWindow = await desktop.browserWindow(account);
-    const accountId = await accountWindow.evaluate((window) => window.id);
-    await account.getByRole("link", { name: "Revenir à VoiceMe" }).waitFor();
-    await account.evaluate(() => {
-      setTimeout(() => window.location.replace("/fr/account/settings?desktop=return"), 0);
-    });
-    const deadline = Date.now() + 6000;
-    while (await desktop.evaluate(({ BrowserWindow }, id) => Boolean(BrowserWindow.fromId(id)), accountId)) {
-      if (Date.now() > deadline) throw new Error("The VoiceMe account window did not close on return: " + account.url());
-      await new Promise((resolve) => setTimeout(resolve, 150));
+    await store.locator("#library-tab").click();
+    const voiceCard = store.locator("article[data-app=voiceme]");
+    const voicePaths = modelPaths(join(profile, "voiceme"), "fr");
+    async function uninstall(deleteVoice) {
+      await voiceCard.getByRole("button", { name: "Désinstaller", exact: true }).click();
+      const confirm = store.getByRole("dialog");
+      if (deleteVoice) await confirm.getByRole("checkbox").check();
+      await confirm.getByRole("button", { name: "Désinstaller", exact: true }).click();
+      await store.getByText("Votre bibliothèque est vide", { exact: true }).waitFor();
+      await assert.rejects(stat(voicePaths.weights), { code: "ENOENT" });
+      await assert.rejects(stat(voicePaths.executable), { code: "ENOENT" });
+      assert.ok(wavDuration(await readFile(audioFile)) > 2);
     }
-    const returned = desktop.waitForEvent("window");
-    await open.click();
-    await (await returned).getByRole("heading", { name: "VoiceMe", exact: true }).waitFor();
+    await uninstall(false);
+    assert.ok((await stat(voicePaths.profile)).size > 0);
+    await store.locator("#store-tab").click();
+    await install.click();
+    await open.waitFor({ timeout: 90_000 });
+    await store.locator("#library-tab").click();
+    await uninstall(true);
+    await assert.rejects(stat(voicePaths.profile), { code: "ENOENT" });
+    console.log("VoiceMe uninstall preserves the voice by default, removes models, and honors explicit deletion.");
     console.log("VoiceMe signed installation, local runtime, and WAV export passed on Windows.");
   }
   assert.ok(downloads.length);

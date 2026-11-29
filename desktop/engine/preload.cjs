@@ -8,7 +8,7 @@ function subscribe(event, listener) {
 }
 
 if (context === "store") contextBridge.exposeInMainWorld("kaya", {
-  action: (action, id, locale) => ipcRenderer.invoke("store:action", action, id, locale),
+  action: (action, id, locale, deleteVoice) => ipcRenderer.invoke("store:action", action, id, locale, deleteVoice),
   progress: (listener) => subscribe("store:progress", listener),
 });
 

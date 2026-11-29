@@ -8,7 +8,8 @@ const repo = fileURLToPath(new URL("../../", import.meta.url));
 const require = createRequire(join(repo, "package.json"));
 const source = join(repo, "app_store", "vibepdf");
 const agent = join(repo, "desktop", "agents", "vibepdf");
-const output = resolve(process.argv[2] || join(repo, "desktop", ".local", "vibepdf-1.0.0"));
+const { id, version } = JSON.parse(await readFile(join(agent, "manifest.json"), "utf8"));
+const output = resolve(process.argv[2] || join(repo, "desktop", ".local", `${id}-${version}`));
 const generated = join(repo, "public", "vibepdf", "vendor");
 
 await mkdir(output, { recursive: true });
@@ -48,6 +49,11 @@ await build({
   },
   outdir: output, bundle: true, minify: true, format: "esm", target: "es2022",
   jsx: "automatic",
+  // The desktop shell and the web workspace install React independently.
+  alias: {
+    react: dirname(require.resolve("react/package.json")),
+    "react-dom": dirname(require.resolve("react-dom/package.json")),
+  },
   define: { "process.env.NODE_ENV": '"production"' },
   plugins: [{
     name: "vibepdf-workers",

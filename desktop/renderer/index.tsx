@@ -10,7 +10,7 @@ import { Theme } from "@astryxdesign/core/theme";
 import { kayaStudioTheme } from "../.local/renderer-theme/kaya-studio.js";
 import { changeScene } from "../ui/motion.js";
 import { Artwork } from "./Artwork";
-import { catalogMatches, isDevelopment, storeBranding, type CatalogItem, type Command, type Filter, type Locale, type StoreListing, type View } from "./catalog";
+import { catalogMatches, downloadSize, isDevelopment, storeBranding, type CatalogItem, type Command, type Filter, type Locale, type StoreListing, type View } from "./catalog";
 import { developmentProjects } from "./development-projects";
 import { dictionary } from "./copy";
 import "./store.css";
@@ -21,7 +21,7 @@ const labels = {
     all: "Tout", agents: "Agents IA", apps: "Applications", back: "Retour", reset: "Effacer les filtres",
     connection: "Catalogue en ligne", removing: "Désinstallation…", actionBusy: "Une action est déjà en cours pour cette application.",
     navigation: "Navigation principale", filters: "Type d’application", installed: "Installée", account: "Mon compte",
-    development: "En développement", projects: "Projets en développement",
+    openWeb: "Ouvrir la version web", development: "En développement", projects: "Projets en développement",
     developmentInfo: "Ce projet n’est pas encore disponible à l’installation depuis le Store.",
     projectCount: (total: number) => `${total} projet${total === 1 ? "" : "s"}`,
   },
@@ -30,7 +30,7 @@ const labels = {
     all: "All", agents: "AI agents", apps: "Apps", back: "Back", reset: "Clear filters",
     connection: "Catalog online", removing: "Uninstalling…", actionBusy: "An action is already in progress for this app.",
     navigation: "Main navigation", filters: "Application type", installed: "Installed", account: "My account",
-    development: "In development", projects: "Projects in development",
+    openWeb: "Open web version", development: "In development", projects: "Projects in development",
     developmentInfo: "This project is not yet available to install from the Store.",
     projectCount: (total: number) => `${total} project${total === 1 ? "" : "s"}`,
   },
@@ -70,6 +70,7 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<StoreListing>();
   const [remove, setRemove] = useState<CatalogItem>();
+  const [deleteVoice, setDeleteVoice] = useState(false);
   const [notice, setNotice] = useState<Notice>();
   const [operations, setOperations] = useState<Record<string, Operation>>({});
   const active = useRef(new Set<string>());
@@ -79,6 +80,11 @@ function App() {
   const clearCoverName = useRef<() => void>(() => {});
   const t = dictionary[locale];
   const ui = labels[locale];
+
+  function confirmRemoval(item: CatalogItem) {
+    setDeleteVoice(false);
+    setRemove(item);
+  }
 
   async function refresh() {
     if (refreshing.current) return;
@@ -195,7 +201,7 @@ function App() {
     return kaya.action(action, id, locale).catch(() => setNotice({ message: t.accessUnavailable, error: true }));
   }
 
-  async function run(command: Command, item: CatalogItem, trigger?: HTMLElement) {
+  async function run(command: Command, item: CatalogItem, trigger?: HTMLElement, deleteVoice = false) {
     if (active.current.has(item.id)) return;
     active.current.add(item.id);
     setOperations((state) => ({ ...state, [item.id]: { command, progress: 0 } }));
@@ -206,20 +212,22 @@ function App() {
         setLibrary((state) => [...state.filter((entry) => entry.id !== item.id), installed]);
         setNotice({ message: t.added(item.name[locale]) });
       } else {
-        await kaya.action(command, item.id, locale);
+        if (command === "remove") await kaya.action(command, item.id, locale, deleteVoice);
+        else await kaya.action(command, item.id, locale);
         if (command === "remove") {
           setLibrary((state) => state.filter((entry) => entry.id !== item.id));
           setNotice({ message: t.removed(item.name[locale]) });
         }
       }
     } catch (error) {
-      const code = String(error).match(/\b(ACCOUNT_REQUIRED|API_KEY_REQUIRED|SIGN_IN_REQUIRED|TRIAL_RESERVED|ACCESS_UNAVAILABLE|ENGINE_UPDATE_REQUIRED|VOICEME_INSTALL_FAILED|VOICEME_CLOSE_FIRST|UNSUPPORTED_PLATFORM|APP_BUSY)\b/)?.[0];
+      const code = String(error).match(/\b(ACCOUNT_REQUIRED|API_KEY_REQUIRED|SIGN_IN_REQUIRED|TRIAL_RESERVED|ACCESS_UNAVAILABLE|ENGINE_UPDATE_REQUIRED|VOICEME_INSTALL_FAILED|VOICEME_CLOSE_FIRST|VIDEO_DOWNLOAD_FAILED|UNSUPPORTED_PLATFORM|APP_BUSY)\b/)?.[0];
       const errors: Record<string, string> = {
         ACCOUNT_REQUIRED: item.id === "voiceme" ? t.voiceMeTrialEnded : t.trialEnded,
         API_KEY_REQUIRED: t.keyRequired, SIGN_IN_REQUIRED: t.verifyEmail, TRIAL_RESERVED: t.trialReserved,
         ACCESS_UNAVAILABLE: t.accessUnavailable, ENGINE_UPDATE_REQUIRED: t.incompatible,
         VOICEME_INSTALL_FAILED: t.voiceMeInstallFailed, VOICEME_CLOSE_FIRST: t.voiceMeCloseFirst,
-        UNSUPPORTED_PLATFORM: t.voiceMeUnsupported, APP_BUSY: ui.actionBusy,
+        VIDEO_DOWNLOAD_FAILED: t.videoRetry,
+        UNSUPPORTED_PLATFORM: item.id === "voiceme" ? t.voiceMeUnsupported : t.windowsRequired, APP_BUSY: ui.actionBusy,
       };
       setNotice({ message: code ? errors[code] : t.failed, error: true });
       if (code && ["ACCOUNT_REQUIRED", "API_KEY_REQUIRED", "SIGN_IN_REQUIRED", "TRIAL_RESERVED"].includes(code)) {
@@ -252,7 +260,11 @@ function App() {
   }
 
   function meta(item: CatalogItem) {
-    return `v${item.version} · ${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(item.bytes / 1048576)} ${t.size}`;
+    const bytes = downloadSize(item, locale);
+    const gigabytes = bytes >= 1_000_000_000;
+    const size = new Intl.NumberFormat(locale, { maximumFractionDigits: gigabytes ? 2 : 1 })
+      .format(bytes / (gigabytes ? 1_000_000_000 : 1_000_000));
+    return `v${item.version} · ${size} ${gigabytes ? t.largeSize : t.size}`;
   }
 
   const inStore = view === "store";
@@ -275,6 +287,10 @@ function App() {
       <span className="nav-content"><Icon name={icon} /><span className="nav-text">{actionName === "account" ? ui.account : name}</span></span>
     </Button>
   );
+  const webAction = (item: StoreListing) => ["nomadrent", "gmailvibe"].includes(item.id)
+    ? <Button size="sm" variant="secondary" label={ui.openWeb}
+        onClick={() => void kaya.action("project", item.id, locale).catch(() => setNotice({ message: t.failed, error: true }))} />
+    : null;
   const card = (item: StoreListing): ReactNode => {
     const anchor = `card-${item.id}`;
     const development = isDevelopment(item);
@@ -285,10 +301,10 @@ function App() {
         <div className="card-category">{item.category[locale]}</div>
         <h3><button type="button" className="card-title" data-control="title" onClick={() => showDetail(item, anchor)}>{item.name[locale]}<Icon name="arrow" /></button></h3>
         <p className="card-description">{item.description[locale]}</p>
-        {development ? <div className="development-status">{ui.development}</div> : <div className="card-actions">
+        {development ? <div className="card-actions"><span className="development-status">{ui.development}</span>{webAction(item)}</div> : <div className="card-actions">
           {action(item)}
           {update && action(update, undefined, true)}
-          {!inStore && <Button variant="ghost" size="sm" label={t.remove} isDisabled={Boolean(operations[item.id])} onClick={() => setRemove(item)} />}
+          {!inStore && <Button variant="ghost" size="sm" label={t.remove} isDisabled={Boolean(operations[item.id])} onClick={() => confirmRemoval(item)} />}
         </div>}
       </div>
     </article>;
@@ -331,10 +347,11 @@ function App() {
                     {isDevelopment(detail) ? <>
                       <span className="development-status">{ui.development}</span>
                       <p className="detail-meta">{ui.developmentInfo}</p>
+                      {webAction(detail)}
                     </> : <>
                       <div className="detail-meta">{meta(detail)} {detailInstalled ? `· ${ui.installed}` : ""}</div>
                       <div className="card-actions">{action(detail, "detail-action")}{detailUpdate && action(detailUpdate, undefined, true)}
-                        {!inStore && <Button variant="ghost" size="sm" label={t.remove} isDisabled={Boolean(operations[detail.id])} onClick={() => setRemove(detail)} />}</div>
+                        {!inStore && <Button variant="ghost" size="sm" label={t.remove} isDisabled={Boolean(operations[detail.id])} onClick={() => confirmRemoval(detail)} />}</div>
                     </>}
                   </div>
                 </div>
@@ -385,9 +402,11 @@ function App() {
       </div>
       <Dialog isOpen={Boolean(remove)} onOpenChange={(open) => { if (!open) setRemove(undefined); }} width={420}>
         {remove && <><DialogHeader title={t.confirm(remove.name[locale])} />
-          <div className="confirm-copy"><p>{t.confirmInfo}</p><div className="card-actions">
+          <div className="confirm-copy"><p>{remove.id === "voiceme" ? t.voiceRemoveInfo : t.confirmInfo}</p>
+            {remove.id === "voiceme" && <label><input type="checkbox" checked={deleteVoice} onChange={event => setDeleteVoice(event.target.checked)} /> {t.deleteVoice}</label>}
+            <div className="card-actions">
             <Button variant="secondary" label={t.cancel} onClick={() => setRemove(undefined)} />
-            <Button variant="destructive" label={t.remove} onClick={() => { setRemove(undefined); void run("remove", remove); }} />
+            <Button variant="destructive" label={t.remove} onClick={() => { setRemove(undefined); void run("remove", remove, undefined, deleteVoice); }} />
           </div></div></>}
       </Dialog>
     </div>

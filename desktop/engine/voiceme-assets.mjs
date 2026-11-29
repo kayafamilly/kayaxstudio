@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
-import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -100,6 +100,25 @@ export function modelPaths(root, language) {
     config: join(directory, "local.yaml"),
     profile: join(directory, "voice.safetensors"),
   };
+}
+
+export async function removeVoiceMeAssets(root, deleteVoice) {
+  const dirs = [root, join(root, "models"), join(root, "runtime-v4.0.1")];
+  for (const language of Object.keys(voiceModels)) dirs.push(modelPaths(root, language).directory);
+  for (const dir of dirs) {
+    const stats = await lstat(dir).catch(error => {
+      if (error.code !== "ENOENT") throw error;
+      return null;
+    });
+    if (stats && !stats.isDirectory()) throw new Error("INVALID_PACKAGE");
+  }
+  const files = new Set();
+  for (const language of Object.keys(voiceModels)) {
+    const paths = modelPaths(root, language);
+    for (const name of ["executable", "weights", "tokenizer", "config"]) files.add(paths[name]);
+    if (deleteVoice) files.add(paths.profile);
+  }
+  await Promise.all([...files].map(file => rm(file, { force: true })));
 }
 
 export async function matchesAsset(path, descriptor) {

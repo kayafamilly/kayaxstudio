@@ -8,12 +8,13 @@ import { _electron as electron } from "playwright-core";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 
 const project = resolve(fileURLToPath(new URL("../", import.meta.url)));
+const shell = process.env.KAYAX_TEST_SHELL || project;
 const release = resolve(process.env.KAYAX_DESKTOP_RELEASE || join(project, ".local", "vibepdf-release"));
 const profile = await mkdtemp(join(tmpdir(), "kayax-vibepdf-"));
 const server = createServer(async (req, res) => {
   if (req.url === "/api/desktop/access") {
     for await (const chunk of req) void chunk;
-    return res.writeHead(200, { "Content-Type": "application/json" }).end('{"allowed":true}');
+    return res.writeHead(503).end();
   }
   if (!/^\/(?:catalog\.json|packages\/[a-z0-9.-]+\.kaya)$/.test(req.url)) return res.writeHead(404).end();
   try { res.end(await readFile(join(release, req.url))); }
@@ -27,7 +28,7 @@ let desktop;
 try {
   desktop = await electron.launch({
     executablePath: process.env.KAYAX_TEST_ELECTRON,
-    cwd: project, args: [project],
+    cwd: project, args: [shell],
     env: { ...process.env, KAYAX_DESKTOP_PROFILE: profile, KAYAX_DESKTOP_SOURCE: privateSource || publicSource || origin, KAYAX_VIBEPDF_PRIVATE_CHAT: privateSource ? "1" : "0", KAYAX_DESKTOP_FEED: publicSource ? publicSource + "/downloads/desktop/" : origin + "/" },
   });
   const store = await desktop.firstWindow();
@@ -59,7 +60,7 @@ try {
   const next = desktop.waitForEvent("window");
   await mainAction.click();
   const pdf = await next;
-  await pdf.getByRole("heading", { name: /VibePDF/ }).waitFor({ timeout: 8000 });
+  await pdf.getByRole("heading", { name: /AnythingPDF/ }).waitFor({ timeout: 8000 });
   const original = await PDFDocument.create();
   const font = await original.embedFont(StandardFonts.Helvetica);
   original.addPage().drawText("VibePDF Windows smoke test", { font, x: 50, y: 700, size: 24 });

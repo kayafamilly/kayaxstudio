@@ -48,15 +48,6 @@ const projects: ListingCopy[] = [
     },
   },
   {
-    id: "oneforallvideo", kind: "agent",
-    name: { fr: "OneForAllVideo", en: "OneForAllVideo" },
-    category: { fr: "Montage vidéo", en: "Video editing" },
-    description: {
-      fr: "Un studio de montage avec un agent IA. Demandez un remplacement de plan, examinez la proposition sur la timeline et gardez la main avant de valider et d’exporter.",
-      en: "A video editor with an AI agent. Request a shot replacement, review the proposal on the timeline and stay in control before approving and exporting.",
-    },
-  },
-  {
     id: "gmailvibe", kind: "agent",
     name: { fr: "GmailVibe", en: "GmailVibe" },
     category: { fr: "Messagerie vocale", en: "Voice email assistant" },

@@ -48,12 +48,12 @@ test("a failed OneForAllVideo transfer preserves the installed runtime", { skip:
   const directory = await mkdtemp(join(tmpdir(), "kayax-video-"));
   const contents = new Map();
   const requests = new Map();
-  let corrupt = false;
+  let failingAsset;
   const server = createServer((request, response) => {
     const count = (requests.get(request.url) ?? 0) + 1;
     requests.set(request.url, count);
-    if (!corrupt && count === 1) return response.writeHead(503).end();
-    response.end(corrupt ? "bad" : contents.get(request.url));
+    if (request.url === failingAsset || count === 1) return response.writeHead(503).end();
+    response.end(contents.get(request.url));
   });
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   t.after(async () => {
@@ -74,9 +74,18 @@ test("a failed OneForAllVideo transfer preserves the installed runtime", { skip:
   assert.deepEqual([...requests.values()], [2, 2]);
   const original = await readdir(directory);
   assert.equal(original.length, 1);
-  corrupt = true;
-  await assert.rejects(installOneForAllVideo(directory, item("1.0.1"), feed, () => {}), /DOWNLOAD_FAILED/);
-  assert.deepEqual(await readdir(directory), original);
+  const update = item("1.0.1");
+  const files = JSON.parse(Buffer.from(update.files["runtime.json"], "base64"));
+  failingAsset = "/" + oneForAllVideoAssetPath(update, "resources/app.asar", files["resources/app.asar"]);
+  const completed = "/" + oneForAllVideoAssetPath(update, "OneForAllVideo.exe", files["OneForAllVideo.exe"]);
+  await assert.rejects(installOneForAllVideo(directory, update, feed, () => {}), /VIDEO_DOWNLOAD_FAILED/);
+  assert.deepEqual((await readdir(directory)).filter(name => !name.endsWith(".partial")), original);
+  const priorRequests = requests.get(completed);
+  assert.equal(priorRequests, 2);
+  failingAsset = undefined;
+  await installOneForAllVideo(directory, update, feed, () => {});
+  assert.equal(requests.get(completed), priorRequests, "Resume should reuse the verified executable");
+  assert.equal((await readdir(directory)).length, 2);
 });
 
 test("removing OneForAllVideo frees its runtime and keeps local projects", async (t) => {

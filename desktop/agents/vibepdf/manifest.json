@@ -1,12 +1,12 @@
 {
   "id": "vibepdf",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "minEngineVersion": "1.6.0",
   "kind": "app",
   "entry": "index.html",
   "permissions": ["vibepdf-local"],
   "network": [],
-  "name": { "fr": "VibePDF", "en": "VibePDF" },
+  "name": { "fr": "AnythingPDF", "en": "AnythingPDF" },
   "category": { "fr": "Documents", "en": "Documents" },
   "description": {
     "fr": "Modifiez vos PDF, reconnaissez le texte d’un scan et ajoutez une signature dessinée sur votre PC.",

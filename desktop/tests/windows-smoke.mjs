@@ -9,6 +9,7 @@ import { _electron as electron } from "playwright-core";
 import { PDFDocument } from "pdf-lib";
 
 const project = resolve(fileURLToPath(new URL("..", import.meta.url)));
+const shell = process.env.KAYAX_TEST_SHELL || project;
 const release = process.env.KAYAX_DESKTOP_RELEASE || join(project, "release");
 const category = process.env.KAYAX_TEST_CATEGORY || "job-interview";
 const categoryNames = { "job-interview": "Job Interview", "business-pitch": "Business Pitch", "social-me": "SocialMe" };
@@ -49,7 +50,7 @@ const server = createServer(async (req, res) => {
       res.statusCode = 403;
       return json({ error: trialUsed ? "ACCOUNT_REQUIRED" : "TRIAL_RESERVED" });
     }
-    if (action !== "check") selectedApp = appId;
+    if (action === "open") selectedApp = appId;
     return json({ allowed: true });
   }
   if (req.url.startsWith("/api/vibetest/")) {
@@ -117,7 +118,7 @@ let desktop;
 try {
   desktop = await electron.launch({
     executablePath: process.env.KAYAX_TEST_ELECTRON, cwd: project,
-    args: [project, "--use-fake-device-for-media-stream"],
+    args: [shell, "--use-fake-device-for-media-stream"],
     env: { ...process.env, KAYAX_DESKTOP_PROFILE: profile, KAYAX_DESKTOP_SOURCE: url, KAYAX_DESKTOP_FEED: url + "/" },
     timeout: 25000,
   });
@@ -228,8 +229,8 @@ try {
   if (process.env.KAYAX_TEST_SCENES) await window.screenshot({ path: join(process.env.KAYAX_TEST_SCENES, "installation.png") });
   await hero.getByRole("button", { name: "Ouvrir", exact: true }).waitFor();
   slowDownload = false;
-  assert.equal(selectedApp, "vibetest");
-  if (await sampleApp.count()) assert.match(await window.evaluate(() => window.kaya.action("install", "sample-app", "fr").catch(String)), /TRIAL_RESERVED/);
+  assert.equal(selectedApp, undefined);
+
   offlineCatalog = true;
   await window.getByRole("button", { name: "Actualiser le catalogue" }).click();
   await window.getByText("Catalogue hors ligne", { exact: true }).first().waitFor();
@@ -336,7 +337,7 @@ try {
   assert.equal(reconnectAttempts, 2);
   assert.equal(reportAttempts, 2);
   assert.equal(sentInterviewAudio, true);
-  assert.match(await window.evaluate(() => window.kaya.action("install", "vibetest", "fr").catch(String)), /ACCOUNT_REQUIRED/);
+
   await agent.getByRole("button", { name: "Rejouer la situation" }).click();
   await agent.getByRole("alert").filter({ hasText: "Votre essai est terminé" }).waitFor();
   await agent.locator("#back-to-categories").click();

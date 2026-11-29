@@ -2,7 +2,7 @@
 
 Le store Windows et TestMe se construisent et se publient séparément. Le store vérifie le catalogue et les paquets avec une clé publique Ed25519 intégrée à son installateur. Les versions publiées d’un paquet sont immuables et les nouveaux paquets compatibles apparaissent après actualisation du catalogue.
 
-Le catalogue est public. Le premier paquet installé avec une session invitée réserve l’essai à ce produit. TestMe le décompte au démarrage du premier entretien. Pour les autres paquets, le moteur le décompte à l’ouverture. Après l’essai, le serveur exige un compte vérifié et demande une clé Google AI Studio pour les agents qui se connectent à Gemini. TestMe demande ses jetons Gemini au serveur, qui utilise la clé du studio pour l’essai et la clé du compte pour les sessions suivantes.
+Le catalogue est public et l’installation ne réserve aucun essai. Les outils locaux s’ouvrent sans compte. L’entraînement gratuit de TestMe est décompté à l’émission du jeton Gemini Live. Les entraînements suivants se font avec un compte vérifié et sa clé Google AI Studio. Les fonctions Gemini de OneForAllVideo demandent aussi une clé personnelle.
 
 [Maquette Google Stitch du store](https://stitch.withgoogle.com/projects/7366298912736221174/screens/b31a6fdd1cf942b882e40c73e6e1756a)
 
@@ -10,7 +10,7 @@ Le catalogue est public. Le premier paquet installé avec une session invitée r
 
 Dans le dépôt web, installer les dépendances du site, puis celles de `desktop`. Utiliser Node 24 pour le site et la compilation, puis configurer `KAYAX_DESKTOP_SIGNING_KEY` avec le **chemin** de la clé privée correspondant à `trust/public.pem`. Conserver cette clé dans le coffre de publication. La clé privée n’entre dans aucun binaire.
 
-Depuis `desktop`, lancer `npm run dist`, `npm run release:prepare` puis `npm run release:stage-site`. Si le réseau est indisponible et que le ZIP Electron est déjà en cache, passer son chemin à `npm run dist -- --config.electronDist=CHEMIN_DU_ZIP`. Electron Builder peut utiliser un certificat Authenticode de l’éditeur via sa configuration de signature Windows. Cette signature Windows est distincte de celle des paquets.
+Depuis `desktop`, lancer `npm run dist:release`, `npm run release:prepare` puis `npm run release:stage-site` sous Windows. `npm run dist` produit un installateur de test local. Si le réseau est indisponible et que le ZIP Electron est déjà en cache, passer son chemin à `npm run dist -- --config.electronDist=CHEMIN_DU_ZIP`. Configurez le certificat Authenticode de kayaXstudio dans Electron Builder et renseignez son empreinte dans `KAYAX_DESKTOP_WINDOWS_SIGNER_THUMBPRINT`. La préparation pour le site vérifie l’éditeur, la chaîne de confiance Windows et l’horodatage. Configurez aussi la clé Ed25519 du catalogue.
 
 `release:stage-site` prépare `public/downloads/desktop`. Déployer ce répertoire avec la release du site. Nginx sert ce répertoire directement. Pour ajouter un agent ensuite, transférer son paquet avant de remplacer atomiquement `catalog.json` au même emplacement. Conserver les paquets référencés jusqu’à la mise en ligne du nouveau catalogue. Le moteur distribué consulte `https://kayaxstudio.com/downloads/desktop/catalog.json`. La page publique vérifie la présence du catalogue et de l’installateur sur le disque du serveur.
 
@@ -26,7 +26,7 @@ Envoyer le dossier prêt à publier à l’équipe qui signe le catalogue. Lance
 
 ## Parcours VoiceMe
 
-VoiceMe nécessite kayaXstudio Desktop 1.5.0 et Windows x64 avec AVX2. L’installation de l’agent depuis le store télécharge et vérifie le modèle de la langue du store et le moteur Windows Pocket TTS avant de rendre le bouton Ouvrir disponible. Prévoir environ 227 Mo. La seconde langue, disponible dans VoiceMe, ajoute environ 219 Mo à la demande. L’application utilise le cache du PC et peut générer un WAV sans Internet une fois la fenêtre ouverte.
+VoiceMe nécessite kayaXstudio Desktop 1.5.0 et Windows x64 avec AVX2. L’installation de l’agent depuis le store télécharge et vérifie le modèle de la langue du store et le moteur Windows Pocket TTS avant de rendre le bouton Ouvrir disponible. Prévoir environ 227 Mo. La seconde langue, disponible dans VoiceMe, ajoute environ 219 Mo à la demande. L’application ouvre et génère un WAV sans Internet après installation. La désinstallation retire les modèles et le moteur. Une case permet aussi de supprimer les profils vocaux des deux langues.
 
 Pour préparer une release, l’opérateur récupère les poids officiels de clonage après avoir accepté les conditions du modèle avec le compte du studio. Depuis `desktop`, exécuter `npm run voiceme:models` avec une authentification Hugging Face locale ou un jeton de lecture dans `KAYAX_VOICEME_HF_TOKEN`. Si les poids ont été téléchargés depuis le navigateur connecté du studio, exécuter `npm run voiceme:models -- --import <fr|en> <fichier> <sha256>` pour chaque langue, avec l’empreinte publiée sur Hugging Face pour la révision épinglée dans `engine/voiceme-assets.mjs`.
 
@@ -68,7 +68,7 @@ La police Geist est distribuée avec sa [licence SIL Open Font License](https://
 
 ## VibePDF pour Windows
 
-Depuis le dépôt web, exécuter `node scripts/vibepdf-assets.mjs` pour préparer PDFium, PDF.js et Tesseract. Depuis `desktop`, lancer `npm run build:vibepdf`. Le dossier `.local/vibepdf-1.0.0` contient le paquet à signer. Utiliser `release:prepare` avec `--no-default`, `--inherit=CHEMIN_DU_CATALOGUE_PUBLIC` et le dossier du paquet pour reprendre le catalogue existant. Vérifier le paquet avec `node tests/vibepdf-windows-smoke.mjs` en configurant `KAYAX_DESKTOP_RELEASE` sur la release signée. L’installateur 1.6.0 est produit par `npm run dist`.
+Depuis le dépôt web, exécuter `node scripts/vibepdf-assets.mjs` pour préparer PDFium, PDF.js et Tesseract. Depuis `desktop`, lancer `npm run build:vibepdf`. Le dossier `.local/vibepdf-<version>` contient le paquet AnythingPDF à signer. Utiliser `release:prepare` avec `--no-default`, `--inherit=CHEMIN_DU_CATALOGUE_PUBLIC` et le dossier du paquet pour reprendre le catalogue existant. Vérifier le paquet avec `node tests/vibepdf-windows-smoke.mjs` en configurant `KAYAX_DESKTOP_RELEASE` sur la release signée. Pour mettre à jour TestMe dans le même catalogue, ajouter `--testme` à la commande `release:prepare -- --no-default --inherit=CHEMIN_DU_CATALOGUE_PUBLIC` et passer le dossier AnythingPDF si les deux paquets doivent être publiés ensemble.
 
 Dans une version de développement Electron, le chat privé exige `KAYAX_VIBEPDF_PRIVATE_CHAT=1` et `KAYAX_DESKTOP_SOURCE` sur un serveur HTTP de boucle locale. Démarrer ce serveur avec `VIBEPDF_LOCAL_MODE=true` et les clés Gemini du projet. L’installateur distribué propose l’édition locale, l’OCR et l’export Windows.
 

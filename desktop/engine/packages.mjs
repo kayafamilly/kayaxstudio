@@ -51,6 +51,8 @@ export function readSignedCatalog(raw, publicKey) {
     need(localized(item.name, 100) && localized(item.description, 480) && localized(item.category, 80));
     need(item.package === `packages/${item.id}-${item.version}.kaya` && /^[a-f0-9]{64}$/.test(item.sha256));
     need(Number.isSafeInteger(item.bytes) && item.bytes > 0 && item.bytes <= maxPackageBytes);
+    if (item.downloadBytes !== undefined) need(["fr", "en"].every(lang =>
+      Number.isSafeInteger(item.downloadBytes?.[lang]) && item.downloadBytes[lang] >= item.bytes && item.downloadBytes[lang] <= 3_000_000_000));
   }
   return catalog.apps;
 }
