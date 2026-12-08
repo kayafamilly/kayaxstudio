@@ -1,5 +1,5 @@
 import "server-only";
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { auth } from "./auth";
 import { accountDb } from "./account-db";
@@ -72,24 +72,48 @@ export function mergeGuest(visitorId: string, userId: string): void {
   claimGuestReviews(visitorId, userId);
 }
 
+export function desktopTrialDevice(request: Request): string | null {
+  const device = request.headers.get("x-kayax-desktop-device");
+  if (device === null) return null;
+  if (!/^[a-f0-9]{64}$/.test(device)) throw new Error("INVALID_INPUT");
+  const secret = process.env.VIBETEST_SIGNING_SECRET;
+  if (!secret || secret.length < 32) throw new Error("Desktop trial signing secret is not configured");
+  return createHmac("sha256", secret).update("kayaxstudio-desktop-trial:v1:").update(device).digest("hex");
+}
+
+export function rememberDesktopTrial(device: string, visitorId: string): void {
+  accountDb().prepare(
+    "INSERT OR IGNORE INTO labs_desktop_trial (device_hash, used_at) SELECT ?, used_at FROM labs_guest_trial WHERE visitor_id = ?",
+  ).run(device, visitorId);
+}
+
 export function trialAvailable(request: NextRequest, visitorId: string, userId: string | null): boolean {
-  if (accountDb().prepare("SELECT 1 FROM labs_guest_trial WHERE visitor_id = ?").get(visitorId)) return false;
+  const db = accountDb();
+  const device = desktopTrialDevice(request);
+  if (db.prepare("SELECT 1 FROM labs_guest_trial WHERE visitor_id = ?").get(visitorId)) {
+    if (device) rememberDesktopTrial(device, visitorId);
+    return false;
+  }
+  if (device && db.prepare("SELECT 1 FROM labs_desktop_trial WHERE device_hash = ?").get(device)) return false;
   if (userId && ensureAccount(userId).trial_used) return false;
   return quotaRemaining(request, visitorId) > 0;
 }
 
 export function consumeTrial(request: NextRequest, visitorId: string, userId: string | null): boolean {
   const db = accountDb();
+  const device = desktopTrialDevice(request);
   return db.transaction(() => {
     if (!trialAvailable(request, visitorId, userId)) return false;
     if (!consumeQuota(request, visitorId)) return false;
-    db.prepare("INSERT INTO labs_guest_trial (visitor_id, used_at) VALUES (?, ?)").run(visitorId, Date.now());
+    const usedAt = Date.now();
+    db.prepare("INSERT INTO labs_guest_trial (visitor_id, used_at) VALUES (?, ?)").run(visitorId, usedAt);
+    if (device) db.prepare("INSERT INTO labs_desktop_trial (device_hash, used_at) VALUES (?, ?)").run(device, usedAt);
     if (userId) {
       ensureAccount(userId);
       db.prepare("UPDATE labs_account SET trial_used = 1 WHERE user_id = ?").run(userId);
     }
     return true;
-  })();
+  }).immediate();
 }
 
 export function likeCounts(visitorId: string, userId: string | null) {

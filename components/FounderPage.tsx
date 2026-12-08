@@ -1,9 +1,10 @@
-import { ArrowRight, ArrowUpRight } from "lucide-react";
+import { ArrowRight, Github } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { Footer } from "@/components/Footer";
 import { HeroTitle, MotionReveal } from "@/components/MotionReveal";
 import { SiteHeader } from "@/components/SiteHeader";
+import { StudioSocialLinks } from "@/components/StudioSocialLinks";
 import { copy, type Locale } from "@/lib/site";
 
 export function FounderPage({ locale }: { locale: Locale }) {
@@ -21,9 +22,9 @@ export function FounderPage({ locale }: { locale: Locale }) {
               <HeroTitle className="mt-5 max-w-4xl font-display text-[clamp(2.65rem,4.9vw,5rem)] font-medium leading-[0.96] tracking-[-0.06em]">{dictionary.title}</HeroTitle>
               <MotionReveal className="mt-7" delay={0.28}>
                 <p className="max-w-2xl text-base leading-relaxed text-black/60 sm:text-lg">{dictionary.intro}</p>
-                <div className="mt-7 flex gap-6 text-sm font-bold">
-                  <a href="https://github.com/kayafamilly" target="_blank" rel="noreferrer" className="group inline-flex items-center gap-1.5 transition-colors hover:text-[#4c5cff]">GitHub<ArrowUpRight size={15} className="transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden="true" /></a>
-                  <a href="https://www.linkedin.com/in/chris-lo%C3%AFc-kaya-Kaya-859233a9/" target="_blank" rel="noreferrer" className="group inline-flex items-center gap-1.5 transition-colors hover:text-[#4c5cff]">LinkedIn<ArrowUpRight size={15} className="transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden="true" /></a>
+                <div className="mt-7 flex flex-wrap gap-x-6 gap-y-3 text-sm font-bold">
+                  <a href="https://github.com/kayafamilly" target="_blank" rel="noreferrer" className="group inline-flex items-center gap-1.5 transition-colors hover:text-[#4c5cff]"><Github size={15} aria-hidden="true" />GitHub</a>
+                  <StudioSocialLinks />
                 </div>
               </MotionReveal>
             </div>

@@ -84,6 +84,28 @@ section[id] { scroll-margin-top: 4.5rem; }
 .field:focus { border-color: var(--cobalt); box-shadow: 0 1px 0 var(--cobalt); }
 .field::placeholder { color: rgb(13 14 18 / 0.4); }
 
+.vibetest-loader {
+  display: flex;
+  width: max-content;
+  height: 64px;
+  align-items: center;
+  gap: 7px;
+}
+.vibetest-loader span {
+  width: 9px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--cobalt);
+  animation: vibetest-wave 1.1s ease-in-out infinite;
+}
+.vibetest-loader span:nth-child(2) { animation-delay: 0.12s; }
+.vibetest-loader span:nth-child(3) { animation-delay: 0.24s; }
+.vibetest-loader span:nth-child(4) { animation-delay: 0.36s; }
+@keyframes vibetest-wave { 0%, 100% { height: 18px; opacity: 0.5; } 50% { height: 55px; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .vibetest-loader span { animation: none; height: 32px; }
+}
+
 .project-media {
   clip-path: inset(0 0 0 0);
   isolation: isolate;

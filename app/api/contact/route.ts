@@ -2,8 +2,11 @@ import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
 
-const DELIVERY_EMAIL = "chrislo.kaya@outlook.com";
+const SENDER_EMAIL = "contact@kayaxstudio.com";
+const DELIVERY_EMAIL = "kayaxstudio@gmail.com";
 const submissionLog = new Map<string, number[]>();
+const RATE_WINDOW_MS = 10 * 60 * 1000;
+let lastPrune = 0;
 
 const html = (value: string) =>
   value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
@@ -13,10 +16,16 @@ function valueOf(payload: Record<string, unknown>, key: string) {
 }
 
 function isRateLimited(request: Request) {
-  const forwarded = request.headers.get("x-forwarded-for");
-  const address = forwarded?.split(",")[0]?.trim() || "local";
+  // nginx replaces X-Real-IP with the actual peer address before proxying.
+  const address = request.headers.get("x-real-ip") || "local";
   const now = Date.now();
-  const recent = (submissionLog.get(address) || []).filter((timestamp) => now - timestamp < 10 * 60 * 1000);
+  if (now - lastPrune > RATE_WINDOW_MS) {
+    for (const [key, timestamps] of submissionLog) {
+      if (timestamps.every((timestamp) => now - timestamp >= RATE_WINDOW_MS)) submissionLog.delete(key);
+    }
+    lastPrune = now;
+  }
+  const recent = (submissionLog.get(address) || []).filter((timestamp) => now - timestamp < RATE_WINDOW_MS);
   if (recent.length >= 5) return true;
   recent.push(now);
   submissionLog.set(address, recent);
@@ -65,20 +74,27 @@ export async function POST(request: Request) {
     message,
   ].join("\n");
 
-  const response = await fetch("https://api.brevo.com/v3/smtp/email", {
-    method: "POST",
-    headers: { "api-key": apiKey, "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({
-      sender: { name: "kayaXstudio", email: DELIVERY_EMAIL },
-      to: [{ email: DELIVERY_EMAIL, name: "Chris-Loic Kaya-Kaya" }],
-      replyTo: { email, name },
-      subject: `[kayaXstudio] ${service} — ${name}`,
-      textContent,
-      htmlContent: `<h2>New kayaXstudio contact request</h2><p><strong>Name:</strong> ${html(name)}<br><strong>Email:</strong> ${html(email)}<br><strong>Company:</strong> ${html(company || "Not provided")}<br><strong>Project type:</strong> ${html(service)}</p><p><strong>Message</strong></p><p>${html(message).replace(/\n/g, "<br>")}</p>`,
-      tags: ["kayaxstudio-contact"],
-    }),
-    cache: "no-store",
-  });
+  let response: Response;
+  try {
+    response = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: { "api-key": apiKey, "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({
+        sender: { name: "kayaXstudio", email: SENDER_EMAIL },
+        to: [{ email: DELIVERY_EMAIL, name: "kayaXstudio" }],
+        replyTo: { email, name },
+        subject: `[kayaXstudio] ${service} — ${name}`,
+        textContent,
+        htmlContent: `<h2>New kayaXstudio contact request</h2><p><strong>Name:</strong> ${html(name)}<br><strong>Email:</strong> ${html(email)}<br><strong>Company:</strong> ${html(company || "Not provided")}<br><strong>Project type:</strong> ${html(service)}</p><p><strong>Message</strong></p><p>${html(message).replace(/\n/g, "<br>")}</p>`,
+        tags: ["kayaxstudio-contact"],
+      }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch (error) {
+    console.error("Brevo request failed", error);
+    return NextResponse.json({ error: "Email delivery failed" }, { status: 502 });
+  }
 
   if (!response.ok) {
     console.error("Brevo request failed", response.status);

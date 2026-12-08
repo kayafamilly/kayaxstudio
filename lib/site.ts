@@ -9,13 +9,13 @@ export const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://kayaxstudio.
 
 export const projects = [
   {
-    name: "VibeMobileStudio",
-    category: { fr: "IA / Prototypage", en: "AI / Prototyping" },
-    image: "https://images.unsplash.com/photo-1551650975-87deedd944c3?auto=format&fit=crop&w=1400&q=85",
-    href: "https://vibe-ai-studio.com/vibemobile/",
-    tags: ["AI", "No-code", "Mobile"],
-    fr: "Transforme un brief produit en prototype mobile pour tester une idée plus tôt.",
-    en: "Turns a product brief into a mobile prototype, so an idea can be tested sooner.",
+    name: "NiceToMeetYou",
+    category: { fr: "Web / Communauté", en: "Web / Community" },
+    image: "https://images.unsplash.com/photo-1543269865-cbf427effbad?auto=format&fit=crop&w=1400&q=85",
+    href: "https://www.nice-to-meet-u.com/",
+    tags: ["React", "WebRTC", "Community"],
+    fr: "Aide les apprenants à pratiquer une langue avec d’autres personnes grâce à des conversations en direct.",
+    en: "Helps language learners practise with other people through live conversations.",
   },
   {
     name: "RideShare",
@@ -27,22 +27,22 @@ export const projects = [
     en: "Connects travelers who want to share journeys across Asia through a dedicated mobile experience.",
   },
   {
+    name: "VibeMobileStudio",
+    category: { fr: "IA / Prototypage", en: "AI / Prototyping" },
+    image: "https://images.unsplash.com/photo-1551650975-87deedd944c3?auto=format&fit=crop&w=1400&q=85",
+    href: "/labs",
+    tags: ["AI", "No-code", "Mobile"],
+    fr: "Transforme un brief produit en prototype mobile pour tester une idée plus tôt.",
+    en: "Turns a product brief into a mobile prototype, so an idea can be tested sooner.",
+  },
+  {
     name: "Recruitment-Agent",
     category: { fr: "IA / Automatisation", en: "AI / Automation" },
     image: "https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?auto=format&fit=crop&w=1400&q=85",
-    href: "https://myrecruitment-agent.com/",
+    href: "/labs",
     tags: ["AI", "Recruitment", "Automation"],
     fr: "Automatise les tâches répétitives du recrutement afin de laisser plus de place à l’évaluation et à la décision.",
     en: "Automates repetitive recruitment tasks so teams can spend more time evaluating and deciding.",
-  },
-  {
-    name: "NiceToMeetYou",
-    category: { fr: "Web / Communauté", en: "Web / Community" },
-    image: "https://images.unsplash.com/photo-1543269865-cbf427effbad?auto=format&fit=crop&w=1400&q=85",
-    href: "https://www.nice-to-meet-u.com/",
-    tags: ["React", "WebRTC", "Community"],
-    fr: "Aide les apprenants à pratiquer une langue avec d’autres personnes grâce à des conversations en direct.",
-    en: "Helps language learners practise with other people through live conversations.",
   },
 ] as const;
 
@@ -52,7 +52,7 @@ export const copy = {
       title: "kayaXstudio — Design produit et développement logiciel",
       description: "Studio produit indépendant pour SaaS, applications web, mobiles et desktop, et agents IA — du cadrage à la mise en production.",
     },
-    nav: { studio: "Studio", expertise: "Expertises", work: "Projets", founder: "Founder", contact: "Démarrer un projet", menu: "Ouvrir le menu", close: "Fermer le menu" },
+    nav: { studio: "Studio", expertise: "Expertises", work: "Produits", labs: "Labs", contact: "Démarrer un projet", menu: "Ouvrir le menu", close: "Fermer le menu" },
     chooser: { eyebrow: "kayaXstudio", title: "Choisissez votre expérience.", description: "Un studio produit qui transforme les idées ambitieuses en logiciels utiles.", fr: "Français", en: "English" },
     hero: {
       eyebrow: "Studio produit indépendant · France / international",
@@ -61,7 +61,7 @@ export const copy = {
       primary: "Discuter de votre produit",
       secondary: "Voir les réalisations",
       audienceLabel: "Pour qui",
-      audience: "Pour les fondateurs et les équipes qui lancent un produit, remplacent un processus manuel ou intègrent l’IA à un service existant.",
+      audience: "Pour les entrepreneurs et les équipes qui lancent un produit, remplacent un processus manuel ou intègrent l’IA à un service existant.",
       demo: { label: "Prototype produit", status: "En direct", aria: "Animation d’une interface produit créée automatiquement par un curseur", canvas: "Du brief à l’interface" },
       note: "Stratégie produit · UX/UI · Engineering · IA",
     },
@@ -88,16 +88,16 @@ export const copy = {
         ["Lancer", "Déployer, observer l’usage réel et décider de la suite à partir de faits."],
       ],
     },
-    projects: { eyebrow: "Réalisations", title: "Des produits sélectionnés, chacun conçu pour résoudre un problème précis.", description: "Quatre contextes différents, avec à chaque fois un besoin utilisateur et un usage clairement identifiés.", visit: "Voir le projet", preview: "Aperçu du projet", all: "4 produits livrés" },
-    founder: {
-      eyebrow: "Le founder", title: "Clarté business, culture produit, réalisation concrète.", description: "Découvrez Chris-Loic Kaya-Kaya et la perspective transversale qui structure le travail du studio.", cta: "Découvrir le founder",
+    projects: { eyebrow: "Produits", title: "Des produits sélectionnés, chacun conçu pour résoudre un problème précis.", description: "Deux produits à découvrir et deux autres en développement.", visit: "Voir le produit", preview: "Aperçu du produit", development: "En développement", all: "2 produits disponibles · 2 en développement" },
+    labs: {
+      eyebrow: "Le laboratoire du studio", title: "kayaXlabs", description: "Des idées qui prennent vie : entraînez-vous à un entretien avec TestMe, découvrez nos outils vocaux et voyez ce qui se prépare. Essayez les bêtas ouvertes et dites-nous ce que vous en pensez.", cta: "Explorer Labs",
     },
     contact: {
       eyebrow: "Démarrer une conversation", title: "Que cherchez-vous à lancer ou à simplifier ?", description: "Partagez le contexte, les utilisateurs et la contrainte principale. Nous vous répondrons avec une manière concrète de commencer.",
-      name: "Votre nom", email: "Votre email", company: "Entreprise (facultatif)", service: "Type de projet", message: "Parlez-nous de votre projet", servicePlaceholder: "Sélectionnez une expertise", messagePlaceholder: "Contexte, objectif, utilisateurs, calendrier…", submit: "Envoyer la demande", sending: "Envoi en cours…", success: "Merci — votre message est bien parti. Nous revenons vers vous rapidement.", error: "L’envoi n’a pas abouti. Réessayez dans un instant.", privacy: "Vos informations servent uniquement à répondre à votre demande.",
+      name: "Votre nom", email: "Votre email", company: "Entreprise (facultatif)", service: "Type de projet", message: "Parlez-nous de votre projet", servicePlaceholder: "Sélectionnez une expertise", messagePlaceholder: "Contexte, objectif, utilisateurs, calendrier…", submit: "Envoyer la demande", sending: "Envoi en cours…", success: "Merci — votre message est bien parti. Nous revenons vers vous rapidement.", error: "L’envoi n’a pas abouti. Réessayez dans un instant.", rateLimit: "Trop de demandes ont été envoyées. Veuillez réessayer plus tard.", privacy: "Vos informations servent uniquement à répondre à votre demande.",
     },
     formServices: ["SaaS", "Web app", "Application mobile", "Application desktop", "Agent IA", "Autre"],
-    footer: { founder: "Founder", rights: "Tous droits réservés.", built: "Conçu par kayaXstudio." },
+    footer: { rights: "Tous droits réservés.", built: "Conçu par kayaXstudio." },
     founderPage: {
       eyebrow: "Founder de kayaXstudio", title: "Une approche produit ancrée dans le business et construite sur le terrain.", intro: "Chris-Loic Kaya-Kaya réunit finance d’entreprise, design produit et développement logiciel pour traduire les besoins métier en produits clairs et utilisables.",
       approachLabel: "Approche", capabilitiesLabel: "Compétences", closingTitle: "Un problème produit mérite une réponse concrète.",
@@ -111,7 +111,7 @@ export const copy = {
       title: "kayaXstudio — Product design and software delivery",
       description: "Independent product studio for SaaS, web, mobile and desktop apps, and AI agents — from product framing to production.",
     },
-    nav: { studio: "Studio", expertise: "Expertise", work: "Work", founder: "Founder", contact: "Start a project", menu: "Open menu", close: "Close menu" },
+    nav: { studio: "Studio", expertise: "Expertise", work: "Products", labs: "Labs", contact: "Start a project", menu: "Open menu", close: "Close menu" },
     chooser: { eyebrow: "kayaXstudio", title: "Choose your experience.", description: "A product studio turning ambitious ideas into useful software.", fr: "Français", en: "English" },
     hero: {
       eyebrow: "Independent product studio · France / worldwide",
@@ -120,7 +120,7 @@ export const copy = {
       primary: "Discuss your product",
       secondary: "See selected work",
       audienceLabel: "Built for",
-      audience: "For founders and teams launching a product, replacing a manual workflow or adding AI to an existing service.",
+      audience: "For entrepreneurs and teams launching a product, replacing a manual workflow or adding AI to an existing service.",
       demo: { label: "Product prototype", status: "Live", aria: "Animation of a product interface being automatically created by a cursor", canvas: "From brief to interface" },
       note: "Product strategy · UX/UI · Engineering · AI",
     },
@@ -147,16 +147,16 @@ export const copy = {
         ["Launch", "Deploy, monitor real use and decide the next iteration from evidence."],
       ],
     },
-    projects: { eyebrow: "Selected work", title: "Selected products, each built to solve a specific problem.", description: "Four different contexts, each with a clearly identified user need and use case.", visit: "Visit project", preview: "Project preview", all: "4 products shipped" },
-    founder: {
-      eyebrow: "The founder", title: "Business clarity, product thinking, hands-on delivery.", description: "Meet Chris-Loic Kaya-Kaya and the cross-functional perspective behind the studio.", cta: "Meet the founder",
+    projects: { eyebrow: "Products", title: "Selected products, each built to solve a specific problem.", description: "Two products to explore and two more in development.", visit: "Visit product", preview: "Product preview", development: "In development", all: "2 products available · 2 in development" },
+    labs: {
+      eyebrow: "The studio's lab", title: "kayaXlabs", description: "Ideas you can put to the test: practise an interview with TestMe, discover our voice tools and see what is coming next. Try the open betas and tell us what you think.", cta: "Explore Labs",
     },
     contact: {
       eyebrow: "Start a conversation", title: "What are you trying to launch or simplify?", description: "Share the context, the users and the main constraint. We’ll reply with a practical way to start.",
-      name: "Your name", email: "Your email", company: "Company (optional)", service: "Project type", message: "Tell us about your project", servicePlaceholder: "Choose an expertise", messagePlaceholder: "Context, objective, users, timeline…", submit: "Send enquiry", sending: "Sending…", success: "Thank you — your message is on its way. We’ll get back to you shortly.", error: "Your message could not be sent. Please try again shortly.", privacy: "Your details are only used to respond to your enquiry.",
+      name: "Your name", email: "Your email", company: "Company (optional)", service: "Project type", message: "Tell us about your project", servicePlaceholder: "Choose an expertise", messagePlaceholder: "Context, objective, users, timeline…", submit: "Send enquiry", sending: "Sending…", success: "Thank you — your message is on its way. We’ll get back to you shortly.", error: "Your message could not be sent. Please try again shortly.", rateLimit: "Too many enquiries have been sent. Please try again later.", privacy: "Your details are only used to respond to your enquiry.",
     },
     formServices: ["SaaS", "Web app", "Mobile app", "Desktop app", "AI agent", "Other"],
-    footer: { founder: "Founder", rights: "All rights reserved.", built: "Designed by kayaXstudio." },
+    footer: { rights: "All rights reserved.", built: "Designed by kayaXstudio." },
     founderPage: {
       eyebrow: "Founder of kayaXstudio", title: "A business-led product approach, built hands-on.", intro: "Chris-Loic Kaya-Kaya brings together corporate finance, product design and software development to turn business needs into clear, usable products.",
       approachLabel: "Approach", capabilitiesLabel: "Capabilities", closingTitle: "A product problem deserves a concrete response.",

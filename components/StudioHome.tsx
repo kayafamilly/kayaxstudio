@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUpRight } from "lucide-react";
+import { ArrowRight, ArrowUpRight, FlaskConical } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { ContactForm } from "@/components/ContactForm";
@@ -126,8 +126,8 @@ export function StudioHome({ locale }: { locale: Locale }) {
                       <Image src={project.image} alt={`${dictionary.projects.preview}: ${project.name}`} fill sizes="(max-width: 768px) 100vw, 50vw" className="object-cover transition-transform duration-700 group-hover:scale-[1.025]" />
                     </ImageReveal>
                     <div className="mt-5 flex items-start justify-between gap-5">
-                      <div><p className="eyebrow text-black/40">{project.category[locale]}</p><h3 className="mt-2 font-display text-2xl font-medium tracking-[-0.05em]">{project.name}</h3></div>
-                      <a href={project.href} target="_blank" rel="noreferrer" aria-label={`${dictionary.projects.visit}: ${project.name}`} className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-black/25 transition-colors hover:border-[#4c5cff] hover:bg-[#4c5cff] hover:text-white"><ArrowUpRight size={16} aria-hidden="true" /></a>
+                      <div><p className="eyebrow text-black/40">{project.category[locale]} · {dictionary.projects.development}</p><h3 className="mt-2 font-display text-2xl font-medium tracking-[-0.05em]">{project.name}</h3></div>
+                      <Link href={`${home}${project.href}`} aria-label={`${dictionary.projects.visit}: ${project.name}`} className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-black/25 transition-colors hover:border-[#4c5cff] hover:bg-[#4c5cff] hover:text-white"><ArrowUpRight size={16} aria-hidden="true" /></Link>
                     </div>
                     <p className="mt-3 max-w-lg text-sm leading-relaxed text-black/55">{project[locale]}</p>
                   </article>
@@ -139,14 +139,14 @@ export function StudioHome({ locale }: { locale: Locale }) {
 
         <section className="border-y border-black/15 bg-[#e7e3da] py-16 sm:py-20">
           <MotionReveal className="editorial-container grid items-center gap-8 lg:grid-cols-12">
-            <div className="relative h-44 w-44 overflow-hidden rounded-full border border-black/15 sm:h-64 sm:w-64 lg:col-span-3">
-              <Image src="/founder-chris-loic.png" alt="Chris-Loic Kaya-Kaya, founder of kayaXstudio" fill sizes="(max-width: 640px) 176px, 256px" className="object-cover grayscale transition-all duration-700 hover:grayscale-0" />
+            <div className="relative flex h-44 w-44 items-center justify-center overflow-hidden rounded-full border border-black/15 sm:h-64 sm:w-64 lg:col-span-3" aria-hidden="true">
+              <FlaskConical className="h-16 w-16 text-[#4c5cff] sm:h-20 sm:w-20" strokeWidth={1.25} />
             </div>
             <div className="max-w-3xl lg:col-span-6 lg:col-start-5">
-              <p className="eyebrow text-black/45">{dictionary.founder.eyebrow}</p>
-              <h2 className="section-title mt-4">{dictionary.founder.title}</h2>
-              <p className="mt-5 max-w-xl text-sm leading-relaxed text-black/55">{dictionary.founder.description}</p>
-              <Link href={`${home}/founder`} className="group mt-7 inline-flex items-center gap-2 text-sm font-bold underline decoration-black/25 underline-offset-8 transition-colors hover:text-[#4c5cff]">{dictionary.founder.cta}<ArrowRight size={16} className="transition-transform group-hover:translate-x-1" aria-hidden="true" /></Link>
+              <p className="eyebrow text-black/45">{dictionary.labs.eyebrow}</p>
+              <h2 className="section-title brand-wordmark mt-4" aria-label={dictionary.labs.title}>kaya<span>X</span>labs</h2>
+              <p className="mt-5 max-w-xl text-sm leading-relaxed text-black/55">{dictionary.labs.description}</p>
+              <Link href={`${home}/labs`} className="group mt-7 inline-flex items-center gap-2 text-sm font-bold underline decoration-black/25 underline-offset-8 transition-colors hover:text-[#4c5cff]">{dictionary.labs.cta}<ArrowRight size={16} className="transition-transform group-hover:translate-x-1" aria-hidden="true" /></Link>
             </div>
           </MotionReveal>
         </section>

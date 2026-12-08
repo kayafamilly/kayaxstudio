@@ -1,0 +1,57 @@
+import { trackedRoute } from "@/lib/management/route-tracking";
+import type { NextRequest } from "next/server";
+import { boundedFormData, sameOrigin, errorResponse } from "@/app_store/vibetest/http";
+import { setVisitorCookie, visitor } from "@/app_store/vibetest/quota";
+import { preparationAccess } from "@/lib/vibetest-access";
+import { MAX_CV_BYTES, prepareInterview, preparePractice, prepareSocialBrief } from "@/app_store/vibetest/server";
+import { practiceSchema } from "@/app_store/vibetest/practice-server";
+import { MAX_COMPANY_NAME, MAX_JOB_TEXT, publicHttpsUrl } from "@/app_store/vibetest/research";
+
+export const runtime = "nodejs";
+
+async function handlePOST(request: NextRequest) {
+  if (!sameOrigin(request)) return Response.json({ error: "FORBIDDEN" }, { status: 403 });
+  try {
+    const identity = visitor(request);
+    const access = await preparationAccess(request, identity.id);
+    const length = Number(request.headers.get("content-length") || 0);
+    if (length > MAX_CV_BYTES + 100_000) return Response.json({ error: "INVALID_CV" }, { status: 413 });
+    const form = await boundedFormData(request, MAX_CV_BYTES + 100_000);
+    const category = form.get("category");
+    const locale = form.get("locale");
+    if (locale !== "fr" && locale !== "en") throw new Error("INVALID_INPUT");
+    if (category !== null && category !== "job-interview") {
+      const input = practiceSchema.safeParse({ ...Object.fromEntries(form), category });
+      if (!input.success || ["cv", "role", "jobUrl", "jobDescription", "companyName"].some((field) => form.has(field))) throw new Error("INVALID_INPUT");
+      const socialBrief = "situation" in input.data ? await prepareSocialBrief(input.data, locale, access.key, access.backupKey) : undefined;
+      const result = preparePractice(identity.id, locale, input.data, access.providerUserId, socialBrief);
+      const response = Response.json(result, { headers: { "Cache-Control": "no-store" } });
+      setVisitorCookie(response, identity.cookie);
+      return response;
+    }
+    const role = String(form.get("role") || "").trim();
+    const jobDescription = String(form.get("jobDescription") || "").trim();
+    const rawJobUrl = String(form.get("jobUrl") || "").trim();
+    const companyName = String(form.get("companyName") || "").trim();
+    const candidateFile = form.get("cv");
+    const jobUrl = rawJobUrl ? publicHttpsUrl(rawJobUrl) : "";
+    if ((!rawJobUrl && role.length < 3) || role.length > 120 ||
+      jobDescription.length > MAX_JOB_TEXT || companyName.length > MAX_COMPANY_NAME ||
+      Boolean(jobDescription && rawJobUrl) || (rawJobUrl && !jobUrl)) {
+      return Response.json({ error: "INVALID_INPUT" }, { status: 400 });
+    }
+    if (candidateFile !== null && !(candidateFile instanceof File)) return Response.json({ error: "INVALID_CV" }, { status: 400 });
+    const file = candidateFile instanceof File ? candidateFile : null;
+    if (file?.size === 0) return Response.json({ error: "INVALID_CV" }, { status: 400 });
+    if (file && file.size > MAX_CV_BYTES) return Response.json({ error: "INVALID_CV" }, { status: 413 });
+    const result = await prepareInterview(identity.id, role, locale, file, jobDescription, jobUrl || "", companyName, access.key, access.providerUserId, access.backupKey);
+    const response = Response.json(result, { headers: { "Cache-Control": "no-store" } });
+    setVisitorCookie(response, identity.cookie);
+    return response;
+  } catch (error) {
+    if (error instanceof Error && error.message === "PAYLOAD_TOO_LARGE") return Response.json({ error: "INVALID_CV" }, { status: 413 });
+    return errorResponse(error);
+  }
+}
+
+export const POST = trackedRoute(handlePOST, "preparation_ready", "VibeTest");

@@ -1,76 +1,123 @@
 import type { Metadata } from "next";
-import { ArrowDown, KeyRound, Mic, MonitorDown } from "lucide-react";
-import Image from "next/image";
+import { Apple, ArrowDown, ArrowDownRight, Download, Monitor, Terminal } from "lucide-react";
 import { notFound } from "next/navigation";
-import { access } from "node:fs/promises";
 import path from "node:path";
 import { Footer } from "@/components/Footer";
 import { SiteHeader } from "@/components/SiteHeader";
+import type { DesktopDownload } from "@/desktop/download-manifest.mjs";
 import { isLocale } from "@/lib/site";
+import { DesktopDemos } from "./DesktopDemos";
+import { copy } from "./desktop-copy";
+import { presentApp, type Edition } from "./desktop-apps";
+import { downloads, readDesktopRelease } from "./desktop-release";
+import { MotionLoop } from "./MotionLoop";
 import styles from "./desktop.module.css";
 
 export const dynamic = "force-dynamic";
-const desktopVersions = ["1.7.4", "1.7.3", "1.7.2", "1.7.1", "1.7.0", "1.6.1", "1.6.0", "1.5.0", "1.4.2"];
-const installerName = (version: string) => `kayaXstudio-Desktop-${version}-Windows-x64.exe`;
-const downloads = "/downloads/desktop";
+
+function downloadLabel(file: DesktopDownload) {
+  if (file.platform === "macOS") return file.arch === "arm64" ? "Mac Apple Silicon" : "Mac Intel";
+  return file.format === "deb"
+    ? `Ubuntu / Debian ${file.arch.toUpperCase()} (.deb)`
+    : `Fedora ${file.arch.toUpperCase()} (.rpm)`;
+}
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return {};
   return {
     title: "kayaXstudio Desktop — App Store",
-    description: locale === "fr" ? "Téléchargez kayaXstudio Desktop et installez les applications de votre choix sur Windows." : "Download kayaXstudio Desktop and install the apps you choose on Windows.",
+    description: locale === "fr"
+      ? "Découvrez les applications et les agents IA du Store kayaXstudio Desktop, voyez-les en action et téléchargez l’édition adaptée à votre ordinateur."
+      : "Explore the apps and AI agents in the kayaXstudio Desktop Store, see them in action and download the edition for your computer.",
     alternates: { canonical: `/${locale}/desktop`, languages: { fr: "/fr/desktop", en: "/en/desktop" } },
   };
 }
 
-export default async function DesktopPage({ params }: { params: Promise<{ locale: string }> }) {
-  const { locale } = await params;
+export default async function DesktopPage({ params, searchParams }: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ demo?: string | string[] }>;
+}) {
+  const [{ locale }, { demo }] = await Promise.all([params, searchParams]);
   if (!isLocale(locale)) notFound();
   const fr = locale === "fr";
-  const releaseDirectory = process.env.KAYAX_DESKTOP_DOWNLOADS_DIR || path.join(process.cwd(), "public", downloads);
-  const artifacts = await Promise.all(["catalog.json", ...desktopVersions.map(installerName)].map((file) =>
-    access(path.join(/* turbopackIgnore: true */ releaseDirectory, file)),
-  ).map((entry) => entry.then(() => true, () => false)));
-  const desktopVersion = desktopVersions.find((_, index) => artifacts[index + 1]);
-  const setup = desktopVersion ? installerName(desktopVersion) : null;
-  const screenshot = desktopVersion === "1.7.4" || desktopVersion === "1.7.3" ? "1.7.3" : "1.4.2";
+  const t = copy[locale];
+  const directory = process.env.KAYAX_DESKTOP_DOWNLOADS_DIR || path.join(process.cwd(), "public", downloads);
+  const { apps, windows, nativeFiles } = await readDesktopRelease(directory);
+  const platforms = [...new Set(nativeFiles.map(file => file.platform))];
+  const editions: Edition[] = windows ? [{ platform: "Windows", version: windows.version }, ...nativeFiles] : nativeFiles;
+  const listings = apps?.map(app => presentApp(app, locale, editions)).filter(app => app.platforms.length > 0);
+  const requestedDemo = listings?.find(app => app.id === demo)?.id;
+  const href = nativeFiles.length ? "#desktop-downloads" : windows ? `${downloads}/${windows.name}` : null;
+  const downloadLabelPrimary = nativeFiles.length ? t.download : t.windows;
+  const size = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+
   return <>
     <SiteHeader locale={locale} />
-    <main>
+    <main className={styles.landing}>
       <section className={styles.hero} aria-labelledby="desktop-title">
-        <div className={`editorial-container ${styles.layout}`}>
+        <div className="editorial-container">
           <div className={styles.intro}>
-            <p className={styles.product}><MonitorDown size={17} aria-hidden="true" /> kayaXstudio Desktop</p>
-            <h1 id="desktop-title" className="font-display">{fr ? "Le store kayaXstudio sur votre PC." : "The kayaXstudio store on your PC."}</h1>
-            <p className={styles.summary}>{fr ? "Installez les applications et agents de votre choix, puis ouvrez-les depuis Mes applications." : "Install the apps and agents you choose, then open them from My apps."}</p>
-            {artifacts[0] && setup
-              ? <a href={`${downloads}/${setup}`} download className={styles.download}><ArrowDown size={19} aria-hidden="true" /> {fr ? "Télécharger pour Windows" : "Download for Windows"}</a>
-              : <p className={styles.unavailable} role="status">{fr ? "Le téléchargement est temporairement indisponible." : "The download is temporarily unavailable."}</p>}
-            <p className={styles.meta}>Windows x64 {desktopVersion && <span>{desktopVersion}</span>} FR / EN</p>
-            <p className={styles.trial}>{fr ? "TestMe offre un premier entraînement sans compte. Les outils locaux s’ouvrent sans compte." : "TestMe includes a first practice without an account. Local tools open without an account."}</p>
-          </div>
-          <figure className={styles.preview}>
-            <div className={styles.screen}>
-              <Image src={`/desktop/app-store-${screenshot}-${locale}.webp`} width={1600} height={screenshot === "1.7.3" ? 982 : 981} unoptimized loading="eager" className="h-auto w-full" alt={fr ? "Le catalogue kayaXstudio Desktop sous Windows." : "The kayaXstudio Desktop catalog on Windows."} />
+            <div className={styles.heroHeading}>
+              <p className={styles.product}><Monitor size={16} aria-hidden="true" /> kayaXstudio Desktop</p>
+              <h1 id="desktop-title" className="font-display">{t.title[0]} <span>{t.title[1]}</span></h1>
             </div>
-            <figcaption>{fr ? "Capture de kayaXstudio Desktop sous Windows" : "kayaXstudio Desktop on Windows"}</figcaption>
-          </figure>
+            <div className={styles.storeFrame}>
+              <MotionLoop media={`store-${locale}`} label={t.tour} featured />
+            </div>
+            <div className={styles.heroDetails}>
+              <p className={styles.summary}>{t.intro}</p>
+              <div className={styles.actions}>
+                {href ? <a href={href} download={!nativeFiles.length || undefined} className={styles.primary}><ArrowDown size={19} aria-hidden="true" />{downloadLabelPrimary}</a>
+                  : <p className={styles.unavailable} role="status">{t.missing}</p>}
+                <a href="#desktop-apps" className={styles.secondary}>{t.browse}<ArrowDownRight size={17} aria-hidden="true" /></a>
+              </div>
+              {href && <p className={styles.meta}>{[windows && "Windows x64", ...platforms].filter(Boolean).join(" · ")} <span aria-hidden="true">/</span> FR · EN</p>}
+            </div>
+
+          </div>
         </div>
       </section>
-      <section className={styles.details} aria-labelledby="getting-started">
-        <div className={`editorial-container ${styles.detailsLayout}`}>
-          <h2 id="getting-started" className="font-display">{fr ? "Votre premier essai" : "Your first trial"}</h2>
-          <article>
-            <Mic size={20} aria-hidden="true" />
-            <h3>{fr ? "Essayez TestMe" : "Try TestMe"}</h3>
-            <p>{fr ? "Choisissez Job Interview, Business Pitch ou SocialMe. Le premier entraînement vocal est offert et se termine par un bilan de vos réponses." : "Choose Job Interview, Business Pitch or SocialMe. Your first voice practice is free and ends with feedback on your answers."}</p>
-          </article>
-          <article>
-            <KeyRound size={20} aria-hidden="true" />
-            <h3>{fr ? "Continuez avec votre compte" : "Continue with your account"}</h3>
-            <p>{fr ? "Après l’essai, connectez-vous à kayaXstudio. Ajoutez une clé Google AI Studio pour utiliser les agents qui se connectent à Gemini." : "After your trial, sign in to kayaXstudio. Add a Google AI Studio key to use agents that connect to Gemini."}</p>
-          </article>
+
+      <section id="desktop-apps" className={styles.catalog} aria-labelledby="desktop-catalog-title">
+        <div className="editorial-container">
+          <div className={styles.sectionLead}>
+            <h2 id="desktop-catalog-title" className="font-display">{t.catalogTitle}</h2>
+          </div>
+          {listings?.length ? <DesktopDemos apps={listings} locale={locale} requestedDemo={requestedDemo} />
+            : <p className={styles.catalogStatus} role="status">{listings ? t.empty : t.catalogMissing}</p>}
+        </div>
+      </section>
+
+      <section id="desktop-downloads" className={styles.downloads} aria-labelledby="desktop-download-title">
+        <div className="editorial-container">
+          <div className={styles.sectionLead}>
+            <h2 id="desktop-download-title" className="font-display" tabIndex={-1}>{t.downloadTitle}</h2>
+            {href && <p>{t.downloadSubtitle}</p>}
+          </div>
+          <div className={styles.downloadGroups}>
+            {windows && <article>
+              <h3><Monitor size={22} aria-hidden="true" />Windows</h3>
+              <ul><li><a className={styles.packageButton} href={`${downloads}/${windows.name}`} download>
+                <span><strong>{t.windows}</strong><small>x64 · .exe · {windows.version}</small></span>
+                <Download size={20} aria-hidden="true" />
+              </a></li></ul>
+            </article>}
+            {platforms.map(platform => <article key={platform}>
+              <h3>{platform === "macOS" ? <Apple size={22} aria-hidden="true" /> : <Terminal size={22} aria-hidden="true" />}{platform}</h3>
+              <p>{platform === "macOS" ? t.mac : t.linux}</p>
+              <p>{t.native}</p>
+              <ul>
+                {nativeFiles.filter(file => file.platform === platform).map(file => <li key={file.name}>
+                  <a className={styles.packageButton} href={`${downloads}/${file.name}`} download>
+                    <span><strong>{downloadLabel(file)}</strong><small>{file.version} · {size.format(file.bytes / 1_000_000)} {fr ? "Mo" : "MB"}</small></span>
+                    <Download size={20} aria-hidden="true" />
+                  </a>
+                </li>)}
+              </ul>
+            </article>)}
+            {!href && <p className={styles.unavailable} role="status">{t.missing}</p>}
+          </div>
         </div>
       </section>
     </main>

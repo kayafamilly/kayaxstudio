@@ -22,6 +22,10 @@ export function accountDb(): Database.Database {
     visitor_id TEXT PRIMARY KEY,
     used_at INTEGER NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS labs_desktop_trial (
+    device_hash TEXT PRIMARY KEY,
+    used_at INTEGER NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS labs_like (
     app TEXT NOT NULL,
     identity_kind TEXT NOT NULL CHECK(identity_kind IN ('guest', 'user')),
