@@ -23,6 +23,16 @@ if (context === "store") contextBridge.exposeInMainWorld("kaya", {
     }).catch(() => {});
     return () => { disposed = true; remove(); };
   },
+  screen: (listener) => {
+    const consume = () => {
+      void ipcRenderer.invoke("store:action", "pending-screen").then(screen => {
+        if (screen) listener(screen);
+      }).catch(() => {});
+    };
+    const remove = subscribe("store:screen", consume);
+    consume();
+    return remove;
+  },
   videoLaunchError: (listener) => {
     const consume = () => {
       void ipcRenderer.invoke("store:action", "video-launch-error").then(code => {
@@ -42,6 +52,7 @@ if (context === "vibetest") contextBridge.exposeInMainWorld("kayaAgent", {
 
 if (context === "voiceme") contextBridge.exposeInMainWorld("voiceMe", {
   invoke: (action, value) => ipcRenderer.invoke("voiceme:invoke", action, value),
+  account: () => ipcRenderer.invoke("voiceme:account"),
   progress: (listener) => subscribe("voiceme:progress", listener),
   finalizing: (listener) => subscribe("voiceme:finalizing", listener),
 });

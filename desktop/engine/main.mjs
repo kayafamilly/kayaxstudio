@@ -38,6 +38,7 @@ const localAgents = new Map();
 const pdfWorkspaces = new Map();
 let oneForAllVideoProcess;
 let pendingVideoLaunchError;
+let pendingStoreScreen;
 const oneForAllVideoRuntime = () => join(app.getPath("userData"), "runtimes", oneForAllVideoId);
 const storeLocaleFile = () => join(app.getPath("userData"), "store-locale");
 let storeLocale;
@@ -139,8 +140,17 @@ const voiceModelsFrom = (bundle) => readModelCatalog(Buffer.from(bundle.files["m
 function getAccountSession() {
   if (!accountSession) {
     accountSession = session.fromPartition("persist:kayax-account");
-    accountSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
-    accountSession.setPermissionCheckHandler(() => false);
+    // Only the Google key guide may read the clipboard, so "Paste my key" works in one click.
+    const keyGuide = (url) => {
+      try {
+        const page = new URL(url);
+        return page.origin === new URL(source).origin && /^\/(?:fr|en)\/account\/onboarding$/.test(page.pathname);
+      } catch { return false; }
+    };
+    accountSession.setPermissionRequestHandler((_contents, permission, callback, details) =>
+      callback(permission === "clipboard-read" && keyGuide(details?.requestingUrl)));
+    accountSession.setPermissionCheckHandler((_contents, permission, _origin, details) =>
+      permission === "clipboard-read" && keyGuide(details?.requestingUrl));
     accountSession.on("will-download", (event) => event.preventDefault());
   }
   return accountSession;
@@ -190,7 +200,7 @@ const operations = {
   reconnect: ["POST", 400_000], feedback: ["POST", 900_000],
 };
 const apiError = (status, error) => Response.json({ error }, { status });
-const accountErrors = new Set(["ACCOUNT_REQUIRED", "API_KEY_REQUIRED", "SIGN_IN_REQUIRED", "EMAIL_NOT_VERIFIED", "TRIAL_RESERVED", "VIDEO_ACCOUNT_REQUIRED"]);
+const accountErrors = new Set(["ACCOUNT_REQUIRED", "API_KEY_REQUIRED", "SIGN_IN_REQUIRED", "EMAIL_NOT_VERIFIED", "TRIAL_RESERVED", "VIDEO_ACCOUNT_REQUIRED", "SUBSCRIPTION_REQUIRED"]);
 let accessQueue = Promise.resolve();
 
 async function authorizeApp(appId, action, signal) {
@@ -308,7 +318,8 @@ function notifyAccount(code, id, locale, parent = storeWindow, resumeOpen = fals
   accountPromptOpen = true;
   const showing = parent && !parent.isDestroyed() ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options);
   void showing.then(({ response }) => {
-    if (modes[response]) showAccount(locale, parent, { id, mode: modes[response], resumeOpen });
+    if (modes[response] === "subscription") showStoreScreen("subscription");
+    else if (modes[response]) showAccount(locale, parent, { id, mode: modes[response], resumeOpen });
   }).catch(() => {}).finally(() => { accountPromptOpen = false; });
 }
 
@@ -393,6 +404,13 @@ function showAccount(locale, parent = storeWindow, { id = "", mode = "login", re
     }
   });
   void window.loadURL(destination).catch(() => {});
+}
+
+function showStoreScreen(screen) {
+  // The Store reads the pending screen when it starts, and listens for it while it is open.
+  pendingStoreScreen = screen;
+  showStore();
+  if (!storeWindow.webContents.isLoading()) storeWindow.webContents.send("store:screen");
 }
 
 function reportVideoLaunchError(code) {
@@ -571,10 +589,11 @@ function registerCommands() {
   });
   ipcMain.handle("vibepdf:account", (event, code) => {
     const window = windows.get("vibepdf");
-    if (!pdfChat || !window || event.sender !== window.webContents || event.senderFrame?.parent ||
+    if ((!pdfChat && code) || !window || event.sender !== window.webContents || event.senderFrame?.parent ||
         !event.senderFrame?.url.startsWith("kayax://vibepdf/")) throw new Error("FORBIDDEN");
+    if (code === "SUBSCRIPTION_REQUIRED") return showStoreScreen("subscription");
     showAccount(new URL(event.senderFrame.url).searchParams.get("lang"), window, {
-      id: "vibepdf", mode: code === "API_KEY_REQUIRED" ? "key" : "login",
+      id: "vibepdf", mode: !code ? "settings" : code === "API_KEY_REQUIRED" ? "key" : "login",
     });
   });
   ipcMain.handle("vibepdf:save", async (event, name, bytes) => {
@@ -616,13 +635,21 @@ function registerCommands() {
     if (action === "catalog") return store.catalog();
     if (action === "cached-catalog") return store.cachedCatalog();
     if (action === "installed") return store.installed();
+    if (action === "pending-screen") {
+      const screen = pendingStoreScreen;
+      pendingStoreScreen = undefined;
+      return screen;
+    }
+    if (action === "access") return (await authorizeApp("store", "check").catch(() => null))?.access ?? null;
     if (action === "video-launch-error") {
       const code = pendingVideoLaunchError;
       pendingVideoLaunchError = undefined;
       return code;
     }
     if (action === "account") return showAccount(locale, storeWindow, { mode: "settings" });
+    if (action === "key") return showAccount(locale, storeWindow, { mode: "key" });
     if (action === "site") return shell.openExternal(`${site}/${locale === "en" ? "en" : "fr"}/desktop`);
+    if (action === "legal") return shell.openExternal(`${site}/${locale === "en" ? "en" : "fr"}/legal`);
     if (action === "project") {
       if (typeof id !== "string" || !Object.hasOwn(projectWebsites, id)) throw new Error("FORBIDDEN");
       return shell.openExternal(projectWebsites[id](locale === "en" ? "en" : "fr"));
@@ -701,9 +728,13 @@ function registerCommands() {
   ipcMain.handle("agent:account", (event, locale, code) => {
     if (event.sender !== windows.get("vibetest")?.webContents || event.senderFrame?.parent) throw new Error("FORBIDDEN");
     if (accountErrors.has(code)) return notifyAccount(code, "vibetest", locale, windows.get("vibetest"));
-    showAccount(locale, windows.get("vibetest"), {
-      id: "vibetest",
-    });
+    showAccount(locale, windows.get("vibetest"), { id: "vibetest", mode: code ? "login" : "settings" });
+  });
+  ipcMain.handle("voiceme:account", async (event) => {
+    const window = windows.get("voiceme");
+    if (!window || event.sender !== window.webContents || event.senderFrame?.parent ||
+        !event.senderFrame?.url.startsWith("kayax://voiceme/")) throw new Error("FORBIDDEN");
+    showAccount(new URL(event.senderFrame.url).searchParams.get("lang") || await savedStoreLocale(), window, { mode: "settings" });
   });
 }
 

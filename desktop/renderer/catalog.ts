@@ -1,5 +1,5 @@
 export type Locale = "fr" | "en";
-export type View = "store" | "library";
+export type View = "store" | "library" | "settings" | "help";
 export type Kind = "agent" | "app";
 export type Filter = "all" | Kind;
 export type Command = "install" | "open" | "remove";
@@ -13,6 +13,10 @@ export type ListingCopy = {
 export type CatalogItem = ListingCopy & { version: string; bytes: number; downloadBytes?: Record<Locale, number> };
 export type ProjectPreview = ListingCopy & { status: "development" };
 export type StoreListing = CatalogItem | ProjectPreview;
+export type StoreAccess =
+  | { status: "subscribed"; plan: "monthly" | "yearly"; endsAt: number }
+  | { status: "trial"; endsAt: number; daysLeft: number }
+  | { status: "expired"; endsAt: number | null };
 export type DesktopUpdate = { status: "idle" } | { status: "downloading" | "ready" | "installing"; version: string };
 
 /** True when version `a` is strictly newer than `b` (both x.y.z). */
@@ -39,12 +43,14 @@ interface DesktopBridge {
   action(action: "cached-catalog"): Promise<CatalogItem[]>;
   action(action: "installed"): Promise<CatalogItem[]>;
   action(action: "install", id: string, locale: Locale): Promise<CatalogItem>;
-  action(action: "open" | "account" | "site" | "project", id: string, locale: Locale): Promise<void>;
+  action(action: "open" | "account" | "site" | "project" | "legal" | "key", id: string, locale: Locale): Promise<void>;
+  action(action: "access"): Promise<StoreAccess | null>;
   action(action: "remove", id: string, locale: Locale, deleteVoice?: boolean): Promise<void>;
   action(action: "update-install"): Promise<"started" | "invalid" | "busy" | "unavailable">;
   updateStatus(listener: (status: DesktopUpdate) => void): () => void;
   videoLaunchError(listener: (code: "VIDEO_RUNTIME_INVALID" | "VIDEO_START_FAILED") => void): () => void;
   progress(listener: (event: { id: string; value: number }) => void): () => void;
+  screen(listener: (screen: "subscription") => void): () => void;
 }
 
 declare global {

@@ -6,6 +6,7 @@ body { margin: 0; background: radial-gradient(ellipse at 0 0, #28213e, transpare
 main { width: min(100% - 64px, 1050px); margin: auto; padding: 36px 0; }
 .masthead, .brand, .row, .activity, .result { display: flex; align-items: center; gap: 16px; }
 .masthead { justify-content: space-between; margin-bottom: 32px; }
+.masthead-actions { display: flex; align-items: center; gap: 14px; }
 .brand { gap: 13px; }
 .mark { height: 45px; width: 45px; display: flex; gap: 3px; align-items: center; justify-content: center; border-radius: 13px; background: #393052; color: #d8c8ff; }
 .mark i { display: block; width: 3px; height: 10px; border-radius: 3px; background: currentColor; }

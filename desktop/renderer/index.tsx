@@ -10,15 +10,18 @@ import { Theme } from "@astryxdesign/core/theme";
 import { kayaStudioTheme } from "../.local/renderer-theme/kaya-studio.js";
 import { changeScene } from "../ui/motion.js";
 import { Artwork } from "./Artwork";
-import { catalogMatches, downloadSize, isDevelopment, isNewer, storeBranding, type CatalogItem, type Command, type DesktopUpdate, type Filter, type Locale, type StoreListing, type View } from "./catalog";
+import { catalogMatches, downloadSize, isDevelopment, isNewer, storeBranding, type CatalogItem, type Command, type DesktopUpdate, type Filter, type Locale, type StoreAccess, type StoreListing, type View } from "./catalog";
 import { developmentProjects } from "./development-projects";
 import { dictionary } from "./copy";
+import { Settings, accessLabel, type SettingsTab } from "./Settings";
+import { Onboarding, onboardingSeen } from "./Onboarding";
+import { Help } from "./Help";
 import "./store.css";
 
 const labels = {
   fr: {
     featured: "À LA UNE",
-    nativeTrial: "Installez TestMe et lancez votre premier entraînement sans compte.",
+    nativeTrial: "Essai gratuit de 3 jours sur cet ordinateur, sans carte bancaire.",
     all: "Tout", agents: "Agents IA", apps: "Applications", back: "Retour", reset: "Effacer les filtres",
     connection: "Catalogue en ligne", removing: "Désinstallation…", actionBusy: "Une action est déjà en cours pour cette application.",
     navigation: "Navigation principale", filters: "Type d’application", installed: "Installée", account: "Mon compte",
@@ -34,7 +37,7 @@ const labels = {
   },
   en: {
     featured: "FEATURED",
-    nativeTrial: "Install TestMe and start your first practice without an account.",
+    nativeTrial: "3-day free trial on this computer, no card needed.",
     all: "All", agents: "AI agents", apps: "Apps", back: "Back", reset: "Clear filters",
     connection: "Catalog online", removing: "Uninstalling…", actionBusy: "An action is already in progress for this app.",
     navigation: "Main navigation", filters: "Application type", installed: "Installed", account: "My account",
@@ -58,6 +61,7 @@ const paths = {
   refresh: "M20 10a8 8 0 0 0-14-4l-2 3m0-5v5h5m-5 5a8 8 0 0 0 14 4l2-3m0 5v-5h-5",
   arrow: "M4 12h15m-6-6 6 6-6 6", back: "M20 12H5m6-6-6 6 6 6",
   search: "M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0zm-2 5 5 5",
+  settings: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z",
 };
 
 function Icon({ name }: { name: keyof typeof paths }) {
@@ -88,6 +92,9 @@ function App() {
   const [notice, setNotice] = useState<Notice>();
   const [update, setUpdate] = useState<DesktopUpdate>({ status: "idle" });
   const [operations, setOperations] = useState<Record<string, Operation>>({});
+  const [access, setAccess] = useState<StoreAccess | null>();
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>("subscription");
+  const [tour, setTour] = useState(() => !onboardingSeen());
   const active = useRef(new Set<string>());
   const refreshing = useRef(false);
   const main = useRef<HTMLElement>(null);
@@ -97,6 +104,22 @@ function App() {
   const ui = labels[locale];
 
   useEffect(() => kaya.updateStatus(setUpdate), []);
+
+  function loadAccess() {
+    void kaya.action("access").then((value) => setAccess(value)).catch(() => setAccess(null));
+  }
+  useEffect(() => {
+    loadAccess();
+    return kaya.screen(() => {
+      loadAccess();
+      openSettings("subscription");
+    });
+  }, []);
+
+  function openSettings(tab: SettingsTab) {
+    setSettingsTab(tab);
+    navigate("settings");
+  }
 
   async function installUpdate() {
     const result = await kaya.action("update-install").catch(() => "unavailable" as const);
@@ -233,7 +256,7 @@ function App() {
     return () => document.removeEventListener("keydown", keydown);
   });
 
-  function openExternal(action: "site" | "account", id = "") {
+  function openExternal(action: "site" | "account" | "legal" | "key", id = "") {
     return kaya.action(action, id, locale).catch(() => setNotice({ message: t.accessUnavailable, error: true }));
   }
 
@@ -256,9 +279,9 @@ function App() {
         }
       }
     } catch (error) {
-      const code = String(error).match(/\b(ACCOUNT_REQUIRED|VIDEO_ACCOUNT_REQUIRED|API_KEY_REQUIRED|SIGN_IN_REQUIRED|EMAIL_NOT_VERIFIED|TRIAL_RESERVED|ACCESS_UNAVAILABLE|ENGINE_UPDATE_REQUIRED|VOICEME_INSTALL_FAILED|VOICEME_CLOSE_FIRST|APP_CLOSE_FIRST|VIDEO_DOWNLOAD_FAILED|VIDEO_RUNTIME_INVALID|VIDEO_START_FAILED|UNSUPPORTED_PLATFORM|APP_BUSY)\b/)?.[0];
+      const code = String(error).match(/\b(ACCOUNT_REQUIRED|SUBSCRIPTION_REQUIRED|VIDEO_ACCOUNT_REQUIRED|API_KEY_REQUIRED|SIGN_IN_REQUIRED|EMAIL_NOT_VERIFIED|TRIAL_RESERVED|ACCESS_UNAVAILABLE|ENGINE_UPDATE_REQUIRED|VOICEME_INSTALL_FAILED|VOICEME_CLOSE_FIRST|APP_CLOSE_FIRST|VIDEO_DOWNLOAD_FAILED|VIDEO_RUNTIME_INVALID|VIDEO_START_FAILED|UNSUPPORTED_PLATFORM|APP_BUSY)\b/)?.[0];
       const errors: Record<string, string> = {
-        ACCOUNT_REQUIRED: item.id === "vibetest" ? t.testMeTrialEnded : t.trialEnded,
+        ACCOUNT_REQUIRED: t.accountRequired, SUBSCRIPTION_REQUIRED: t.subscriptionRequired,
         VIDEO_ACCOUNT_REQUIRED: t.videoAccountRequired,
         API_KEY_REQUIRED: t.keyRequired, SIGN_IN_REQUIRED: t.verifyEmail, EMAIL_NOT_VERIFIED: t.verifyEmail, TRIAL_RESERVED: t.trialReserved,
         ACCESS_UNAVAILABLE: t.accessUnavailable, ENGINE_UPDATE_REQUIRED: t.incompatible,
@@ -315,13 +338,13 @@ function App() {
   const detailInstalled = detail && library.find((item) => item.id === detail.id);
   const detailUpdate = detail && !isDevelopment(detail) && !inStore && catalog.find((item) => item.id === detail.id && isNewer(item.version, detail.version));
   const emptyKey = query || (inStore && filter !== "all") ? "emptySearch" : !inStore ? "emptyLibrary" : offline ? "emptyStore" : "noPublication";
-  const navButton = (key: View, icon: "shop" | "library", name: string) => (
+  const navButton = (key: View, icon: "shop" | "library" | "settings" | "help", name: string) => (
     <Button id={key + "-tab"} variant="ghost" className="nav-button" aria-current={view === key && !detail ? "page" : undefined}
       label={name} tooltip={name} onClick={() => navigate(key)}><span className="nav-content"><Icon name={icon} /><span className="nav-text">{name}</span></span></Button>
   );
-  const utility = (icon: "account" | "help", name: string, actionName: "account" | "site") => (
+  const utility = (icon: "account", name: string, actionName: "account") => (
     <Button variant="ghost" className="nav-button" tooltip={name} label={name} onClick={() => void openExternal(actionName)}>
-      <span className="nav-content"><Icon name={icon} /><span className="nav-text">{actionName === "account" ? ui.account : name}</span></span>
+      <span className="nav-content"><Icon name={icon} /><span className="nav-text">{ui.account}</span></span>
     </Button>
   );
   const webAction = (item: StoreListing) => ["nomadrent", "gmailvibe"].includes(item.id)
@@ -355,8 +378,8 @@ function App() {
       <div className="shell">
         <aside className="rail">
           <div className="rail-brand"><img src="/assets/logo.svg" alt="" /><span>kaya<b>X</b>studio</span></div>
-          <nav aria-label={ui.navigation}>{navButton("store", "shop", t.store)}{navButton("library", "library", t.library)}</nav>
-          <div className="rail-bottom">{utility("account", t.account, "account")}{utility("help", t.help, "site")}</div>
+          <nav aria-label={ui.navigation}>{navButton("store", "shop", t.store)}{navButton("library", "library", t.library)}{navButton("settings", "settings", t.settings)}</nav>
+          <div className="rail-bottom">{utility("account", t.account, "account")}{navButton("help", "help", t.help)}</div>
         </aside>
         <div className="workspace">
           <header className="toolbar">
@@ -366,6 +389,8 @@ function App() {
                 if (selected) closeDetail(true);
               }} /><kbd>{kaya.platform === "darwin" ? "⌘ K" : "Ctrl K"}</kbd></div>
             <div className="toolbar-controls">
+              {accessLabel(access, locale) && <Button size="sm" variant="ghost" className="trial-chip" data-state={access?.status}
+                label={accessLabel(access, locale)!} onClick={() => openSettings("subscription")} />}
               <Button id="refresh" className="sync-button" size="sm" variant="ghost" label={t.refresh} tooltip={offline ? t.offline : t.refresh} isDisabled={loading} onClick={() => void refresh()}>
                 <span className="button-content"><span className="online-dot" data-offline={offline} /><span className="sync-text">{loading ? t.loading : offline ? t.offline : ui.connection}</span><Icon name="refresh" /></span>
               </Button>
@@ -380,7 +405,11 @@ function App() {
                 {update.status === "ready" && <Button size="sm" variant="primary" label={ui.updateRestart} onClick={() => void installUpdate()} />}
               </div>}
               {notice && <p id="notice" role={notice.error ? "alert" : "status"} className="notice" data-error={Boolean(notice.error)}>{notice.message}</p>}
-              {detail ? <section id="detail" className="detail" aria-labelledby="detail-title">
+              {view === "settings" ? <Settings locale={locale} tab={settingsTab} access={access} onTab={setSettingsTab}
+                onLanguage={setLanguage} onRefresh={loadAccess} onTour={() => setTour(true)} onAccount={() => void openExternal("account")}
+                onTerms={() => void openExternal("legal")} />
+              : view === "help" ? <Help locale={locale} onTour={() => setTour(true)} onKey={() => void openExternal("key")} onSite={() => void openExternal("site")} />
+              : detail ? <section id="detail" className="detail" aria-labelledby="detail-title">
                 <Button variant="ghost" size="sm" className="back" label={ui.back} onClick={() => closeDetail()}><span className="button-content"><Icon name="back" />{ui.back}</span></Button>
                 <div className="detail-grid">
                   <Artwork item={detail} locale={locale} />
@@ -444,6 +473,7 @@ function App() {
           </main>
         </div>
       </div>
+      <Onboarding locale={locale} open={tour} onClose={() => setTour(false)} />
       <Dialog isOpen={Boolean(remove)} onOpenChange={(open) => { if (!open) setRemove(undefined); }} width={420}>
         {remove && <><DialogHeader title={t.confirm(remove.name[locale])} />
           <div className="confirm-copy"><p>{remove.id === "voiceme" ? t.voiceRemoveInfo : remove.id === "vibepdf" ? t.fileRemoveInfo : t.confirmInfo}</p>

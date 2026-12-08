@@ -32,7 +32,9 @@ const en = {
   PROVIDER_QUOTA: "Gemini’s quota is exhausted. You can paste a script or try again later.",
   DRAFT_UNAVAILABLE: "Gemini drafting is unavailable. You can paste a script to continue.",
   CANCELLED: "Cancelled.", BUSY: "An operation is already in progress.",
-  ACCOUNT_REQUIRED: "Your trial is over. Sign in to your kayaXstudio account to generate more audio.",
+  ACCOUNT_REQUIRED: "Sign in or create a free account to continue.",
+  SUBSCRIPTION_REQUIRED: "Your 3-day free trial has ended. To continue: €10 a month or €100 a year.",
+  account: "Account",
   SIGN_IN_REQUIRED: "Sign in to your kayaXstudio account to continue.",
   EMAIL_NOT_VERIFIED: "Verify your email address to continue.",
   ACCESS_UNAVAILABLE: "VoiceMe could not check your access. Check your internet connection and try again.",
@@ -61,7 +63,8 @@ const fr = {
   PROVIDER_QUOTA: "Quota Gemini épuisé. Vous pouvez coller un script ou réessayer plus tard.",
   DRAFT_UNAVAILABLE: "La rédaction Gemini est indisponible. Collez un script pour continuer.",
   CANCELLED: "Opération annulée.", BUSY: "Une opération est déjà en cours.",
-  ACCOUNT_REQUIRED: "Votre essai est terminé. Connectez-vous à votre compte kayaXstudio pour générer d’autres audios.",
+  ACCOUNT_REQUIRED: "Connectez-vous ou créez un compte gratuit pour continuer.",
+  SUBSCRIPTION_REQUIRED: "Votre essai gratuit de 3 jours est terminé. Pour continuer : 10 € par mois ou 100 € par an.",
   SIGN_IN_REQUIRED: "Connectez-vous à votre compte kayaXstudio pour continuer.",
   EMAIL_NOT_VERIFIED: "Validez votre adresse email pour continuer.",
   ACCESS_UNAVAILABLE: "VoiceMe n’a pas pu vérifier votre accès. Vérifiez votre connexion Internet, puis réessayez.",
@@ -76,6 +79,8 @@ for (const node of document.querySelectorAll("[data-copy]")) {
 const t = locale === "fr" ? fr : en;
 document.documentElement.lang = locale;
 $("language").value = locale;
+if (window.voiceMe?.account) $("account").onclick = () => void window.voiceMe.account().catch(() => {});
+else $("account").hidden = true;
 
 let state = { ready: false, voice: false, drafting: false };
 let operation;

@@ -51,10 +51,11 @@ function errorText(code: string, fr: boolean) {
     DESIGN_CONFIRM_FIRST:["Confirmez ou annulez la proposition avant de signer : la signature constitue une transaction distincte.","Confirm or cancel the proposal before signing: a signature is a separate transaction."],
     AbortError: ["Conception annulée. Votre document reste intact.", "Design cancelled. Your document stays intact."],
     DESIGN_JOB_EXPIRED: ["La conception a dépassé six minutes. Votre document reste intact ; réessayez sur une page ou une zone.", "Design exceeded six minutes. Your document stays intact; retry on a page or region."],
-    ACCOUNT_REQUIRED: ["Votre essai est terminé. Connectez-vous à votre compte kayaXstudio pour continuer.", "Your trial is over. Sign in to your kayaXstudio account to continue."],
-    SIGN_IN_REQUIRED: ["Connectez-vous avec une adresse email validée pour continuer.", "Sign in with a verified email to continue."],
+    ACCOUNT_REQUIRED: ["Pour utiliser l’IA, connectez-vous ou créez un compte gratuit.", "To use the AI, sign in or create a free account."],
+    SUBSCRIPTION_REQUIRED: ["Votre essai gratuit de 3 jours est terminé. Pour continuer : 10 € par mois ou 100 € par an.", "Your 3-day free trial has ended. To continue: €10 a month or €100 a year."],
+    SIGN_IN_REQUIRED: ["Confirmez votre adresse email, puis connectez-vous pour continuer.", "Confirm your email address, then sign in to continue."],
     EMAIL_NOT_VERIFIED: ["Validez votre adresse email pour continuer.", "Verify your email address to continue."],
-    API_KEY_REQUIRED: ["Configurez votre clé Google AI Studio pour utiliser l’agent.", "Set up your Google AI Studio key to use the agent."],
+    API_KEY_REQUIRED: ["Pour utiliser l’IA, ajoutez votre clé Google. Elle est gratuite et se crée en une minute.", "To use the AI, add your Google key. It is free and takes a minute to create."],
     PROVIDER_QUOTA: ["Le quota Gemini est atteint. Réessayez plus tard ; votre document est conservé.", "Gemini quota reached. Try later; your document is kept."],
     AGENT_UNAVAILABLE: ["Gemini est momentanément indisponible. Vous pouvez réessayer dans cette session.", "Gemini is temporarily unavailable. You can retry in this session."],
     INVALID_SESSION: ["Cette session a expiré. Relancez votre demande pour en ouvrir une nouvelle.", "This session expired. Send your request again to start a new one."],
@@ -100,7 +101,7 @@ async function request<T>(url: string, body?: unknown, method = "POST", signal?:
 }
 
 type DesktopPdf = { save: (name: string, bytes: Uint8Array) => Promise<boolean>; chatEnabled: boolean; account?: (code: string) => Promise<void>; accountClosed?: (listener: () => void) => () => void; files?: FileBridge };
-const accountGates = ["ACCOUNT_REQUIRED", "SIGN_IN_REQUIRED", "EMAIL_NOT_VERIFIED", "API_KEY_REQUIRED"];
+const accountGates = ["ACCOUNT_REQUIRED", "SIGN_IN_REQUIRED", "EMAIL_NOT_VERIFIED", "API_KEY_REQUIRED", "SUBSCRIPTION_REQUIRED"];
 
 export function VibePdfApp({ locale, desktop }: { locale: Locale; desktop?: DesktopPdf }) {
   const productName = desktop ? "AnythingFile" : "VibePDF";
@@ -229,7 +230,7 @@ export function VibePdfApp({ locale, desktop }: { locale: Locale; desktop?: Desk
       prepareSignature({ type: "place_signature", page });
     } catch (cause) {
       const code = cause instanceof Error ? cause.message : "SERVICE_UNAVAILABLE";
-      if (["ACCOUNT_REQUIRED", "SIGN_IN_REQUIRED", "API_KEY_REQUIRED"].includes(code)) setGate(code);
+      if (accountGates.includes(code)) setGate(code);
       previewError(code); refreshAccess();
     } finally { mutex.current = false; setBusy(""); }
   }
@@ -295,7 +296,7 @@ export function VibePdfApp({ locale, desktop }: { locale: Locale; desktop?: Desk
       setCandidate(null);
       if (operations.some(op => op.type === "place_signature")) { setPrivateSignature(true); setShareVisual(false); }
       return true;
-    } catch (cause) { const code = cause instanceof Error ? cause.message : "VERIFICATION_FAILED"; previewError(code); if (["ACCOUNT_REQUIRED", "SIGN_IN_REQUIRED", "API_KEY_REQUIRED"].includes(code)) setGate(code); refreshAccess(); return false; }
+    } catch (cause) { const code = cause instanceof Error ? cause.message : "VERIFICATION_FAILED"; previewError(code); if (accountGates.includes(code)) setGate(code); refreshAccess(); return false; }
     finally { mutex.current = false; setBusy(""); }
   }
   async function prepareElements(changes: ElementChange[]) {
@@ -308,7 +309,7 @@ export function VibePdfApp({ locale, desktop }: { locale: Locale; desktop?: Desk
       await verifyPdf(result.bytes, result.info.pageCount, [operation]);
       const message = (fr ? "Vérifiez la modification dans l’aperçu, puis confirmez." : "Review the edit in the preview, then confirm.") + (changes.some(c=>c.text!==undefined||c.font!==undefined||c.fontSize!==undefined) ? (fr ? " Le texte créé ou remplacé utilise la police embarquée Noto." : "Created or replaced text uses the embedded Noto font.") : "");
       setCandidate({ ...result, label: message }); setPlan({ message, operations: [operation] });
-    } catch (cause) { const code = cause instanceof Error ? cause.message : "VERIFICATION_FAILED"; previewError(code); if (["ACCOUNT_REQUIRED", "API_KEY_REQUIRED"].includes(code)) setGate(code); }
+    } catch (cause) { const code = cause instanceof Error ? cause.message : "VERIFICATION_FAILED"; previewError(code); if (accountGates.includes(code)) setGate(code); }
     finally { mutex.current = false; setBusy(""); }
   }
   async function reconstruct(ocr: boolean) {
@@ -323,7 +324,7 @@ export function VibePdfApp({ locale, desktop }: { locale: Locale; desktop?: Desk
       await verifyPdf(result.bytes,result.info.pageCount);
       const message=(fr ? "La page concernée sera reconstruite : son fond devient une image, ses annotations et liens perdent leur interactivité. Les nouveaux éléments restent éditables. Ceci n’est pas un caviardage sécurisé." : "This page will be rebuilt: its background becomes an image, its annotations and links lose interactivity. New elements remain editable. This is not secure redaction.")+(uncertain.length ? (fr ? "\nOCR incertain, à corriger : " : "\nUncertain OCR, please correct: ")+uncertain.slice(0,10).join(" · ") : "");
       setCandidate({...result,label:message});setPlan({message,operations:[]});setMessages(items=>[...items,{role:"system",text:message,localOnly:true}]);
-    }catch(cause){const code=cause instanceof Error?cause.message:"VERIFICATION_FAILED";previewError(code);if(["ACCOUNT_REQUIRED","API_KEY_REQUIRED"].includes(code))setGate(code);}
+    }catch(cause){const code=cause instanceof Error?cause.message:"VERIFICATION_FAILED";previewError(code);if(accountGates.includes(code))setGate(code);}
     finally{mutex.current=false;setBusy("");}
   }
   async function merge(file?: File) {
@@ -705,7 +706,7 @@ export function VibePdfApp({ locale, desktop }: { locale: Locale; desktop?: Desk
   const visibleInfo = visible?.info;
   const visiblePage = Math.min(page, visibleInfo?.pageCount || 1);
   const authUrl = `/${locale}/account${gate === "API_KEY_REQUIRED" ? "/onboarding?from=vibepdf" : "?mode=login&from=vibepdf"}`;
-  const accountLabel = gate === "API_KEY_REQUIRED" ? (fr ? "Configurer ma clé Gemini" : "Set up my Gemini key") : (fr ? "Me connecter pour continuer" : "Sign in to continue");
+  const accountLabel = gate === "API_KEY_REQUIRED" ? (fr ? "Ajouter ma clé gratuite" : "Add my free key") : gate === "SUBSCRIPTION_REQUIRED" ? (fr ? "Voir l’abonnement" : "See the subscription") : (fr ? "Me connecter pour continuer" : "Sign in to continue");
   const accountButton = "mb-3 flex w-full items-center justify-center gap-2 rounded-xl bg-[#171820] p-3 text-xs font-semibold text-white";
   let trialLabel = fr ? `Gratuit · ${access?.freeRemaining ?? 3} demandes restantes aujourd’hui` : `Free · ${access?.freeRemaining ?? 3} requests left today`;
   if (desktop) {
@@ -745,6 +746,8 @@ export function VibePdfApp({ locale, desktop }: { locale: Locale; desktop?: Desk
     <header className="flex flex-wrap items-center justify-between gap-4 border-b border-black/10 bg-[#fbfaf8] px-5 py-4 lg:px-8">
       <div className="flex items-center gap-4">{!desktop && <Link href={`/${locale}/labs`} aria-label={fr ? "Retour aux Labs" : "Back to Labs"} className="text-black/50 hover:text-[#6457db]"><ArrowLeft size={19} /></Link>}<div className="grid h-10 w-10 place-items-center rounded-xl bg-[#6457db] text-white"><FileText size={22} /></div><div><h1 className="font-display text-xl font-bold tracking-tight">{productName} <span className="ml-1 rounded-md bg-[#ece8fc] px-1.5 py-0.5 align-middle text-[9px] tracking-widest text-[#6457db]">BÊTA</span></h1><p className="text-[11px] text-black/45">{desktop ? (fr ? "Agent de fichiers Windows" : "Windows file agent") : (fr ? "Votre agent documentaire · kayaXlabs" : "Your document agent · kayaXlabs")}</p></div></div>
       <div className="flex flex-wrap items-center gap-2">{!desktop && <><span className="mr-2 hidden text-xs text-black/50 sm:inline">{access?.localMode ? fr ? "Clé locale · Sans limite d’essai" : "Local key · No trial limit" : session?.trial ? fr ? "Session d’essai" : "Trial session" : access?.keyConnected ? fr ? "Clé personnelle" : "Personal key" : fr ? "Gratuit sans compte" : "Free without account"}</span><Link href={`/${locale}/labs/vibepdf/privacy`} className="mr-2 text-xs text-black/50 underline">{fr ? "Confidentialité" : "Privacy"}</Link></>}<button className={button} onClick={() => fileInput.current?.click()} disabled={!workerReady || !!busy || signing}><Upload size={14} />{fr ? "Ouvrir" : "Open"}</button>{current && <button className={button} onClick={closeDocument} disabled={!!busy || signing}><X size={14} />{fr ? "Fermer le document" : "Close document"}</button>}<button className={`${button} !border-[#171820] !bg-[#171820] !text-white`} onClick={()=>void download()} disabled={!current || !!busy || signing || !!plan}><Download size={14} />{fr ? "Exporter" : "Export"}</button></div>
+      {desktop?.account && <button type="button" onClick={() => void desktop.account?.("").catch(() => previewError("SERVICE_UNAVAILABLE"))}
+        className="rounded-full border border-black/15 px-4 py-2 text-sm font-semibold text-black/75 hover:border-[#6457db] hover:text-[#6457db]">{fr ? "Compte" : "Account"}</button>}
       {fileBridge && <AnythingPdfGuide fr={fr} bridge={fileBridge} disabled={!!busy || signing || !!plan || !!filePlan}
         onUsePrompt={chatEnabled && !blocked ? text => {
           setPrompt(text);

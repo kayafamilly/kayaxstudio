@@ -6,7 +6,7 @@ import { changeScene } from "../../ui/motion.js";
 const language = new URLSearchParams(location.search).get("lang") === "en" ? "en" : "fr";
 const fr = language === "fr";
 const t = fr ? {
-  account:"Compte et clé IA", prepare:"Préparer", interview:"Passer l’entretien", report:"Lire le bilan",
+  account:"Compte", prepare:"Préparer", interview:"Passer l’entretien", report:"Lire le bilan",
   readyStep:"Prêt à démarrer", transcript:"Transcription", transcriptEmpty:"La conversation s’affichera ici au fil de l’entretien.",
   setupTitle:"Préparez votre entretien", setupLead:"Indiquez le poste visé. TestMe adaptera les questions à votre candidature.",
   guide:"Le déroulement",
@@ -27,9 +27,10 @@ const t = fr ? {
   empty:"Il faut au moins une réponse pour produire un bilan.",
   trial:"Le premier entretien est offert. Les suivants utilisent votre clé Google AI Studio.",
   accountSet:"Votre accès IA est prêt.",
-  accountNeeded:"Votre essai est terminé. Connectez-vous à votre compte kayaXstudio pour continuer.",
-  keyNeeded:"Configurez votre clé Google AI Studio pour démarrer un entraînement.",
-  verify:"Validez votre email, puis reconnectez-vous dans Compte et clé IA.",
+  accountNeeded:"Pour utiliser l’IA, connectez-vous ou créez un compte gratuit.",
+  keyNeeded:"Pour utiliser l’IA, ajoutez votre clé Google. Elle est gratuite et se crée en une minute.",
+  subscriptionNeeded:"Votre essai gratuit de 3 jours est terminé. Pour continuer : 10 € par mois ou 100 € par an.",
+  verify:"Confirmez votre adresse email, puis connectez-vous pour continuer.",
   network:"La connexion au service a échoué. Vérifiez Internet et réessayez.",
   invalid:"Vérifiez les champs et le format du CV, puis réessayez.",
   jobError:"Cette offre est inaccessible. Collez sa description pour continuer.",
@@ -38,7 +39,7 @@ const t = fr ? {
   expired:"La session a expiré. Démarrez un nouvel entretien.",
   generic:"TestMe est temporairement indisponible. Réessayez dans un instant.",
 } : {
-  account:"Account and AI key", prepare:"Prepare", interview:"Take the interview", report:"Read your review",
+  account:"Account", prepare:"Prepare", interview:"Take the interview", report:"Read your review",
   readyStep:"Ready", transcript:"Transcript", transcriptEmpty:"The conversation will appear here as the interview progresses.",
   setupTitle:"Prepare for your interview", setupLead:"Tell TestMe what role you’re applying for so it can tailor its questions.",
   guide:"What to expect",
@@ -59,9 +60,10 @@ const t = fr ? {
   empty:"Give at least one answer to get a review.",
   trial:"Your first interview is free. Later interviews use your Google AI Studio key.",
   accountSet:"Your AI access is ready.",
-  accountNeeded:"Your trial has ended. Sign in to your kayaXstudio account to continue.",
-  keyNeeded:"Set up your Google AI Studio key to start a practice session.",
-  verify:"Verify your email, then sign in again through Account and AI key.",
+  accountNeeded:"To use the AI, sign in or create a free account.",
+  keyNeeded:"To use the AI, add your Google key. It is free and takes a minute to create.",
+  subscriptionNeeded:"Your 3-day free trial has ended. To continue: €10 a month or €100 a year.",
+  verify:"Confirm your email address, then sign in to continue.",
   network:"The service connection failed. Check your internet connection and try again.",
   invalid:"Check the fields and the résumé format, then try again.",
   jobError:"This posting is unavailable. Paste the job description to continue.",
@@ -191,6 +193,7 @@ async function call(operation, data) {
 function errorMessage(code) {
   if (code === "ACCOUNT_REQUIRED") { requireAccount(code); return t.accountNeeded; }
   if (code === "API_KEY_REQUIRED") { requireAccount(code); return t.keyNeeded; }
+  if (code === "SUBSCRIPTION_REQUIRED") { requireAccount(code); return t.subscriptionNeeded; }
   if (code === "SIGN_IN_REQUIRED" || code === "EMAIL_NOT_VERIFIED") { requireAccount(code); return t.verify; }
   if (code === "CV_PDF_NEEDS_TEXT") return t.cvNeedsText;
   if (["INVALID_CV", "UNREADABLE_CV", "INVALID_INPUT"].includes(code)) return t.invalid;
@@ -377,7 +380,7 @@ $("start").onclick = async () => {
     closeAt = setTimeout(() => void finish(), Math.max(0, sessionDeadline - Date.now()));
   } catch (error) {
     await stop();
-    if (["INVALID_SESSION", "ACCOUNT_REQUIRED", "API_KEY_REQUIRED", "SIGN_IN_REQUIRED", "EMAIL_NOT_VERIFIED"].includes(error.message)) {
+    if (["INVALID_SESSION", "ACCOUNT_REQUIRED", "API_KEY_REQUIRED", "SIGN_IN_REQUIRED", "EMAIL_NOT_VERIFIED", "SUBSCRIPTION_REQUIRED"].includes(error.message)) {
       recovery = liveModel = null;
       show("setup");
     } else show("ready");
