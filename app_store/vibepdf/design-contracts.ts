@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { visualReferenceSchema } from "./visual-contracts";
 import {artworkSceneSchema} from "./artwork-schema";
 import {artworkDrawings,richArtwork} from "./design-artwork";
 
@@ -22,9 +23,14 @@ export const designManifestSchema = z.object({
   pages: z.array(z.object({ number: pageNumber, ...box }).strict()).min(1).max(12),
   blocks: z.array(designBlockSchema).min(1).max(2000), warnings: z.array(z.string().max(1000)).max(50),
   requirements:designRequirementsSchema.optional(),
+  preserveType: z.literal(true).optional(),
+  alignInlineMarks: z.literal(true).optional(),
+  displayTypography: z.literal(true).optional(),
+  replaceBackgrounds: z.boolean().optional(),
   output: z.object({ count: z.number().int().min(1).max(12).optional(), width: z.number().positive().max(2000), height: z.number().positive().max(2000) }).strict().optional(),
 }).strict().superRefine((manifest, ctx) => {
   if (manifest.output && manifest.scope !== "document") ctx.addIssue({ code: "custom", message: "DESIGN_OUTPUT_SCOPE" });
+  if (manifest.replaceBackgrounds && manifest.scope === "region") ctx.addIssue({ code: "custom", message: "DESIGN_BACKGROUND_SCOPE" });
   if (manifest.blocks.reduce((sum, block) => sum + block.text.length + (block.cells?.reduce((size, cell) => size + cell.text.length, 0) || 0), 0) > DESIGN_LIMITS.characters)
     ctx.addIssue({ code: "custom", message: "DESIGN_CONTENT_LIMIT" });
   if (new Set(manifest.blocks.map(block => block.id)).size !== manifest.blocks.length || new Set(manifest.pages.map(page => page.number)).size !== manifest.pages.length)
@@ -46,6 +52,14 @@ const frameBox = { x: unit, y: unit, width: unit.positive(), height: unit.positi
 const drawingBox={x:unit,y:unit,width:unit,height:unit};
 const illustrationSchema=z.object({kind:z.enum(["rectangle","ellipse","line","path","spark","leaf","book","briefcase"]),layer:z.enum(["background","illustration"]).default("illustration"),color,fill:color.optional(),strokeWidth:z.number().min(.1).max(6).optional(),points:z.array(z.object({x:unit,y:unit}).strict()).max(100),x:unit.default(0),y:unit.default(0),width:unit.default(1),height:unit.default(1)}).strict().superRefine((drawing,ctx)=>{if(drawing.x+drawing.width>1.00001||drawing.y+drawing.height>1.00001||drawing.kind==="path"&&drawing.points.length<2||drawing.layer==="background"&&drawing.kind!=="rectangle"||((drawing.kind==="line"||drawing.kind==="path")?drawing.width+drawing.height===0:!drawing.width||!drawing.height))ctx.addIssue({code:"custom",message:"Drawing must fit its area; backgrounds are opaque rectangles, lines need length, shapes need area and paths need two points"});});
 const designFrameSchema=z.object({ ...frameBox, blockIds:z.array(id).min(1).max(2000), gap:z.number().min(0).max(24), decoration:z.enum(["none","timeline","cards"]),figureHeight:z.number().positive().max(20000).optional() }).strict();
+export const measuredBandsSchema = z.array(z.object({
+  height: z.number().min(.01).max(10),
+  cells: z.array(z.object({
+    weight: z.number().min(.01).max(10),
+    blockIds: z.array(id).min(1).max(2000),
+    background: color.optional(),
+  }).strict()).min(1).max(3),
+}).strict()).min(1).max(2000);
 export const flowPageSchema=z.object({
   mode:z.enum(["flow","canvas"]).default("flow"),
   frames:z.array(designFrameSchema).max(2000).default([]),
@@ -60,6 +74,7 @@ export const designSpecSchema = z.object({
   bodySize: z.number().min(9).max(16).describe("Body font in points, 9..16 inclusive"), headingSize: z.number().min(12).max(30).describe("Heading font in points, 12..30 inclusive"), titleSize: z.number().min(18).max(42).describe("Title font in points, 18..42 inclusive"),
   pages: z.array(z.object({
     number: pageNumber,
+    measuredBands: measuredBandsSchema.optional(),
     flow:flowPageSchema.optional(),
     frames: z.array(designFrameSchema).max(2000),
     drawings: z.array(illustrationSchema.safeExtend(drawingBox)).max(120),
@@ -85,13 +100,44 @@ export function designFrameBackgrounds(spec:DesignSpec,page:DesignSpec["pages"][
   return [...new Set(colors)];
 }
 export const designFlowSchema=designSpecSchema.omit({revision:true,pages:true}).extend({pages:z.array(flowPageSchema.extend({number:pageNumber})).min(1).max(12)});
-export type DesignDiagnostic = { code: "COVERAGE" | "OVERFLOW" | "COLLISION" | "CONTRAST" | "REVISION" | "READABILITY" | "COMPOSITION"; page?: number; blockIds?: string[]; requiredHeight?:number; availableHeight?:number; reason?:"REPEATED_CARDS"|"NO_ASYMMETRY"|"SMALL_ARTWORK"|"GENERIC_ARTWORK" };
-export const designRequestSchema = z.object({
+const visualDefects = ["CROWDED_CONTENT", "EMPTY_PANEL", "DISCONNECTED_SECTION", "LEGACY_DECORATION", "UNCLEAR_HIERARCHY", "MISSED_DIRECTION"] as const;
+const reviewBox = z.object({ x: unit, y: unit, width: unit.positive(), height: unit.positive() }).strict()
+  .refine(box => box.x + box.width <= 1.00001 && box.y + box.height <= 1.00001);
+const diagnosticSchema = z.object({
+  code: z.enum(["COVERAGE", "OVERFLOW", "COLLISION", "CONTRAST", "REVISION", "READABILITY", "COMPOSITION", "VISUAL_REVIEW"]),
+  page: pageNumber.optional(), blockIds: z.array(id).max(2000).optional(),
+  requiredHeight: z.number().min(0).max(20000).optional(), availableHeight: z.number().min(0).max(20000).optional(),
+  reason: z.enum(["REPEATED_CARDS", "NO_ASYMMETRY", "SMALL_ARTWORK", "GENERIC_ARTWORK", "BODY_SIZE_REGRESSION", ...visualDefects]).optional(),
+  note: z.string().max(260).optional(),
+  area: reviewBox.optional(),
+}).strict();
+export type DesignDiagnostic = z.infer<typeof diagnosticSchema>;
+const requestIdentity = {
   documentId: z.string().regex(/^[a-f0-9]{64}$/),
   sessionId: z.string().uuid(), jobId: z.string().uuid(), prompt: z.string().trim().min(1).max(4000), locale: z.enum(["fr", "en"]),
+};
+export const designRequestSchema = z.object({
+  ...requestIdentity,
   manifest: designManifestSchema, previous: designSpecSchema.optional(),
-  diagnostics: z.array(z.object({ code: z.enum(["COVERAGE", "OVERFLOW", "COLLISION", "CONTRAST", "REVISION", "READABILITY", "COMPOSITION"]), page: pageNumber.optional(), blockIds: z.array(id).max(2000).optional(),requiredHeight:z.number().min(0).max(20000).optional(),availableHeight:z.number().min(0).max(20000).optional(),reason:z.enum(["REPEATED_CARDS","NO_ASYMMETRY","SMALL_ARTWORK","GENERIC_ARTWORK"]).optional() }).strict()).max(100).optional(),
+  reviewed: z.literal(true).optional(),
+  reference: visualReferenceSchema.optional(),
+  diagnostics: z.array(diagnosticSchema).max(100).optional(),
 }).strict();
+
+export const REVIEW_IMAGE_LIMIT = 360_000;
+const reviewImage = visualReferenceSchema.strict().extend({ data: visualReferenceSchema.shape.data.max(REVIEW_IMAGE_LIMIT) });
+export const designReviewRequestSchema = z.object({
+  ...requestIdentity,
+  stage: z.literal("review"), scope: z.enum(["page", "region"]),
+  before: reviewImage, after: reviewImage,
+  headingColors: z.array(color).max(12).optional(),
+}).strict().refine(({ before, after, scope }) => scope === "region"
+  ? (["page", "x", "y", "width", "height"] as const).every(field => before.region[field] === after.region[field])
+  : [before, after].every(image => image.region.x === 0 && image.region.y === 0));
+export const designReviewSchema = z.object({
+  issues: z.array(z.object({ reason: z.enum(visualDefects), note: z.string().trim().min(1).max(260), area: reviewBox }).strict()).max(3),
+}).strict();
+export type DesignReview = z.infer<typeof designReviewSchema>;
 
 export function designDiagnostics(manifest: DesignManifest, spec: DesignSpec): DesignDiagnostic[] {
   const errors: DesignDiagnostic[] = [];

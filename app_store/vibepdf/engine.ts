@@ -94,8 +94,9 @@ export async function applyOperations(bytes: Uint8Array, input: PdfOperation[], 
         if (pdf.getForm().getFields().length) throw new Error("FORM_EXTRACTION_UNSUPPORTED");
         indices([op.page], count);
         if (count >= MAX_PAGES) throw new Error("PDF_PAGE_LIMIT");
+        const [destination] = indices([op.position ?? op.page + 1], count + 1);
         const [page] = await pdf.copyPages(pdf, [op.page - 1]);
-        pdf.insertPage(op.page, page);
+        pdf.insertPage(destination, page);
         break;
       }
       case "extract_pages": {
@@ -149,12 +150,13 @@ export async function applyOperations(bytes: Uint8Array, input: PdfOperation[], 
         }
         break;
       case "fill_form": {
-        const field = pdf.getForm().getField(op.field);
+        const field = pdf.getForm().getFieldMaybe(op.field);
+        if (!field) throw new Error("INVALID_FORM_FIELD");
         if (field instanceof PDFTextField) field.setText(op.value);
         else if (field instanceof PDFCheckBox) {
           if (!["true", "false"].includes(op.value)) throw new Error("INVALID_CHECKBOX");
           if (op.value === "true") field.check(); else field.uncheck();
-        } else if (field instanceof PDFDropdown || field instanceof PDFOptionList) {
+        } else if (field instanceof PDFDropdown || field instanceof PDFOptionList || field instanceof PDFRadioGroup) {
           if (!field.getOptions().includes(op.value)) throw new Error("INVALID_FORM_OPTION");
           field.select(op.value);
         } else throw new Error("UNSUPPORTED_FORM_FIELD");

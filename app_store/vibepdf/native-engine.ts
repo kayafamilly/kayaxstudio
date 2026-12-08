@@ -7,6 +7,7 @@ import { designManifestSchema, designSpecSchema, type DesignManifest, type Desig
 import { layoutDesign, repairDesignLayout, compactText, type DesignMetrics } from "./design-layout";
 import { reconcileText, designReadingLines } from "./text-extraction";
 import { restoreDesignResources } from "./design-resources";
+import { replaceableBackgroundIds } from "./design-backgrounds";
 import { compileDesignFlow } from "./design-flow";
 
 const heap = (api: WrappedPdfiumModule) => (api.pdfium as typeof api.pdfium & { HEAPU8: Uint8Array }).HEAPU8;
@@ -93,6 +94,46 @@ class NativePage {
   bounds(obj:number,world:Matrix){const p=this.alloc(16);try{if(!this.api.FPDFPageObj_GetBounds(obj,p,p+4,p+8,p+12))throw new Error("RECONSTRUCTION_REQUIRED");const [l,b,r,t]=[0,4,8,12].map(n=>this.float(p+n));const m=multiply(this.toVisible,world);const pts=[point(m,l,b),point(m,l,t),point(m,r,b),point(m,r,t)];const x=Math.min(...pts.map(p=>p.x)),y=Math.min(...pts.map(p=>p.y));return{x,y,width:Math.max(...pts.map(p=>p.x))-x,height:Math.max(...pts.map(p=>p.y))-y};}finally{this.free(p);}}
   matrix(obj:number):Matrix{const p=this.alloc(24);try{if(!this.api.FPDFPageObj_GetMatrix(obj,p))throw new Error("RECONSTRUCTION_REQUIRED");return [0,4,8,12,16,20].map(n=>this.float(p+n)) as Matrix;}finally{this.free(p);}}
   color(obj:number,stroke=false){const p=this.alloc(16);try{const ok=stroke?this.api.FPDFPageObj_GetStrokeColor(obj,p,p+4,p+8,p+12):this.api.FPDFPageObj_GetFillColor(obj,p,p+4,p+8,p+12);if(!ok)return{};const c=[0,4,8,12].map(n=>this.api.pdfium.getValue(p+n,"i32"));return{color:`#${c.slice(0,3).map(v=>v.toString(16).padStart(2,"0")).join("")}`,opacity:c[3]/255};}finally{this.free(p);}}
+  isSolidRectangle(obj: number) {
+    const count = this.api.FPDFPath_CountSegments(obj);
+    if (![4,5,17,18].includes(count)) return false;
+    const data = this.alloc(8);
+    try {
+      if (!this.api.FPDFPath_GetDrawMode(obj, data, data + 4)
+        || !this.api.pdfium.getValue(data, "i32") || this.api.pdfium.getValue(data + 4, "i32")) return false;
+      const vertices: {x:number;y:number;type:number}[] = [];
+      const matrix = multiply(this.toVisible, this.matrix(obj));
+      for (let i = 0; i < count; i++) {
+        const segment = this.api.FPDFPath_GetPathSegment(obj, i);
+        if (!segment || !this.api.FPDFPathSegment_GetPoint(segment, data, data + 4)) return false;
+        const type = this.api.FPDFPathSegment_GetType(segment);
+        if (i === 0 ? type !== 2 : type !== 0 && (count < 17 || type !== 1)) return false;
+        vertices.push({...point(matrix, this.float(data), this.float(data + 4)),type});
+      }
+      const same = (a: number, b: number) => Math.abs(a - b) < .01;
+      if (count >= 17) {
+        const left = Math.min(...vertices.map(p=>p.x)), right = Math.max(...vertices.map(p=>p.x));
+        const top = Math.min(...vertices.map(p=>p.y)), bottom = Math.max(...vertices.map(p=>p.y));
+        const corner = Math.min(right-left,bottom-top) * .36;
+        const first = vertices[0], last = vertices.at(-1)!;
+        const lines = vertices.slice(1).flatMap((end,index) => end.type !== 0 ? [] : [{ start: vertices[index], end }])
+          .filter(line => !same(line.start.x,line.end.x) || !same(line.start.y,line.end.y));
+        const edges = [left,right].filter(x=>lines.some(line=>same(line.start.x,x)&&same(line.end.x,x)))
+          .length + [top,bottom].filter(y=>lines.some(line=>same(line.start.y,y)&&same(line.end.y,y))).length;
+        return corner > 0 && same(first.x,last.x) && same(first.y,last.y) && edges === 4 && lines.length === 4
+          && vertices.filter(p=>p.type===1).length===12
+          && vertices.every(p=>Math.min(p.x-left,right-p.x)<=corner && Math.min(p.y-top,bottom-p.y)<=corner);
+      }
+      if (count === 5) {
+        const end = vertices.pop()!;
+        if (!same(end.x, vertices[0].x) || !same(end.y, vertices[0].y)) return false;
+      }
+      const [a,b,c,d] = vertices;
+      const horizontal = same(a.y,b.y) && same(b.x,c.x) && same(c.y,d.y) && same(d.x,a.x);
+      const vertical = same(a.x,b.x) && same(b.y,c.y) && same(c.x,d.x) && same(d.y,a.y);
+      return (horizontal || vertical) && !same(a.x,c.x) && !same(a.y,c.y);
+    } finally { this.free(data); }
+  }
   text(obj:number,textPage:number){if(!textPage){this.incomplete=true;return"";}const n=this.api.FPDFTextObj_GetText(obj,textPage,0,0);if(n>20002)this.incomplete=true;if(n<2||n>20002)return"";const p=this.alloc(n);try{this.api.FPDFTextObj_GetText(obj,textPage,p,n);return this.api.pdfium.UTF16ToString(p);}finally{this.free(p);}}
   inventory(){
     const textPage=this.api.FPDFText_LoadPage(this.page);let count=0;
@@ -111,6 +152,8 @@ class NativePage {
         if(invisible&&ocrBox?.length===4&&ocrBox.every(Number.isFinite)){const[x,y,width,height]=ocrBox;if(width>0&&height>0)bounds=rawOcr?rectangle(multiply(this.toVisible,world),x,y,width,height):{x,y,width,height};}
         const element:PdfElement={id,kind,...(invisible?{invisible:true}:{}),...bounds,order:count++,editable:kind!=="unknown"&&!parent&&!invisible,...(kind==="text"?{text:this.text(obj,textPage),fontSize}:{}),...(fill.color?{fill:fill.color,opacity:fill.opacity}:{}),...(stroke.color?{stroke:stroke.color}:{}),...(this.group(obj)?{group:this.group(obj)}:parent?{group:`p${this.number}:${prefix.slice(0,-1)}`}:{})};
         if(clipped){element.clipped=true;element.editable=false;}
+        if(kind==="path" && !parent && !clipped && fill.opacity === 1 && bounds.width >= this.width * .18
+          && bounds.height >= this.height * .025 && this.isSolidRectangle(obj)) element.solidRectangle = true;
         this.objects.set(id,{obj,parent,world,element});
         if(kind==="group") {if(depth<8)visit(obj,multiply(world,this.matrix(obj)),`${prefix}${i}.`,depth+1);else this.incomplete=true;}
       }
@@ -241,6 +284,7 @@ async function composeNewPages(bytes: Uint8Array, manifest: DesignManifest, spec
   }
   for (const page of manifest.pages) {
     const reading = await inspectElements(bytes, page.number);
+    const backgrounds = manifest.replaceBackgrounds ? replaceableBackgroundIds(reading.elements, page) : new Set<string>();
     const covered = new Set<string>();
     const elements = new Map(reading.elements.map(element => [element.id, element]));
     for (const block of manifest.blocks.filter(block => block.page === page.number)) {
@@ -258,7 +302,7 @@ async function composeNewPages(bytes: Uint8Array, manifest: DesignManifest, spec
       ctx.inventory();
       if (ctx.incomplete || [...ctx.objects.values()].some(({ element }) =>
         element.kind !== "group" && element.group !== "vibepdf-design:decoration" &&
-        (element.kind !== "text" || element.text?.trim()) && !covered.has(element.id))) {
+        (element.kind !== "text" || element.text?.trim()) && !covered.has(element.id) && !backgrounds.has(element.id))) {
         throw new Error("DESIGN_INVENTORY_INCOMPLETE");
       }
       const annotations = sourcePages[page.number - 1].node.Annots();
@@ -269,14 +313,13 @@ async function composeNewPages(bytes: Uint8Array, manifest: DesignManifest, spec
         if (rect.size() !== 4) throw new Error("DESIGN_ANNOTATIONS_UNSUPPORTED");
         const [left, bottom, right, top] = rect.asArray().map(value => source.context.lookup(value, PDFNumber).asNumber());
         const box = rectangle(ctx.toVisible, left, bottom, right - left, top - bottom);
-        const candidates = manifest.blocks.filter(block => block.page === page.number &&
-          Math.min(block.x + block.width, box.x + box.width) - Math.max(block.x, box.x) > .1 &&
-          Math.min(block.y + block.height, box.y + box.height) - Math.max(block.y, box.y) > .1);
-        // Reattach only when the source link rectangle corresponds to one content block.
-        const anchor = candidates.length === 1 ? candidates[0] : undefined;
-        if (!anchor || box.x > anchor.x + 2 || box.y > anchor.y + 2 ||
-            box.x + box.width < anchor.x + anchor.width - 2 || box.y + box.height < anchor.y + anchor.height - 2 ||
-            annotation.has(name("QuadPoints"))) throw new Error("DESIGN_ANNOTATIONS_UNSUPPORTED");
+        // The rectangle covers the clickable content, even when it sits
+        // over a larger background path such as a coloured CV header.
+        const anchors = manifest.blocks.filter(block => block.page === page.number &&
+          box.x <= block.x + 2 && box.y <= block.y + 2 &&
+          box.x + box.width >= block.x + block.width - 2 && box.y + box.height >= block.y + block.height - 2);
+        const [anchor] = anchors;
+        if (anchors.length !== 1 || annotation.has(name("QuadPoints"))) throw new Error("DESIGN_ANNOTATIONS_UNSUPPORTED");
         const action = annotation.lookupMaybe(name("A"), PDFDict);
         const uri = action?.lookupMaybe(name("URI"), PDFString, PDFHexString)?.decodeText();
         if (action?.get(name("S")) === name("URI") && uri && /^(https?:\/\/|mailto:)/i.test(uri)) {
@@ -421,6 +464,12 @@ async function composeNewPages(bytes: Uint8Array, manifest: DesignManifest, spec
   return diagnostics.length ? { diagnostics } : { bytes: working, info, diagnostics, spec, checks: ["design_coverage", "design_readability", "design_dimensions"] };
 }
 
+function externalLinkUri(annotation: PDFDict) {
+  const action = annotation.lookupMaybe(PDFName.of("A"),PDFDict);
+  const uri = action?.lookupMaybe(PDFName.of("URI"),PDFString,PDFHexString)?.decodeText();
+  return action?.get(PDFName.of("S")) === PDFName.of("URI") && uri && /^(https?:\/\/|mailto:)/i.test(uri) ? uri : undefined;
+}
+
 /** Compose on the original pages. The original buffer is never changed. */
 export async function composeDesign(bytes: Uint8Array, input: DesignManifest, proposal: DesignSpec, audit?: (bytes:Uint8Array)=>void) {
   const manifest = designManifestSchema.parse(input), requested = designSpecSchema.parse(proposal);
@@ -442,17 +491,42 @@ export async function composeDesign(bytes: Uint8Array, input: DesignManifest, pr
   if (manifest.output) {
     return composeNewPages(bytes, manifest, spec, layout);
   }
+  const annotated = manifest.scope === "region" ? undefined : await PDFDocument.load(bytes,{updateMetadata:false});
+  const annotationName = PDFName.of;
+  const pageLinks = new Map<number, { toRaw: Matrix; links: { id: string; uri: string }[] }>();
   let working = bytes;
   for (const scene of layout.scenes) {
     const sourceGraph=await inspectElements(working,scene.number);
+    const sourceArea=manifest.pages.find(page=>page.number===scene.number)!;
+    const backgrounds=manifest.replaceBackgrounds ? replaceableBackgroundIds(sourceGraph.elements,sourceArea) : new Set<string>();
     const sourceTextById=new Map(sourceGraph.elements.map(e=>[e.id,e.text||""]));
     working = await withPage(working, scene.number, async ctx => {
       ctx.inventory();
+      const annotations = annotated?.getPage(scene.number - 1).node.Annots();
+      if (annotated && annotations?.size()) {
+        const links = annotations.asArray().map(ref => {
+          const annotation = annotated.context.lookup(ref);
+          if (!(annotation instanceof PDFDict) || annotation.get(annotationName("Subtype")) !== annotationName("Link")
+            || annotation.has(annotationName("QuadPoints")) || annotation.has(annotationName("AP"))) throw new Error("DESIGN_ANNOTATIONS_UNSUPPORTED");
+          const uri = externalLinkUri(annotation);
+          const rect = annotation.lookupMaybe(annotationName("Rect"),PDFArray);
+          const coords = rect?.asArray().map(item => annotated.context.lookup(item));
+          if (!uri || coords?.length !== 4 || !coords.every(item => item instanceof PDFNumber)) throw new Error("DESIGN_ANNOTATIONS_UNSUPPORTED");
+          const [left,bottom,right,top] = coords.map(item=>(item as PDFNumber).asNumber());
+          const box = rectangle(ctx.toVisible,left,bottom,right-left,top-bottom);
+          const candidates = manifest.blocks.filter(block => block.page === scene.number
+            && box.x <= block.x + 2 && box.y <= block.y + 2
+            && box.x + box.width >= block.x + block.width - 2 && box.y + box.height >= block.y + block.height - 2);
+          if (candidates.length !== 1) throw new Error("DESIGN_ANNOTATIONS_UNSUPPORTED");
+          return { id: candidates[0].id, uri };
+        });
+        pageLinks.set(scene.number,{toRaw:ctx.toRaw,links});
+      }
       const originals = [...ctx.objects.values()];
       const ids = new Set(scene.sourceIds);
       if (ids.size!==scene.sourceIds.length) throw new Error("DESIGN_INVENTORY_INCOMPLETE");
       if (scene.sourceIds.some(id=>!ctx.objects.has(id))) throw new Error("STALE_DOCUMENT");
-      if (manifest.scope!=="region" && originals.some(o=>o.element.kind!=="group"&&o.element.group!=="vibepdf-design:decoration"&&(o.element.text?.trim()||o.element.kind!=="text")&&!ids.has(o.element.id))) throw new Error("DESIGN_INVENTORY_INCOMPLETE");
+      if (manifest.scope!=="region" && originals.some(o=>o.element.kind!=="group"&&o.element.group!=="vibepdf-design:decoration"&&(o.element.text?.trim()||o.element.kind!=="text")&&!ids.has(o.element.id)&&!backgrounds.has(o.element.id))) throw new Error("DESIGN_INVENTORY_INCOMPLETE");
       for (const block of manifest.blocks.filter(b=>b.page===scene.number&&b.kind==="text")) {
         const sourceText=block.sourceIds.map(id=>sourceTextById.get(id)||"").join("");
         if(compactText(sourceText)!==compactText(block.text)) throw new Error("DESIGN_INVENTORY_INCOMPLETE");
@@ -504,15 +578,24 @@ export async function composeDesign(bytes: Uint8Array, input: DesignManifest, pr
       const removal = manifest.scope === "region" ? originals.filter(o=>ids.has(o.element.id)||regionDecorations.has(o.obj)) : originals.filter(o=>!o.parent);
       for (const target of removal) if(!retained.has(target.obj)) ctx.remove(target);
       for (const change of scene.additions.filter(c=>c.kind==="text")) await ctx.add(change, []);
-      // Links/annotations at old coordinates cannot silently follow a new layout.
-      if (manifest.scope !== "region") for(let i=ctx.api.FPDFPage_GetAnnotCount(ctx.page)-1;i>=0;i--) if(!ctx.api.FPDFPage_RemoveAnnot(ctx.page,i)) throw new Error("DESIGN_ANNOTATIONS_UNSUPPORTED");
       return ctx.save();
     });
   }
   const diagnostics: DesignDiagnostic[] = [];
+  const linkRects = new Map<number, number[][]>();
   working=await restoreDesignResources(bytes,working,manifest.pages.map(p=>p.number));
   for (const page of manifest.pages) {
     const graph = await inspectElements(working,page.number);
+    const linkInfo = pageLinks.get(page.number);
+    if (linkInfo) linkRects.set(page.number,linkInfo.links.map(link => {
+      const objects = graph.elements.filter(element=>element.group === `vibepdf-design:${link.id}`);
+      if (!objects.length) throw new Error("DESIGN_ANNOTATIONS_UNSUPPORTED");
+      const x = Math.min(...objects.map(element=>element.x)), y = Math.min(...objects.map(element=>element.y));
+      const right = Math.max(...objects.map(element=>element.x+element.width));
+      const bottom = Math.max(...objects.map(element=>element.y+element.height));
+      const raw = rectangle(linkInfo.toRaw,x,y,right-x,bottom-y);
+      return [raw.x,raw.y,raw.x+raw.width,raw.y+raw.height];
+    }));
     for (const block of manifest.blocks.filter(b=>b.page===page.number)) {
       const objects = graph.elements.filter(e=>e.group===`vibepdf-design:${block.id}`);
       if (block.kind === "text") {
@@ -522,6 +605,21 @@ export async function composeDesign(bytes: Uint8Array, input: DesignManifest, pr
       } else if (objects.length!==block.sourceIds.length) diagnostics.push({ code: "COVERAGE", page: page.number, blockIds: [block.id] });
       if (objects.some(e=>e.x<page.x-.1||e.y<page.y-.1||e.x+e.width>page.x+page.width+.1||e.y+e.height>page.y+page.height+.1)) diagnostics.push({ code: "OVERFLOW", page: page.number, blockIds: [block.id] });
     }
+  }
+  if (!diagnostics.length && pageLinks.size) {
+    const linked = await PDFDocument.load(working,{updateMetadata:false});
+    for (const [number,{links}] of pageLinks) {
+      const annotations = linked.getPage(number-1).node.Annots();
+      if (annotations?.size() !== links.length) throw new Error("DESIGN_ANNOTATIONS_UNSUPPORTED");
+      for (const [index,link] of links.entries()) {
+        const annotation = annotations.lookup(index,PDFDict);
+        if (annotation.get(annotationName("Subtype")) !== annotationName("Link") || externalLinkUri(annotation) !== link.uri) {
+          throw new Error("DESIGN_ANNOTATIONS_UNSUPPORTED");
+        }
+        annotation.set(annotationName("Rect"),linked.context.obj(linkRects.get(number)![index]));
+      }
+    }
+    working = await linked.save({updateFieldAppearances:false});
   }
   const info = await inspectPdf(working);
   if (info.pageCount!==before.pageCount||info.pages.some((p,i)=>Math.abs(p.width-before.pages[i].width)>.1||Math.abs(p.height-before.pages[i].height)>.1)) throw new Error("VERIFICATION_FAILED");

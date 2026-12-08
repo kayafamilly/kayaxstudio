@@ -6,13 +6,13 @@ export const categories = {
   },
   "business-pitch": {
     name: "Business Pitch",
-    fr: "Présentez votre projet à un jury d’investisseurs",
-    en: "Present your project to an investor panel",
+    fr: "Convainquez un jury d’investisseurs de vous revoir",
+    en: "Convince an investor panel your project merits a follow-up meeting",
   },
   "social-me": {
     name: "SocialMe",
-    fr: "Entraînez-vous aux conversations du quotidien",
-    en: "Practise everyday conversations",
+    fr: "Créez votre propre simulation de conversation",
+    en: "Create your own conversation to practise",
   },
 } as const;
 
@@ -49,4 +49,5 @@ export const socialLevels = {
 
 export type Practice =
   | { category: "business-pitch"; projectName: string; projectStage: keyof typeof pitchStages; projectSummary: string }
+  | { category: "social-me"; situation: string; difficulty: keyof typeof socialLevels; goal: string }
   | { category: "social-me"; scenario: keyof typeof socialScenarios; difficulty: keyof typeof socialLevels; context: string };

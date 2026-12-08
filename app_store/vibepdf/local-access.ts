@@ -1,5 +1,6 @@
 import "server-only";
 import type { NextRequest } from "next/server";
+import { vibepdfStudioKeys } from "./provider-routing";
 
 function loopback(value: string): boolean {
   try {
@@ -9,7 +10,7 @@ function loopback(value: string): boolean {
 
 /** Explicit server opt-in; never enable a public deployment based on its Host alone. */
 export function localPdfAccess(request: NextRequest): boolean {
-  if (process.env.VIBEPDF_LOCAL_MODE !== "true" || !process.env.GEMINI_API_KEY) return false;
+  if (process.env.VIBEPDF_LOCAL_MODE !== "true" || !vibepdfStudioKeys().length) return false;
   if (!loopback(request.url)) return false;
   const host = request.headers.get("host");
   if (!host || !loopback(`http://${host}`)) return false;

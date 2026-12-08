@@ -2,6 +2,12 @@
 
 Le PDF est traité dans un worker PDFium 2.15.1. PDF.js assure l’affichage et une vérification indépendante du rendu et du texte. Le chat propose une composition entière, une retouche ou une recherche locale. Une seule confirmation ajoute le résultat à l’historique.
 
+## Traitements de fichiers dans AnythingFile Desktop
+
+Depuis le chat Windows, joindre des fichiers, choisir un dossier ou utiliser le PDF ouvert et les résultats précédents. Le plan peut enchaîner plusieurs opérations dans une même demande. Les outils manuels permettent d’appliquer la même opération à un fichier ou à un lot. Les résultats vérifiés sont exportés dans un nouveau dossier.
+
+Gemini prépare le plan à partir de la demande et des noms et tailles des fichiers. Les moteurs open source traitent les documents, images, tableaux, vidéos et pistes audio sur le poste. Le Store télécharge les moteurs nécessaires à la première utilisation et vérifie leurs empreintes. Les mots de passe PDF et de certificat se saisissent dans le formulaire local de l’opération. [Modules et essais Windows](../../desktop/README.md)
+
 ## Parcours livré
 
 1. Ouvrir un PDF et décrire le résultat voulu. Un clic ou un glissement précise la cible ; les outils manuels restent facultatifs.
@@ -40,7 +46,7 @@ PDF, historique, images importées et signatures dessinées restent dans la mém
 
 L’accès public utilise les clés studio : 3 demandes/visiteur/jour, 10/IP/jour, budget partagé de 500 000 jetons réservés/jour. Une panne rembourse le crédit visiteur, sans effacer les tentatives fournisseur ni le compteur anti-abus IP. Édition locale, signature et export restent disponibles. BYOK facultatif via Labs ; une session personnelle révoquée ne bascule pas automatiquement sur les clés studio. Les sessions publiques durent 24 h. Les compteurs de plus de 30 jours sont purgés au prochain accès.
 
-En local, `VIBEPDF_LOCAL_MODE=true`, accès loopback direct et clé Gemini serveur activent l’usage sans limite d’essai VibePDF. Les quotas Google restent applicables. Les clés `GEMINI_API_KEY` et `GEMINI_API_KEY_Fallback` sont essayées séparément, sur le même modèle avant changement de modèle. Les clés personnelles restent isolées. `VIBEPDF_MODELS` permet d’imposer une liste de quatre modèles maximum.
+En local, `VIBEPDF_LOCAL_MODE=true`, accès loopback direct et clé Gemini serveur activent l’usage sans limite d’essai VibePDF. Pour les appels studio, le routage peut utiliser `GEMINI_API_KEY_Fallback` si `GEMINI_API_KEY` est refusée. Après un délai dépassé, un autre modèle passe avant la deuxième clé du modèle lent. Une session personnelle utilise sa clé enregistrée. `VIBEPDF_MODELS` permet d’imposer une liste de quatre modèles maximum.
 
 Les préférences et indisponibilités temporaires sont suivies séparément pour le chat court et la conception structurée : une réponse de chat ne remet pas en tête un modèle qui échoue à concevoir. Un quota 429 est partagé entre ces deux usages pour la même clé et le même modèle. Une conception dispose de 150 secondes de routage fournisseur dans la limite globale de six minutes ; aucun identifiant secret n’est journalisé.
 

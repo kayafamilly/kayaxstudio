@@ -1,5 +1,12 @@
-import { GoogleGenAI, type LiveServerMessage, type Session } from "@google/genai";
+import { GoogleGenAI, InteractionStatus, type LiveServerMessage, type Session } from "@google/genai";
+import { EXTENDED_LIVE_MODEL, FLASH_LIVE_MODEL, liveFallbacks, type LiveModel } from "./live-models";
 import type { TranscriptTurn } from "./types";
+
+export type { LiveModel } from "./live-models";
+
+export const liveMicrophoneConstraints = { echoCancellation: true, noiseSuppression: true, autoGainControl: false };
+const PLAYBACK_BUFFER_SECONDS = 0.06;
+const INTERRUPTION_FADE_SECONDS = 0.008;
 
 type LiveEvents = {
   onStatus: (status: "connecting" | "connected" | "reconnecting" | "failed") => void;
@@ -9,30 +16,24 @@ type LiveEvents = {
   onComplete: () => void;
 };
 
-export type LiveModel = "gemini-3.8-live" | "gemini-3.1-flash-live-preview";
-const FALLBACK_MODEL: LiveModel = "gemini-3.1-flash-live-preview";
-
 function isQuotaError(value: unknown): boolean {
   const message = value instanceof Error ? value.message : String(value || "");
   return /429|RESOURCE_EXHAUSTED|quota|rate.limit/i.test(message);
 }
 
-function accessError(value: unknown): "API_KEY_REQUIRED" | "SIGN_IN_REQUIRED" | null {
+type AccessError = "ACCOUNT_REQUIRED" | "API_KEY_REQUIRED" | "EMAIL_NOT_VERIFIED" | "SIGN_IN_REQUIRED";
+
+function accessError(value: unknown): AccessError | null {
   const message = value instanceof Error ? value.message : String(value || "");
-  return message === "API_KEY_REQUIRED" || message === "SIGN_IN_REQUIRED" ? message : null;
+  return message === "API_KEY_REQUIRED" || message === "SIGN_IN_REQUIRED" ||
+    message === "ACCOUNT_REQUIRED" || message === "EMAIL_NOT_VERIFIED" ? message : null;
 }
 
-function pcmBase64(samples: Float32Array, inputRate: number): string {
-  const ratio = inputRate / 16000;
-  const length = Math.floor(samples.length / ratio);
-  const bytes = new Uint8Array(length * 2);
+function pcmBase64(samples: Float32Array): string {
+  const bytes = new Uint8Array(samples.length * 2);
   const view = new DataView(bytes.buffer);
-  for (let i = 0; i < length; i += 1) {
-    const start = Math.floor(i * ratio);
-    const end = Math.min(samples.length, Math.floor((i + 1) * ratio));
-    let sum = 0;
-    for (let j = start; j < end; j += 1) sum += samples[j];
-    const sample = Math.max(-1, Math.min(1, sum / Math.max(1, end - start)));
+  for (let i = 0; i < samples.length; i += 1) {
+    const sample = Math.max(-1, Math.min(1, samples[i]));
     view.setInt16(i * 2, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
   }
   let binary = "";
@@ -54,7 +55,7 @@ export class VibeTestLive {
   private inputNode: AudioWorkletNode | null = null;
   private sourceNode: MediaStreamAudioSourceNode | null = null;
   private gainNode: GainNode | null = null;
-  private playback = new Set<AudioBufferSourceNode>();
+  private playback = new Map<AudioBufferSourceNode, { gain: GainNode; startsAt: number }>();
   private nextPlaybackTime = 0;
   private handle: string | null = null;
   private generation = 0;
@@ -69,6 +70,7 @@ export class VibeTestLive {
   private recruiterChunk = "";
   private finishRequested = false;
   private finishReady = false;
+  private finishProcessing = false;
   private finishCallId: string | null = null;
   private finishTimer: number | null = null;
   private finishFallbackTimer: number | null = null;
@@ -110,7 +112,7 @@ export class VibeTestLive {
       for (let i = 0; i < samples.length; i += 8) power += samples[i] * samples[i];
       this.events.onLevel(Math.min(1, Math.sqrt(power / (samples.length / 8)) * 5));
       try {
-        this.session.sendRealtimeInput({ audio: { data: pcmBase64(samples, this.audioContext.sampleRate), mimeType: "audio/pcm;rate=16000" } });
+        this.session.sendRealtimeInput({ audio: { data: pcmBase64(samples), mimeType: `audio/pcm;rate=${context.sampleRate}` } });
       } catch {
         // A socket can close between the connection check and this audio chunk.
       }
@@ -120,10 +122,7 @@ export class VibeTestLive {
     } catch (error) {
       if (this.closed) return;
       try {
-        this.token = await this.requestToken(false, FALLBACK_MODEL);
-        if (this.closed) return;
-        this.handle = null;
-        await this.connect(this.token, FALLBACK_MODEL);
+        await this.connectFallback(error);
       } catch (fallbackError) {
         if (this.closed) return;
         if (accessError(fallbackError)) throw fallbackError;
@@ -132,7 +131,7 @@ export class VibeTestLive {
       }
     }
     if (this.closed) return;
-    this.sendPrompt(this.rolePlay ? "Begin the selected voice exercise now, in the assigned role and language." : this.model === FALLBACK_MODEL
+    this.sendPrompt(this.rolePlay ? "Begin the selected voice exercise now, in the assigned role and language." : this.model === FLASH_LIVE_MODEL
       ? "Start the interview with one question."
       : "Please welcome the candidate and ask one opening question now, using the CV-to-role comparison in your instructions when the evidence supports it.");
   }
@@ -144,7 +143,7 @@ export class VibeTestLive {
   private async connect(token: string, model: LiveModel, handle?: string): Promise<void> {
     if (this.closed) return;
     const generation = ++this.generation;
-    const client = new GoogleGenAI({ apiKey: token, httpOptions: { apiVersion: model === FALLBACK_MODEL ? "v1alpha" : "v1beta" } });
+    const client = new GoogleGenAI({ apiKey: token, httpOptions: { apiVersion: model === FLASH_LIVE_MODEL ? "v1alpha" : "v1beta" } });
     let setupResolve: (() => void) | null = null;
     let setupReject: ((error: Error) => void) | null = null;
     const setup = new Promise<void>((resolve, reject) => { setupResolve = resolve; setupReject = reject; });
@@ -181,14 +180,15 @@ export class VibeTestLive {
             this.connected = false;
             connectionError = new Error("Live connection closed");
             setupReject?.(connectionError);
-            if (wasConnected) void this.recover();
+            if (wasConnected && this.finishRequested) this.finishAfterPlayback();
+            else if (wasConnected) void this.recover();
           },
         },
       });
       void pending.then((lateSession) => {
         if (abandoned || generation !== this.generation || this.closed) lateSession.close();
       }).catch(() => {});
-      session = await Promise.race([pending, deadline]);
+      session = await Promise.race([pending, deadline, setup.then(() => pending)]);
       await Promise.race([setup, deadline]);
       if (generation !== this.generation || this.closed) { session.close(); return; }
       if (connectionError) throw connectionError;
@@ -215,7 +215,7 @@ export class VibeTestLive {
       try {
         this.session.sendToolResponse({ functionResponses: [{
           id: finishCall.id, name: "finish_interview",
-          response: hasAnswer ? { output: "Interview complete." } : { error: "The candidate has not answered yet. Continue the interview." },
+          response: hasAnswer ? { completed: true } : { error: "The candidate has not answered yet. Continue the interview." },
         }] });
       } catch { return; }
       if (hasAnswer && !this.finishRequested) {
@@ -223,8 +223,7 @@ export class VibeTestLive {
         this.finishCallId = finishCall.id || null;
         this.finishFallbackTimer = window.setTimeout(() => {
           this.finishFallbackTimer = null;
-          this.finishReady = true;
-          this.scheduleNaturalFinish();
+          if (!this.finishProcessing) this.finishAfterPlayback();
         }, 12_000);
       }
     }
@@ -264,23 +263,37 @@ export class VibeTestLive {
       this.recruiterChunk = "";
     }
     for (const part of content.modelTurn?.parts || []) {
-      if (part.inlineData?.data) this.playAudio(part.inlineData.data, part.inlineData.mimeType || "audio/pcm;rate=24000");
+      if (!part.thought && part.inlineData?.data) this.playAudio(part.inlineData.data, part.inlineData.mimeType || "audio/pcm;rate=24000");
     }
     if (content.turnComplete) {
       this.flushTranscript();
-      if (this.finishRequested) {
-        this.finishReady = true;
-        if (this.finishFallbackTimer !== null) window.clearTimeout(this.finishFallbackTimer);
-        this.finishFallbackTimer = null;
-        this.scheduleNaturalFinish();
-      }
       if (this.goAwayTimer !== null) void this.recoverAfterPlayback();
     }
+    if (this.finishRequested) {
+      if (this.model === EXTENDED_LIVE_MODEL) {
+        if (content.interactionStatus === InteractionStatus.IN_PROGRESS) {
+          this.finishProcessing = true;
+          this.finishReady = false;
+          if (this.finishTimer !== null) window.clearTimeout(this.finishTimer);
+          this.finishTimer = null;
+        }
+        if (content.interactionStatus === InteractionStatus.IDLE) this.finishAfterPlayback();
+      } else if (content.turnComplete) this.finishAfterPlayback();
+    }
+  }
+
+  private finishAfterPlayback(): void {
+    this.finishProcessing = false;
+    this.finishReady = true;
+    if (this.finishFallbackTimer !== null) window.clearTimeout(this.finishFallbackTimer);
+    this.finishFallbackTimer = null;
+    this.scheduleNaturalFinish();
   }
 
   private cancelNaturalFinish(): void {
     this.finishRequested = false;
     this.finishReady = false;
+    this.finishProcessing = false;
     this.finishCallId = null;
     if (this.finishTimer !== null) window.clearTimeout(this.finishTimer);
     if (this.finishFallbackTimer !== null) window.clearTimeout(this.finishFallbackTimer);
@@ -323,30 +336,49 @@ export class VibeTestLive {
   }
 
   private playAudio(base64: string, mimeType: string): void {
-    if (!this.audioContext || this.closed) return;
-    const match = mimeType.match(/rate=(\d+)/);
+    const context = this.audioContext;
+    if (!context || this.closed || !/^audio\/pcm(?:\s*;|$)/i.test(mimeType)) return;
+    const match = mimeType.match(/rate\s*=\s*(\d+)/i);
     const rate = match ? Number(match[1]) : 24000;
-    const binary = atob(base64);
+    if (rate < 8000 || rate > 96000) return;
+    let binary: string;
+    try { binary = atob(base64); } catch { return; }
+    if (!binary.length || binary.length % 2 !== 0) return;
     const view = new DataView(new ArrayBuffer(binary.length));
     for (let i = 0; i < binary.length; i += 1) view.setUint8(i, binary.charCodeAt(i));
-    const samples = this.audioContext.createBuffer(1, Math.floor(binary.length / 2), rate);
+    const samples = context.createBuffer(1, binary.length / 2, rate);
     const channel = samples.getChannelData(0);
     for (let i = 0; i < channel.length; i += 1) channel[i] = view.getInt16(i * 2, true) / 32768;
-    const source = this.audioContext.createBufferSource();
+    const source = context.createBufferSource();
+    const gain = context.createGain();
+    gain.gain.value = 0.85;
     source.buffer = samples;
-    source.connect(this.audioContext.destination);
-    const when = Math.max(this.audioContext.currentTime + 0.02, this.nextPlaybackTime);
+    source.connect(gain).connect(context.destination);
+    const now = context.currentTime;
+    // Keep adjacent PCM chunks contiguous even when the queue is nearly empty.
+    const when = this.nextPlaybackTime > now ? this.nextPlaybackTime : now + PLAYBACK_BUFFER_SECONDS;
     source.start(when);
     this.nextPlaybackTime = when + samples.duration;
-    source.onended = () => this.playback.delete(source);
-    this.playback.add(source);
+    source.onended = () => {
+      this.playback.delete(source);
+      source.disconnect();
+      gain.disconnect();
+    };
+    this.playback.set(source, { gain, startsAt: when });
     if (this.finishReady) this.scheduleNaturalFinish();
   }
 
   private stopPlayback(): void {
-    for (const source of this.playback) { try { source.stop(); } catch {} }
+    const now = this.audioContext?.currentTime || 0;
+    for (const [source, { gain, startsAt }] of this.playback) {
+      if (!this.closed && startsAt <= now) {
+        gain.gain.setValueAtTime(gain.gain.value, now);
+        gain.gain.linearRampToValueAtTime(0, now + INTERRUPTION_FADE_SECONDS);
+        source.stop(now + INTERRUPTION_FADE_SECONDS);
+      } else source.stop();
+    }
     this.playback.clear();
-    this.nextPlaybackTime = this.audioContext?.currentTime || 0;
+    this.nextPlaybackTime = now;
   }
 
   private async requestToken(resume: boolean, model: LiveModel): Promise<string> {
@@ -364,6 +396,27 @@ export class VibeTestLive {
     return payload.token;
   }
 
+  private async connectFallback(firstError: unknown): Promise<void> {
+    let lastError = firstError;
+    let quotaExceeded = this.quotaFailure || isQuotaError(firstError);
+    for (const model of liveFallbacks(this.model)) {
+      if (this.closed) return;
+      if (accessError(lastError)) throw lastError;
+      try {
+        this.token = await this.requestToken(false, model);
+        if (this.closed) return;
+        this.handle = null;
+        await this.connect(this.token, model);
+        return;
+      } catch (error) {
+        lastError = error;
+        quotaExceeded ||= this.quotaFailure || isQuotaError(error);
+      }
+    }
+    if (quotaExceeded && !accessError(lastError)) throw new Error("PROVIDER_QUOTA");
+    throw lastError;
+  }
+
   private async recover(): Promise<void> {
     if (this.closed || this.reconnecting || this.finishRequested) return;
     if (this.goAwayTimer !== null) window.clearTimeout(this.goAwayTimer);
@@ -376,7 +429,7 @@ export class VibeTestLive {
     this.generation += 1;
     previous?.close();
     let quotaExceeded = this.quotaFailure;
-    let requiredAccess: "API_KEY_REQUIRED" | "SIGN_IN_REQUIRED" | null = null;
+    let requiredAccess: AccessError | null = null;
     try {
       if (this.handle) {
         try {
@@ -387,7 +440,12 @@ export class VibeTestLive {
           return;
         } catch (error) {
           if (isQuotaError(error) || this.quotaFailure) quotaExceeded = true;
-          requiredAccess = accessError(error) || requiredAccess;
+          const denied = accessError(error);
+          if (denied && !this.closed) {
+            this.events.onStatus("failed");
+            this.events.onFailure(denied);
+            return;
+          }
           // Resume handles can be rejected after a network interruption.
         }
       }
@@ -397,24 +455,18 @@ export class VibeTestLive {
         this.handle = null;
         await this.connect(this.token, this.model);
         if (this.closed) return;
-        this.sendPrompt(this.rolePlay ? "Continue the exercise in the assigned role from the previous conversation." : this.model === FALLBACK_MODEL ? "Continue the interview with one question." : "Please continue the interview from the previous conversation without repeating a question.");
+        this.sendPrompt(this.rolePlay ? "Continue the exercise in the assigned role from the previous conversation." : this.model === FLASH_LIVE_MODEL ? "Continue the interview with one question." : "Please continue the interview from the previous conversation without repeating a question.");
       } catch (error) {
         if (isQuotaError(error) || this.quotaFailure) quotaExceeded = true;
         requiredAccess = accessError(error) || requiredAccess;
-        if (this.model !== FALLBACK_MODEL) {
-          try {
-            this.token = await this.requestToken(false, FALLBACK_MODEL);
-            if (this.closed) return;
-            this.handle = null;
-            await this.connect(this.token, FALLBACK_MODEL);
-            if (this.closed) return;
-            this.sendPrompt(this.rolePlay ? "Continue the exercise in the assigned role." : "Continue the interview with one question.");
-            return;
-          } catch (fallbackError) {
-            if (isQuotaError(fallbackError) || this.quotaFailure) quotaExceeded = true;
-            requiredAccess = accessError(fallbackError) || requiredAccess;
-            // Both Live models are unavailable.
-          }
+        try {
+          await this.connectFallback(error);
+          if (this.closed) return;
+          this.sendPrompt(this.rolePlay ? "Continue the exercise in the assigned role from the previous conversation." : "Continue the interview from the previous conversation without repeating a question.");
+          return;
+        } catch (fallbackError) {
+          if (isQuotaError(fallbackError) || this.quotaFailure) quotaExceeded = true;
+          requiredAccess = accessError(fallbackError) || requiredAccess;
         }
         if (!this.closed) {
           this.events.onStatus("failed");

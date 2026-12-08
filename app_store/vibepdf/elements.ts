@@ -11,6 +11,7 @@ export const elementSchema = z.object({
   confidence: z.number().min(0).max(100).optional(),
   invisible: z.boolean().optional(),
   clipped:z.boolean().optional(),
+  solidRectangle: z.boolean().optional(),
 });
 export type PdfElement = z.infer<typeof elementSchema>;
 export type ElementGraph = { revision: string; page: number; elements: PdfElement[]; scanned: boolean; incomplete?: boolean; reading?: {text:string;ids:string[]}[] };

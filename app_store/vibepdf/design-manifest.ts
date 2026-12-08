@@ -3,6 +3,7 @@ import type { ElementGraph, PdfElement } from "./elements";
 import type { PdfInfo } from "./engine";
 import type { PdfRegion } from "./contracts";
 import { textLines } from "./agent-context";
+import { replaceableBackgroundIds } from "./design-backgrounds";
 
 const bounds = (elements: PdfElement[]) => {
   const x = Math.min(...elements.map(e => e.x)), y = Math.min(...elements.map(e => e.y));
@@ -40,17 +41,18 @@ function ruledTable(elements: PdfElement[], blocks: DesignBlock[], page: number)
 }
 
 /** Complete, untruncated ledger. Unknown objects and incomplete inventories fail closed. */
-export function buildDesignManifest(info: PdfInfo, graphs: ElementGraph[], scope: DesignManifest["scope"], region?: PdfRegion, locale: "fr"|"en" = "en", detectTables = false): DesignManifest {
+export function buildDesignManifest(info: PdfInfo, graphs: ElementGraph[], scope: DesignManifest["scope"], region?: PdfRegion, locale: "fr"|"en" = "en", detectTables = false, replaceBackgrounds = false): DesignManifest {
   if (!graphs.length || graphs.length > 12 || (scope === "document" && graphs.length !== info.pageCount)) throw new Error("DESIGN_CONTENT_LIMIT");
   if (info.fields.length) throw new Error("DESIGN_FORMS_UNSUPPORTED");
-  const blocks: DesignBlock[] = [], warnings: string[] = scope==="region" ? [] : [locale==="fr" ? "La composition utilise les polices Noto et retire les liens et annotations interactifs des pages concernées." : "Composition uses Noto fonts and removes interactive links and annotations on affected pages."];
+  const blocks: DesignBlock[] = [], warnings: string[] = [];
   const pages = graphs.map(graph => {
     const dimensions = info.pages[graph.page - 1];
     const area = region?.page === graph.page ? region : { x: 0, y: 0, ...dimensions };
     if (graph.incomplete || graph.elements.length >= 20000 || graph.elements.some(e => e.kind === "unknown")) throw new Error("DESIGN_INVENTORY_INCOMPLETE");
     if (graph.scanned&&scope!=="region"&&!detectTables) throw new Error("DESIGN_OCR_REQUIRED");
     // Whole objects only: do not erase content crossing the user's boundary.
-    const elements = graph.elements.filter(e => e.kind !== "group" && (e.width > 0 && e.height > 0 || detectTables && e.kind === "path" && e.width + e.height > 0) && (!region || (e.x >= area.x - .1 && e.y >= area.y - .1 && e.x + e.width <= area.x + area.width + .1 && e.y + e.height <= area.y + area.height + .1)));
+    const backgrounds = replaceBackgrounds ? replaceableBackgroundIds(graph.elements, dimensions) : new Set<string>();
+    const elements = graph.elements.filter(e => !backgrounds.has(e.id) && e.kind !== "group" && (e.width > 0 && e.height > 0 || detectTables && e.kind === "path" && e.width + e.height > 0) && (!region || (e.x >= area.x - .1 && e.y >= area.y - .1 && e.x + e.width <= area.x + area.width + .1 && e.y + e.height <= area.y + area.height + .1)));
     if(elements.some(e=>e.invisible))throw new Error("DESIGN_OCR_REQUIRED");
     const text = elements.filter(e => e.kind === "text" && e.text?.trim());
     const bodySizes = text.map(e => e.fontSize || 12).sort((a,b) => a-b);
@@ -85,16 +87,34 @@ export function buildDesignManifest(info: PdfInfo, graphs: ElementGraph[], scope
     }
     for (const [id, group] of marked) addText(group,id);
     const independentIds=new Set(reading.flatMap(line=>line.ids));
-    const lines = [...reading.filter(line=>line.ids.every(id=>!used.has(id))).map(line=>line.ids.map(id=>text.find(e=>e.id===id)!)),...textLines(text.filter(e=>!used.has(e.id)&&!independentIds.has(e.id))).map(line=>line.elements)];
+    const fragments = [...reading.filter(line=>line.ids.every(id=>!used.has(id))).map(line=>line.ids.map(id=>text.find(e=>e.id===id)!)),...textLines(text.filter(e=>!used.has(e.id)&&!independentIds.has(e.id))).map(line=>line.elements)];
+    // The extractor can report a label and its value as separate objects
+    // when their font styles differ. Bind adjacent parts before joining paragraphs.
+    const lines: { elements: PdfElement[]; joined: boolean }[] = [];
+    for (const elements of fragments.sort((a,b) => a[0].y-b[0].y || a[0].x-b[0].x)) {
+      const box = bounds(elements);
+      const partner = lines.find(line => {
+        const other = line.elements[0];
+        if (Math.abs(other.y - box.y) > Math.max(other.fontSize || 12, elements[0].fontSize || 12) * .3) return false;
+        const existing = bounds(line.elements);
+        const gap = Math.max(box.x, existing.x) - Math.min(box.x + box.width, existing.x + existing.width);
+        return gap >= -1 && gap <= Math.min(6, Math.min(existing.height, box.height) * .6);
+      });
+      if (partner) {
+        partner.elements.push(...elements);
+        partner.elements.sort((a, b) => a.x - b.x);
+        partner.joined = true;
+      } else lines.push({elements, joined:false});
+    }
     // Join successive lines of a paragraph; preserve columns, lists and headings.
     const paragraphs: PdfElement[][] = [];
-    for (const line of lines.sort((a,b)=>a[0].y-b[0].y||a[0].x-b[0].x)) {
-      const first = line[0];
-      const paragraph = paragraphs.find(group => {
+    for (const line of lines.sort((a,b)=>a.elements[0].y-b.elements[0].y||a.elements[0].x-b.elements[0].x)) {
+      const first = line.elements[0];
+      const paragraph = !line.joined && paragraphs.find(group => {
         const last = group.at(-1)!;
         return Math.abs(first.x-group[0].x) < 3 && first.y-last.y >= last.height*.7 && first.y-last.y <= (first.fontSize||12)*1.7 && Math.abs((first.fontSize||12)-(last.fontSize||12)) < .5 && !/^[•●▪\-\d]+[.)\s]/u.test(first.text||"");
       });
-      if (paragraph) paragraph.push(...line); else paragraphs.push([...line]);
+      if (paragraph) paragraph.push(...line.elements); else paragraphs.push([...line.elements]);
     }
     for (const group of paragraphs) addText(group);
     const table = detectTables ? ruledTable(elements, blocks, graph.page) : undefined;
@@ -113,5 +133,5 @@ export function buildDesignManifest(info: PdfInfo, graphs: ElementGraph[], scope
     if (elements.some(e=>!e.editable)) warnings.push(locale==="fr" ? `Page ${graph.page} : les objets imbriqués sont copiés en objets natifs éditables.` : `Page ${graph.page}: nested objects are copied into native editable objects.`);
     return { number: graph.page, x: area.x, y: area.y, width: area.width, height: area.height };
   });
-  return designManifestSchema.parse({ revision: graphs[0].revision, scope, pages, blocks, warnings });
+  return designManifestSchema.parse({ revision: graphs[0].revision, scope, pages, blocks, warnings, ...(replaceBackgrounds ? {replaceBackgrounds} : {}) });
 }

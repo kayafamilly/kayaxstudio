@@ -90,22 +90,27 @@ export function layoutDesign(manifest: DesignManifest, spec: DesignSpec, metrics
       if(contentWidth<=2||available<=padding*2){diagnostics.push({code:"OVERFLOW",page:page.number,blockIds:frame.blockIds});continue;}
       let accepted: ElementChange[] = [], acceptedGraphics: DesignPlacement[] = [], fits = false;
       let requiredHeight:number|undefined;
-      // Deterministic repair: tighten whitespace, then reduce type to the 9-point floor.
-      for (let repair = 0; repair < 4; repair++) {
+      // Preserve type while releasing whitespace and room occupied by inline graphics.
+      const graphicPasses = manifest.preserveType && frame.blockIds.length > 1
+        && frame.blockIds.some(id => designBlock(manifest,spec,id).kind === "graphic") ? 2 : 0;
+      for (let repair = 0; repair < 4 + graphicPasses; repair++) {
         const attempt: ElementChange[] = [], placed: DesignPlacement[] = [];
         let cursor = y+padding;
         const gap = Math.max(2, frame.gap * (1 - repair * .25));
+        const typeRepair = Math.max(0, repair - graphicPasses);
         for (const id of frame.blockIds) {
           const block = designBlock(manifest,spec,id);
           if (block.kind === "graphic") {
-            const w = graphicWidth(block,contentWidth,frame.figureHeight ?? (frame.blockIds.length===1?available-padding*2:area.height*.22)), h = w * block.height / block.width;
+            const limit = frame.figureHeight ?? (frame.blockIds.length===1?available-padding*2:area.height*.22);
+            const compactLimit = graphicPasses && repair ? Math.min(limit,block.height*(1 - Math.min(graphicPasses,repair)*.23)) : limit;
+            const w = graphicWidth(block,contentWidth,compactLimit), h = w * block.height / block.width;
             placed.push({ id, sourceIds: block.sourceIds, x: x + indent, y: cursor, width: w, height: h }); cursor += h + gap; continue;
           }
           const style=spec.styles?.find(s=>s.blockId===id);
           const textColor=style?.color??(block.role==="body"?spec.foreground:spec.accent);
           if(designFrameBackgrounds(spec,page,frame).some(bg=>contrast(textColor,bg)<4.5))diagnostics.push({code:"CONTRAST",page:page.number,blockIds:[id]});
           const baseSize = style?.fontSize??(block.role === "title" ? spec.titleSize : block.role === "heading" ? spec.headingSize : spec.bodySize);
-          const size = Math.max(9, baseSize * (1 - repair * .10));
+          const size = Math.max(9, baseSize * (1 - typeRepair * .10));
           let lines: string[];
           try { lines = wrapDesignText(block.text, Math.max(1, contentWidth - 2), size, metrics,false); }
           catch { cursor = Infinity; break; }

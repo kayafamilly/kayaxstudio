@@ -1,0 +1,9 @@
+# CPU wheels: pip install --index-url https://download.pytorch.org/whl/cpu torch torchvision
+torch>=2.2.2,<3
+torchvision>=0.17.2,<1
+numpy>=1.26,<2
+Pillow>=10.4,<13
+ftfy>=6.2,<7
+regex>=2024.7
+tqdm>=4.66,<5
+clip @ git+https://github.com/openai/CLIP.git@d05afc436d78f1c48dc0dbf8e5980a9d471f35f6

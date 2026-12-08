@@ -2,9 +2,12 @@ export type InterviewLocale = "fr" | "en";
 
 export type TranscriptTurn = { speaker: "candidate" | "recruiter"; text: string };
 
-export type FeedbackPoint = {
+export type FeedbackClaim = {
   title: string;
   evidence: string;
+};
+
+export type FeedbackPoint = FeedbackClaim & {
   advice: string;
 };
 
@@ -13,6 +16,12 @@ export type InterviewFeedback = {
   strengths: FeedbackPoint[];
   improvements: FeedbackPoint[];
   nextSteps: string[];
+  pitch?: {
+    verdict: "convinced" | "not_convinced";
+    rationale: string;
+    completed: FeedbackClaim[];
+    planned: FeedbackClaim[];
+  };
 };
 
 export type RomeMatch = {

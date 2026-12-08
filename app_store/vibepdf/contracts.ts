@@ -1,22 +1,21 @@
 import { z } from "zod";
 import {designRequirementsSchema} from "./design-contracts";
 import { editElementsSchema, elementSchema } from "./elements";
+import { MAX_PAGES, regionSchema, visualReferenceSchema } from "./visual-contracts";
+
+export { MAX_PAGES, regionSchema, visualReferenceSchema } from "./visual-contracts";
+export type { PdfRegion, VisualReference } from "./visual-contracts";
 
 export const MAX_PDF_BYTES = 30 * 1024 * 1024;
-export const MAX_PAGES = 500;
 export const MAX_HISTORY_BYTES = 120 * 1024 * 1024;
 const pages = z.array(z.number().int().min(1).max(MAX_PAGES)).min(1).max(MAX_PAGES);
-export const regionSchema = z.object({ page: z.number().int().min(1).max(MAX_PAGES), x: z.number().min(0).max(20000), y: z.number().min(0).max(20000), width: z.number().positive().max(20000), height: z.number().positive().max(20000) });
-export type PdfRegion = z.infer<typeof regionSchema>;
-export const visualReferenceSchema = z.object({ region: regionSchema, data: z.string().min(1).max(3_000_000).regex(/^[A-Za-z0-9+/]+={0,2}$/), mime: z.literal("image/jpeg") });
-export type VisualReference = z.infer<typeof visualReferenceSchema>;
 export const operationSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("design_document"), scope: z.enum(["document", "page", "region"]), revision: z.string().regex(/^[a-f0-9]{64}$/), page: z.number().int().min(1).max(MAX_PAGES).optional(),requirements:designRequirementsSchema.optional() }),
   z.object({ type: z.literal("inspect_document"), query: z.string().trim().min(1).max(200).regex(/[\p{L}\p{N}]/u).optional(), page: z.number().int().min(1).max(MAX_PAGES).optional(), pages: pages.max(12).optional(), ocr: z.boolean().optional() }).refine(op => Boolean(op.query || op.page || op.pages?.length) && !(op.ocr && op.pages), "Inspection requires a query or pages; OCR targets one page"),
   z.object({ type: z.literal("delete_pages"), pages }),
   z.object({ type: z.literal("rotate_pages"), pages, degrees: z.union([z.literal(90), z.literal(180), z.literal(270)]) }),
   z.object({ type: z.literal("move_page"), page: z.number().int().min(1), position: z.number().int().min(1) }),
-  z.object({ type: z.literal("duplicate_page"), page: z.number().int().min(1) }),
+  z.object({ type: z.literal("duplicate_page"), page: z.number().int().min(1), position: z.number().int().min(1).max(MAX_PAGES).optional() }),
   z.object({ type: z.literal("extract_pages"), pages }),
   z.object({ type: z.literal("add_text"), pages, text: z.string().min(1).max(500), x: z.number().min(0), y: z.number().min(0), size: z.number().min(6).max(100) }),
   z.object({ type: z.literal("watermark"), text: z.string().trim().min(1).max(80).regex(/^[^\r\n\t\x00-\x1f]+$/) }),
@@ -34,9 +33,11 @@ export const planSchema = z.object({
   continueDesign:z.boolean().optional(),
   operations: z.array(operationSchema).max(12).refine(operations => {
     if (operations.some(op => op.type === "place_signature" || op.type === "inspect_document" || op.type === "design_document")) return operations.length === 1;
-    if (operations.some(op => op.type === "edit_elements")) return operations.every(op => op.type === "edit_elements") && new Set(operations.map(op => op.page)).size === operations.length;
+    const edits = operations.filter(op => op.type === "edit_elements");
+    if (edits.length) return edits.every((op, index) => op === operations[index])
+      && new Set(edits.map(op => op.page)).size === edits.length;
     return true;
-  }, "Inspection/signature is separate; element edits target distinct pages"),
+  }, "Inspection, signature and design are separate; element edits target distinct pages before other operations"),
 }).refine(plan=>!plan.continueDesign||(plan.operations.length>0&&plan.operations.every(op=>op.type!=="inspect_document"&&op.type!=="place_signature"&&op.type!=="design_document")),"Only noninteractive changes may be staged before design");
 export type AgentPlan = z.infer<typeof planSchema>;
 export const documentSchema = z.object({
@@ -69,7 +70,7 @@ export function operationLabel(op: PdfOperation, fr = true): string {
     case "delete_pages": return `${fr ? "Supprimer les pages" : "Delete pages"} ${op.pages.join(", ")}`;
     case "rotate_pages": return `${fr ? "Tourner les pages" : "Rotate pages"} ${op.pages.join(", ")} (${op.degrees}°)`;
     case "move_page": return `${fr ? "Déplacer la page" : "Move page"} ${op.page} → ${op.position}`;
-    case "duplicate_page": return `${fr ? "Dupliquer la page" : "Duplicate page"} ${op.page}`;
+    case "duplicate_page": return `${fr ? "Dupliquer la page" : "Duplicate page"} ${op.page}${op.position === undefined ? "" : ` → ${op.position}`}`;
     case "extract_pages": return `${fr ? "Conserver les pages" : "Keep pages"} ${op.pages.join(", ")}`;
     case "add_text": return `${fr ? "Ajouter" : "Add"} « ${op.text} » (${fr ? "pages" : "pages"} ${op.pages.join(", ")}) · x=${op.x}, y=${op.y} pt · ${op.size} pt`;
     case "watermark": return `${fr ? "Filigrane" : "Watermark"} « ${op.text} »`;

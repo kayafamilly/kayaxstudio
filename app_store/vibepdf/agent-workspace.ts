@@ -1,15 +1,22 @@
+import { PDFDocument } from "pdf-lib";
 import type { DocumentContext, PdfOperation } from "./contracts";
 import type { PdfInfo } from "./engine";
 import { overlaps, type ElementChange, type ElementGraph, type LocalAsset, type PdfElement } from "./elements";
 import type { EditorContext } from "./ElementEditor";
 import type { PdfWorker } from "./worker-client";
-import { openViewer, pageText } from "./viewer";
+import { openViewer, pageText, verifyPdf } from "./viewer";
 import { localOcr, pngBytes, renderLocalPage } from "./ocr";
 import { sharedElements as shared, textLines } from "./agent-context";
+import { preservesOutsideRegion } from "./visual";
 
 const compact = (value: string) => value.normalize("NFKD").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 // Never provide a truncated text object that the agent could accidentally replace in full.
 type Inspection = Extract<PdfOperation, { type: "inspect_document" }>;
+
+async function assertCanRebuildPage(bytes: Uint8Array, page: number) {
+  const pdf = await PDFDocument.load(bytes,{updateMetadata:false});
+  if (pdf.getPage(page-1).node.Annots()?.size()) throw new Error("DESIGN_ANNOTATIONS_UNSUPPORTED");
+}
 
 /** A request owns a temporary workspace. Reads and fallback reconstruction never mutate history. */
 export class AgentWorkspace {
@@ -46,7 +53,7 @@ export class AgentWorkspace {
 
   context(id: string, assets: LocalAsset[]): DocumentContext {
     return {
-      id, ...this.info, fields: [], pages: this.info.pages, currentPage: this.page,
+      id, ...this.info, fields: this.info.fields.filter(field => field.name.length <= 200), currentPage: this.page,
       ocrPages: [...this.ocrPages],
       revision: this.revision, scope: this.scope, scanned: this.scanned, inspection: (this.inspection + "\nReading aid for supplied glyph objects (not extra targets): " + JSON.stringify([...this.targets].map(([page, elements]) => ({ page, lines: textLines(elements).filter(line => line.elements.length > 1).sort((a, b) => b.fontSize - a.fontSize).slice(0, 8).map(line => ({ text: line.text, firstId: line.elements[0].id, lastId: line.elements.at(-1)!.id })) })))).slice(0, 2000),
       elements: this.targets.get(this.page) || [],
@@ -54,6 +61,26 @@ export class AgentWorkspace {
       ...(this.selection ? { selection: this.selection } : {}),
       assets: assets.map(({ id, width, height },index) => ({ id, name:`Local image ${index+1}`, width, height })),
     };
+  }
+
+  async inspectMentionedEditPages(prompt: string) {
+    if (this.scope === "selection") return;
+    const text = prompt.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+    if (!/\b(?:remplac\w*|supprim\w*|corrig\w*|reecri\w*|replac\w*|delet\w*|correct\w*|rewrit\w*)\b/u.test(text)) return;
+    const pages = [...new Set([...text.matchAll(/\bpage\s+(\d{1,3})\b/gu)].map(match => Number(match[1])))];
+    if (pages.length > 3 || pages.some(page => page < 1 || page > this.info.pageCount)) return;
+    if (pages.length <= 1 && /\b(?:ocr|reconnaissance (?:de texte|optique))\b/u.test(text)) {
+      const target = pages[0] ?? this.page;
+      if (!this.ocrPages.has(target)) {
+        const graph = await this.worker.elements(this.bytes, target);
+        if (graph.scanned || graph.incomplete) {
+          await this.inspect({ type: "inspect_document", page: target, ocr: true });
+          return;
+        }
+      }
+    }
+    if (!pages.length || pages.every(page => this.targets.has(page))) return;
+    await this.inspect({ type: "inspect_document", pages });
   }
 
   async inspect(operation: Inspection) {
@@ -76,6 +103,7 @@ export class AgentWorkspace {
       const existing = await this.worker.elements(this.bytes, page);
       if (existing.elements.some(e => e.group?.startsWith("vibepdf-ocr"))) this.ocrPages.add(page);
       if (!this.ocrPages.has(page)) {
+      await assertCanRebuildPage(this.bytes,page);
       const ocr = await localOcr(this.bytes, page, this.fr,{complete:true,signal:this.signal});
       if(!ocr.changes.length){this.ocrPages.add(page);this.inspection="No text recognized. The original image remains intact; do not substitute unrelated content.";return;}
       let result = await this.worker.rebuild(this.bytes, page, ocr.background);
@@ -84,7 +112,7 @@ export class AgentWorkspace {
       this.ocrPages.add(page);
       this.targets.clear();
       this.page = page;
-      this.warnings.push(this.fr ? `Page ${page} : OCR local et reconstruction préparés. Le fond deviendra une image ; seuls les textes reconnus et isolables pourront être éditables. Les autres textes peuvent rester dans l’image avec une couche de lecture OCR. La police et le décor derrière le texte peuvent changer. Les liens et annotations de cette page perdent leur interactivité.` : `Page ${page}: local OCR and reconstruction prepared. The background becomes an image; only recognized, isolated text may be editable. Other text may remain in the image with an OCR reading layer. Fonts and background details may change. This page's links and annotations lose interactivity.`);
+      this.warnings.push(this.fr ? `Page ${page} : OCR local et reconstruction préparés. Le fond deviendra une image ; seuls les textes reconnus et isolables pourront être éditables. Les autres textes peuvent rester dans l’image avec une couche de lecture OCR. La police et le décor derrière le texte peuvent changer.` : `Page ${page}: local OCR and reconstruction prepared. The background becomes an image; only recognized, isolated text may be editable. Other text may remain in the image with an OCR reading layer. Fonts and background details may change.`);
       if (ocr.uncertain.length) this.warnings.push(this.fr ? "Certains textes OCR sont incertains : vérifiez l’aperçu." : "Some OCR text is uncertain: review the preview.");
       }
     }
@@ -146,7 +174,7 @@ export class AgentWorkspace {
     this.signal?.throwIfAborted();
     const previous=this.targets,regions=new Map([...previous].map(([page,items])=>[page,items.map(e=>({x:e.x,y:e.y,width:e.width,height:e.height}))]));
     const elementEdits=operations.every(op=>op.type==="edit_elements");
-    const result=elementEdits?await this.preview(operations,assets):await this.worker.apply(this.bytes,operations,undefined,assets);
+    const result=operations.some(op=>op.type==="edit_elements")?await this.preview(operations,assets):await this.worker.apply(this.bytes,operations,undefined,assets);
     this.signal?.throwIfAborted();this.bytes=result.bytes;this.info=result.info;this.page=Math.min(this.page,this.info.pageCount);
     this.targets.clear();
     if(!elementEdits){this.selection=undefined;this.scope="page";await this.initialize(null);}
@@ -161,10 +189,12 @@ export class AgentWorkspace {
   }
 
   async preview(operations: PdfOperation[], assets: LocalAsset[]) {
-    this.validate(operations);
+    const edits = operations.filter(op => op.type === "edit_elements");
+    if (edits.some((op, index) => op !== operations[index])) throw new Error("INVALID_INPUT");
+    this.validate(edits);
     let result = { bytes: this.bytes, info: this.info, checks: [] as string[] };
-    for (const op of operations) {
-      if (op.type !== "edit_elements") throw new Error("INVALID_INPUT");
+    for (const op of edits) {
+      this.signal?.throwIfAborted();
       const graph = await this.worker.elements(result.bytes, op.page);
       try { result = await this.worker.apply(result.bytes, [{ ...op, revision: graph.revision }], undefined, assets); }
       catch (error) {
@@ -172,7 +202,17 @@ export class AgentWorkspace {
         result = await this.fallback(result.bytes, graph, op.changes, assets);
       }
     }
-    await this.verifyRemovedText(this.bytes, result.bytes, operations);
+    if (this.selection && !await preservesOutsideRegion(this.bytes,result.bytes,this.selection)) {
+      throw new Error("DESIGN_OUTSIDE_SELECTION");
+    }
+    await this.verifyRemovedText(this.bytes, result.bytes, edits);
+    const remaining = operations.slice(edits.length);
+    if (remaining.length) {
+      this.signal?.throwIfAborted();
+      // These page numbers belong to the document before any reordering.
+      await verifyPdf(result.bytes, result.info.pageCount, edits);
+      result = await this.worker.apply(result.bytes, remaining, undefined, assets);
+    }
     return result;
   }
 
@@ -213,6 +253,7 @@ export class AgentWorkspace {
 
   private async fallback(bytes: Uint8Array, graph: ElementGraph, changes: ElementChange[], assets: LocalAsset[]) {
     // Reconstruct only a difficult page; do not silently pretend native editing succeeded.
+    await assertCanRebuildPage(bytes,graph.page);
     const additions: ElementChange[] = [];
     const erase: PdfElement[] = [];
     for (const change of changes) {
@@ -248,7 +289,7 @@ export class AgentWorkspace {
         const rebuilt = await this.worker.elements(result.bytes, graph.page);
         result = await this.worker.apply(result.bytes, [{ type: "edit_elements", page: graph.page, revision: rebuilt.revision, changes: additions.slice(offset, offset + 200) }], undefined, assets);
       }
-      this.warnings.push(this.fr ? `Page ${graph.page} : le contenu imbriqué nécessite une reconstruction locale. Son fond devient une image ; la zone modifiée est effacée visuellement et le texte ajouté reste éditable. Vérifiez les couleurs, les éléments voisins et le résultat. Liens et annotations de cette page perdent leur interactivité. Ceci n’est pas un caviardage sécurisé.` : `Page ${graph.page}: nested content needs local reconstruction. Its background becomes an image; the edited region is visually cleared and added text stays editable. Review colors, nearby elements and the result. This page's links and annotations lose interactivity. This is not secure redaction.`);
+      this.warnings.push(this.fr ? `Page ${graph.page} : le contenu imbriqué nécessite une reconstruction locale. Son fond devient une image ; la zone modifiée est effacée visuellement et le texte ajouté reste éditable. Vérifiez les couleurs, les éléments voisins et le résultat. Ceci n’est pas un caviardage sécurisé.` : `Page ${graph.page}: nested content needs local reconstruction. Its background becomes an image; the edited region is visually cleared and added text stays editable. Review colors, nearby elements and the result. This is not secure redaction.`);
       return result;
     } finally { canvas.width = 0; canvas.height = 0; }
   }
