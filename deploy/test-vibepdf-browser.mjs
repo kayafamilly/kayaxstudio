@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import {createRequire} from "node:module";
+import {mkdtempSync,readFileSync,writeFileSync} from "node:fs";
+import os from "node:os";
+import path from "node:path";
+const require=createRequire(import.meta.url),{chromium}=require(process.env.KAYAX_PLAYWRIGHT_MODULE||"playwright"),{PDFDocument}=require("pdf-lib");
+let activePage;const directory=mkdtempSync(path.join(os.tmpdir(),"vibepdf-browser-")),source=await PDFDocument.create();
+for(let n=1;n<=3;n++)source.addPage([420,595]).drawText(`Acceptance page ${n}`,{x:30,y:540});
+const buffer=Buffer.from(await source.save()),browser=await chromium.launch({headless:true});
+try{
+ const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];activePage=page;page.setDefaultTimeout(30000);page.on("pageerror",e=>errors.push(e.message));page.on("dialog",dialog=>dialog.accept());
+ let starts=0,byok=false,mode="edit",agentBody,personal=false;
+ await page.route("**/api/vibepdf/session",route=>{
+  const method=route.request().method();if(method==="GET")return route.fulfill({json:{signedIn:byok,keyConnected:byok,freeRemaining:mode==="quota"?0:3,trialAvailable:true,verificationRequired:false}});
+  if(method==="DELETE")return route.fulfill({json:{ok:true}});starts++;personal=byok;return route.fulfill({json:{sessionId:"12345678-1234-4234-8234-123456789abc",expires:Date.now()+86400000,trial:false,personal}});
+ });
+ await page.route("**/api/vibepdf/agent",route=>{agentBody=route.request().postDataJSON();if(mode==="quota")return route.fulfill({status:429,json:{error:"FREE_QUOTA"}});return route.fulfill({json:{message:mode==="edit"?"Suppression et filigrane proposés":"Aucune modification demandée.",model:"recorded",operations:mode==="edit"?[{type:"delete_pages",pages:[2]},{type:"watermark",text:"CONFIDENTIEL"}]:[]}});});
+ await page.route("**/api/vibepdf/design/finish",route=>route.fulfill({json:{ok:true}}));
+ const url=`${process.env.VIBEPDF_TEST_URL||"http://localhost:3029"}/fr/labs/vibepdf`;
+ const initialHtml=await(await page.request.get(url,{timeout:180000})).text();assert(/<input[^>]*aria-label="Ouvrir un PDF"[^>]*disabled/.test(initialHtml),"Server-rendered import stays disabled until its worker and event handlers are ready");
+ await page.clock.install();await page.goto(url);
+ async function upload(name){await page.getByRole("button",{name:"Ouvrir",exact:true}).waitFor();await page.waitForFunction(()=>document.querySelector('[aria-label="Ouvrir un PDF"]')?.disabled===false);await page.getByLabel("Ouvrir un PDF",{exact:true}).setInputFiles({name,mimeType:"application/pdf",buffer});await page.getByText(name,{exact:true}).waitFor();}
+ async function send(text){await page.getByLabel("Votre demande à VibePDF").fill(text);await page.getByRole("button",{name:"Envoyer la demande",exact:true}).click();}
+ async function download(name){const pending=page.waitForEvent("download");await page.getByRole("button",{name:"Exporter",exact:true}).click();const target=path.join(directory,name);await(await pending).saveAs(target);return PDFDocument.load(readFileSync(target));}
+ await upload("private-contract.pdf");await page.getByRole("button",{name:"Fermer le document",exact:true}).click();assert.equal(starts,0);assert(await page.getByRole("button",{name:"Exporter",exact:true}).isDisabled());
+ await upload("private-contract.pdf");await page.getByText("Actions manuelles",{exact:true}).click();await page.getByRole("button",{name:"90°",exact:true}).click();await page.getByRole("button",{name:"Appliquer",exact:true}).click();await page.getByText(/opération\(s\) appliquée/).waitFor();assert.equal(starts,0,"Manual edits do not consume agent access");await page.getByRole("button",{name:"Annuler",exact:true}).click();
+ assert(await page.getByRole("checkbox",{name:/Joindre une capture/}).isChecked());
+ await page.getByRole("checkbox",{name:/Joindre une capture/}).uncheck();
+ await send("Supprime la page 2 et ajoute CONFIDENTIEL.");await page.getByRole("button",{name:"Appliquer",exact:true}).waitFor();assert.equal(starts,1);assert.equal(agentBody.document.pageCount,3);assert(!JSON.stringify(agentBody).includes("private-contract"));assert(!agentBody.reference);
+ await page.getByRole("button",{name:"Appliquer",exact:true}).click();assert.equal((await download("edited.pdf")).getPageCount(),2);await page.getByRole("button",{name:"Annuler",exact:true}).click();assert.equal((await download("undo.pdf")).getPageCount(),3);await page.getByRole("button",{name:"Rétablir",exact:true}).click();
+ await page.clock.fastForward(601000);assert(await page.getByLabel("Votre demande à VibePDF").isEnabled(),"No obsolete ten-minute public lock");mode="quota";await send("Encore une demande");await page.getByRole("alert").filter({hasText:/Vos demandes/}).waitFor();assert(await page.getByRole("button",{name:"90°",exact:true}).isEnabled());assert(await page.getByRole("button",{name:"Exporter",exact:true}).isEnabled());assert.equal(await page.getByLabel("Votre demande à VibePDF").inputValue(),"Encore une demande");
+ byok=true;mode="answer";const refreshed=page.waitForResponse(r=>r.url().endsWith("/api/vibepdf/session")&&r.request().method()==="GET");await page.evaluate(()=>window.dispatchEvent(new Event("focus")));await(await refreshed).finished();await page.getByRole("checkbox").check();await send("Merci");await page.getByText(/Aucune modification demandée\./).waitFor();assert.equal(starts,2,"Connected BYOK replaces public session");assert(agentBody.reference?.mime==="image/jpeg","Visual reference is explicit opt-in");assert.equal(agentBody.document.pageCount,2);
+ byok=false;const revoked=page.waitForResponse(r=>r.url().endsWith("/api/vibepdf/session")&&r.request().method()==="GET");await page.evaluate(()=>window.dispatchEvent(new Event("focus")));await(await revoked).finished();await send("Après révocation");await page.getByRole("link",{name:"Configurer ma clé Gemini",exact:true}).waitFor();assert.equal(starts,2,"Revocation never silently switches to studio credentials");await page.getByRole("button",{name:"Utiliser l’accès gratuit",exact:true}).click();await send("Reprendre gratuitement");await page.getByText(/Aucune modification demandée\./).nth(1).waitFor();assert.equal(starts,3);
+ await upload("second-file.pdf");await page.setViewportSize({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.screenshot({path:path.join(directory,"mobile.png"),fullPage:true});assert.deepEqual(errors,[]);
+ writeFileSync(path.join(directory,"report.json"),JSON.stringify({status:"PASS",checks:["close/reopen","manual edits without quota","agent preview and confirmation","export undo redo","public quota preserves local editing and request","BYOK transition and revocation isolation","explicit visual sharing","multiple PDFs","mobile layout"]},null,2));console.log(`PASS: public access, BYOK, transactions, privacy and mobile (${directory})`);
+}catch(error){if(activePage){writeFileSync(path.join(directory,"failure.txt"),String(error)+"\n"+await activePage.locator("body").innerText());await activePage.screenshot({path:path.join(directory,"failure.png"),fullPage:true}).catch(()=>{});}console.error(directory);throw error;}finally{await browser.close();}

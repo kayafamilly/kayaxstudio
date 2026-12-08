@@ -1,0 +1,117 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { mkdtempSync, readFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.KAYAX_PLAYWRIGHT_MODULE || "playwright");
+const { PDFDocument, StandardFonts } = require("pdf-lib");
+const directory = mkdtempSync(path.join(os.tmpdir(), "vibepdf-agent-browser-"));
+const pdf = await PDFDocument.create(), font = await pdf.embedFont(StandardFonts.Helvetica);
+const first = pdf.addPage([420, 595]);
+first.drawText("Company Example", { x: 30, y: 500, size: 20, font });
+first.drawText("Address retained", { x: 30, y: 440, size: 14, font });
+const second = pdf.addPage([420, 595]);
+second.drawText("ACME | SIRET : 12345678900011 | Paris", { x: 30, y: 500, size: 14, font });
+second.drawText("Unrelated private line", { x: 30, y: 350, size: 14, font });
+const embedded = await pdf.embedPage(second);
+pdf.addPage([420, 595]).drawPage(embedded);
+const buffer = Buffer.from(await pdf.save());
+const browser = await chromium.launch({ headless: true });
+const context = await browser.newContext({ viewport: { width: 1440, height: 1050 }, reducedMotion: "reduce" });
+const page = await context.newPage();
+const errors = [], requests = [];
+page.on("pageerror", error => errors.push(error.message));
+await page.route("**/api/vibepdf/agent", async route => {
+  const body = route.request().postDataJSON(); requests.push(body);
+  const doc = body.document;
+  let operations;
+  if (doc.scope === "selection") operations = [{ type: "edit_elements", page: doc.currentPage, revision: doc.revision, changes: [{ action: "update", id: doc.elements.find(e => e.kind === "text").id, fill: "#6457db" }] }];
+  else if (doc.scanned) operations = [{ type: "inspect_document", page: doc.currentPage, query: "SIRET" }];
+  else if (doc.scope !== "search" && !doc.inspection?.includes("OCR")) operations = [{ type: "inspect_document", query: "SIRET" }];
+  else operations = (doc.inspectedPages || [{ page: doc.currentPage, elements: doc.elements || [] }]).map(target => ({ type: "edit_elements", page: target.page, revision: doc.revision, changes: target.elements.filter(e => e.text?.includes("SIRET") || /^12345678900011$/.test(e.text?.trim() || "")).map(e => e.text.includes("ACME") ? { action: "update", id: e.id, text: "ACME | Paris" } : { action: "delete", id: e.id }) })).filter(op => op.changes.length);
+  return route.fulfill({ json: { message: "Je prépare la modification demandée, avec aperçu avant confirmation.", operations, model: "gemini-test" } });
+});
+const button = name => page.getByRole("button", { name, exact: true });
+async function loaded() { await page.waitForFunction(() => document.querySelector('[data-testid="element-editor"]')?.getAttribute("data-ready") === "true"); }
+async function exportText(name) {
+  const event = page.waitForEvent("download"); await button("Exporter").click();
+  const file = path.join(directory, name); await (await event).saveAs(file);
+  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const pdf = await getDocument({ data: new Uint8Array(readFileSync(file)), isEvalSupported: false }).promise;
+  const texts = [];
+  try { for (let p = 1; p <= pdf.numPages; p++) texts.push((await (await pdf.getPage(p)).getTextContent()).items.map(item => item.str || "").join(" ")); }
+  finally { await pdf.destroy(); }
+  return texts;
+}
+async function send(text) { await page.getByLabel("Votre demande à VibePDF").fill(text); await page.getByLabel("Votre demande à VibePDF").press("Enter"); await button("Appliquer").waitFor(); }
+try {
+  await page.goto(`${process.env.VIBEPDF_TEST_URL || "http://localhost:3029"}/fr/labs/vibepdf`);
+  await page.waitForFunction(()=>document.querySelector('input[aria-label="Ouvrir un PDF"], input[aria-label="Open a PDF"]')?.disabled===false);await page.getByLabel("Ouvrir un PDF", { exact: true }).setInputFiles({ name: "business.pdf", mimeType: "application/pdf", buffer });
+  await loaded();
+  assert(!await button("Toute la page").isVisible(), "Manual tools are collapsed by default");
+  assert(!await button("Signer").isVisible(), "Manual actions are collapsed by default");
+  await send("Supprime mon numéro de SIRET partout, conserve ACME, Paris et le reste.");
+  assert.equal(requests.length, 2, "A local search continues automatically without an extra user click");
+  assert.equal(requests[0].document.scope, "page");
+  assert(requests[0].document.elements.some(e => e.text === "Company Example"), "No selection still supplies the visible page");
+  assert.equal(requests[1].document.scope, "search");
+  assert.deepEqual(requests[1].document.inspectedPages.map(p => p.page), [2, 3]);
+  assert(!JSON.stringify(requests[1]).includes("Unrelated private line"), "Local search supplies relevant lines only");
+  await page.getByText(/Page 3 : le contenu imbriqué nécessite/, { exact: false }).first().waitFor();
+  assert(await button("Exporter").isDisabled());
+  await button("Annuler le plan").click(); await loaded();
+  let texts = await exportText("cancelled.pdf");
+  assert(texts[1].includes("12345678900011") && texts[2].includes("12345678900011"), "Rejecting the preview preserves native and nested original text");
+  await send("Supprime mon numéro de SIRET partout, conserve ACME, Paris et le reste.");
+  await button("Appliquer").click(); await loaded();
+  texts = await exportText("removed.pdf");
+  assert(texts.every(text => !text.includes("12345678900011")), "The exported document must actually omit the number");
+  assert(texts[1].includes("ACME | Paris") && texts[2].includes("ACME | Paris"));
+  assert(texts[0].includes("Address retained") && texts[1].includes("Unrelated private line"));
+  await button("Annuler").click(); await loaded();
+  assert((await exportText("undo.pdf"))[1].includes("12345678900011"));
+  await button("Rétablir").click(); await loaded();
+  assert((await exportText("redo.pdf")).every(text => !text.includes("12345678900011")));
+  await page.getByLabel("Numéro de page").fill("1"); await loaded();
+  await page.getByTestId("element-editor").evaluate(el => el.scrollIntoView({ block: "start" }));
+  const rect = await page.getByTestId("element-editor").boundingBox();
+  await page.mouse.move(rect.x + rect.width * .05, rect.y + rect.height * .10); await page.mouse.down();
+  await page.mouse.move(rect.x + rect.width * .65, rect.y + rect.height * .19, { steps: 8 }); await page.mouse.up();
+  assert(await page.getByLabel("Votre demande à VibePDF").evaluate(el => el === document.activeElement), "Drawing a region moves focus to chat");
+  assert.equal(await button("Appliquer").count(), 0, "Dragging from text selects a zone; it does not move the text");
+  await send("Colore ce texte en violet");
+  assert.equal(requests.at(-1).document.scope, "selection");
+  assert.equal(requests.at(-1).document.elements.length, 1);
+  assert(!JSON.stringify(requests.at(-1).document).includes("Address retained"));
+  await button("Annuler le plan").click();
+  await page.getByTestId("element-editor").evaluate(el=>el.scrollIntoView({block:"start"}));const clicked=await page.getByTestId("element-editor").boundingBox();await page.mouse.click(clicked.x+clicked.width*.25,clicked.y+clicked.height*.15);await page.getByRole("checkbox").check();await send("Colore uniquement cet élément en violet");const reference=requests.at(-1).reference;assert(reference?.region.width<300&&reference.region.height<60&&reference.region.x>0,"Click-selected screenshots must be cropped to that object, not the whole page");await button("Annuler le plan").click();await page.getByRole("checkbox").uncheck();
+  await page.screenshot({ path: path.join(directory, "agent-first-desktop.png"), fullPage: true });
+  const scanImage = await page.evaluate(() => {
+    const canvas = document.createElement("canvas"); canvas.width = 840; canvas.height = 1190;
+    const ctx = canvas.getContext("2d"); ctx.fillStyle = "white"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "black"; ctx.font = "36px Arial";
+    ctx.fillText("SIRET : 12345678900011", 60, 140); ctx.fillText("Address retained", 60, 250);
+    return canvas.toDataURL().split(",")[1];
+  });
+  const scan = await PDFDocument.create();
+  scan.addPage([420, 595]).drawImage(await scan.embedPng(Buffer.from(scanImage, "base64")), { x: 0, y: 0, width: 420, height: 595 });
+  page.once("dialog", dialog => dialog.accept()); await button("Fermer le document").click();
+  await page.waitForFunction(()=>document.querySelector('input[aria-label="Ouvrir un PDF"], input[aria-label="Open a PDF"]')?.disabled===false);await page.getByLabel("Ouvrir un PDF", { exact: true }).setInputFiles({ name: "scan.pdf", mimeType: "application/pdf", buffer: Buffer.from(await scan.save()) });
+  await loaded();
+  await page.getByLabel("Votre demande à VibePDF").fill("Supprime mon SIRET du scan et conserve l’adresse");
+  await page.getByLabel("Votre demande à VibePDF").press("Enter");
+  await button("Appliquer").waitFor({ timeout: 120000 });
+  await page.getByText(/OCR local et reconstruction préparés/).first().waitFor();
+  assert.equal(requests.at(-2).document.scanned, true);
+  assert(requests.at(-1).document.inspection.includes("OCR"));
+  assert(!JSON.stringify(requests).includes(scanImage), "Local OCR never sends scan pixels to the agent");
+  await button("Appliquer").click(); await loaded();
+  texts = await exportText("scan-removed.pdf");
+  assert(!texts[0].includes("SIRET") && !texts[0].includes("12345678900011"));
+  assert(texts[0].replace(/\s+/g, " ").includes("Address retained"));
+  console.log("PASS: autonomous local OCR, one confirmation, disclosed reconstruction and exported SIRET removal without transmitting scan pixels");
+  assert.deepEqual(errors, []);
+  console.log("PASS: chat-first UX, Enter to send, autonomous local search, multi-page SIRET removal, nested fallback disclosure, cancel/export/undo/redo and default mouse zone selection");
+  console.log(`Artifacts: ${directory}`);
+} finally { await browser.close(); }

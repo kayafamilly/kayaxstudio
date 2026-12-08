@@ -1,0 +1,12 @@
+[Unit]
+Description=Remove expired VibeDetector test results
+
+[Service]
+Type=oneshot
+User=kayaxstudio
+Group=kayaxstudio
+WorkingDirectory=/srv/kayaxstudio/current
+EnvironmentFile=/home/kayaxstudio/.env.production.local
+ExecStart=/opt/node-v24/bin/node --conditions=react-server --import tsx scripts/vibedetector-prune.ts
+NoNewPrivileges=true
+UMask=0077

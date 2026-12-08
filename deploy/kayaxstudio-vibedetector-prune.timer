@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily cleanup of VibeDetector test results
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,24 @@
+[Unit]
+Description=kayaXstudio VibeDetector private CPU worker
+After=network.target
+
+[Service]
+Type=simple
+User=kayaxstudio
+Group=kayaxstudio
+WorkingDirectory=/srv/kayaxstudio/current
+EnvironmentFile=/home/kayaxstudio/.env.production.local
+ExecStart=/opt/node-v24/bin/node scripts/vibedetector-worker.mjs
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/kayaxstudio
+MemoryMax=4G
+CPUQuota=200%
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+import { sharedElements, textLines } from "../app_store/vibepdf/agent-context";
+import type { PdfElement } from "../app_store/vibepdf/elements";
+const elements: PdfElement[] = [];
+for (let i = 0; i < 1900; i++) elements.push({ id: `body:${i}`, kind: "text", text: "a", x: (i % 90) * 4, y: 100 + Math.floor(i / 90) * 10, width: 4, height: 7, fontSize: 8, order: i, editable: true });
+const title = "Main title late in painting order";
+for (const [i, character] of [...title].entries()) elements.push({ id: `title:${i}`, kind: "text", text: character, x: 40 + i * 10, y: 30, width: 10, height: 20, fontSize: 24, order: 1900 + i, editable: true });
+const supplied = sharedElements(elements);
+assert(supplied.length <= 300);
+assert.equal(supplied.filter(e => e.id.startsWith("title:")).length, title.length, "Never omit a late-painted main title or send half a glyph line");
+assert(textLines(supplied).some(line => line.text === title));
+const scoped = sharedElements(elements.filter(e => e.id.startsWith("body:")).slice(0, 15));
+assert(!scoped.some(e => e.id.startsWith("title:")), "Context compaction cannot expand explicit selection");
+const long: PdfElement = { ...elements[0], id: "long", text: "a".repeat(10000) };
+assert.equal(sharedElements([long], 300, 9999).length, 0, "Whole text objects are never truncated");
+console.log("PASS: complete glyph lines, late-painted headings, bounded context, exact selection and whole-object text budget");

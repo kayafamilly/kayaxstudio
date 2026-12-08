@@ -1,8 +1,24 @@
 node_modules/
 .next/
+.next-vibepdf*/
+.vibepdf-local/
+.next-vibedetector*/
 out/
 .env*
 !.env.example
 *.log
 *.tsbuildinfo
+__pycache__/
+public/vibepdf/vendor/
+.data/
+public/downloads/desktop/
 .DS_Store
+
+# Local Next caches (directories and links) and media exports
+.next-*
+/output/
+# Local Windows links to integration snapshots
+*.integration-link-*
+# Windows links to the GmailVibe workspace
+deploy/*gmailvibe*
+public/gmailvibe-mic-worklet.js

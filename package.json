@@ -33,9 +33,12 @@
     "test:vibepdf:autonomous:release": "node scripts/vibepdf-local.mjs test deploy/test-vibepdf-autonomous-release.mjs"
   },
   "dependencies": {
+    "@astryxdesign/core": "0.7.17",
+    "@astryxdesign/theme-neutral": "0.7.17",
     "@embedpdf/pdfium": "2.15.1",
     "@google/adk": "^2.1.0",
     "@google/genai": "^2.24.0",
+    "@stylexjs/stylex": "0.19.2",
     "better-auth": "^1.7.6",
     "better-sqlite3": "^12.11.1",
     "framer-motion": "^12.43.0",

@@ -1,0 +1,50 @@
+{
+  "date": "2026-10-20T10:36:38.8290708+02:00",
+  "status": "VALIDATION_RESUMED_AND_COMPLETED",
+  "sourcePreserved": "app_store/vibepdf remains on C; no builds copied to C",
+  "build": {
+    "status": "PASS",
+    "sourceHashesMatchAtLastReportGeneration": true,
+    "directory": "D:/VibePDF/builds/production-8CLFge"
+  },
+  "realHttpCV": {
+    "status": "PASS_STRUCTURAL",
+    "exactUndo": true,
+    "calls": "Actual Gemini agent and designer HTTP endpoints, one user request and one confirmation",
+    "expectedFacts": 25,
+    "images": 0,
+    "preservedFacts": 25,
+    "durationMs": 60672,
+    "directory": "D:/VibePDF/benchmarks/creative-VnBCQR",
+    "paths": 14
+  },
+  "finalBrowserReplay": {
+    "method": "Recorded plans on final production build, not fresh Gemini calls",
+    "status": "PASS_REPLAY",
+    "exactUndoAll": true,
+    "expectedFacts": 79,
+    "images": 0,
+    "cases": 3,
+    "preservedFacts": 79,
+    "nativeTextAndArtworkReeditAll": "PASS",
+    "directory": "D:/VibePDF/benchmarks/creative-replay-dYEEI8"
+  },
+  "independentInspection": {
+    "file": "D:/VibePDF/benchmarks/editorial-proof-20261019-QmlrDQ/independent-inspection.json",
+    "status": "PASS_FACT_COVERAGE",
+    "pdfjsFacts": 79,
+    "pdfiumFacts": 79,
+    "expectedFacts": 79
+  },
+  "finalRegression": {
+    "observedPassed": 22,
+    "directory": "D:/VibePDF/tmp/vibepdf-autonomous-release-1hzO3u",
+    "reason": "Resumed after D returned; all three remaining suites passed, including real Gemini HTTP agent and designer.",
+    "completed": true,
+    "interruptedDuring": null,
+    "total": 22
+  },
+  "proof": "D:/VibePDF/benchmarks/editorial-proof-20261019-QmlrDQ/proof.html",
+  "pending": [],
+  "marketVerdict": "Three-document native composition capability demonstrated; superiority over all major competing PDF editors has not been established."
+}

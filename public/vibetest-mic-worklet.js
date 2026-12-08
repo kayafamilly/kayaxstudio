@@ -1,7 +1,8 @@
 class VibeTestMicProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
-    this.buffer = new Float32Array(4096);
+    this.frameLength = Math.round(sampleRate * 0.03);
+    this.buffer = new Float32Array(this.frameLength);
     this.offset = 0;
   }
 
@@ -12,7 +13,7 @@ class VibeTestMicProcessor extends AudioWorkletProcessor {
       this.buffer[this.offset++] = samples[i];
       if (this.offset === this.buffer.length) {
         this.port.postMessage(this.buffer, [this.buffer.buffer]);
-        this.buffer = new Float32Array(4096);
+        this.buffer = new Float32Array(this.frameLength);
         this.offset = 0;
       }
     }

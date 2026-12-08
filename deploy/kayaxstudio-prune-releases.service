@@ -1,0 +1,10 @@
+[Unit]
+Description=Prune old kayaXstudio releases safely
+After=kayaxstudio.service kayaxstudio-gmailvibe-ws.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/sbin/kayaxstudio-prune-releases.py --apply
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true

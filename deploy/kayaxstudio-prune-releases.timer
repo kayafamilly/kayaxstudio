@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily kayaXstudio release retention
+
+[Timer]
+OnCalendar=*-*-* 04:20:00
+Persistent=true
+Unit=kayaxstudio-prune-releases.service
+
+[Install]
+WantedBy=timers.target

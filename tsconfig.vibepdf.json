@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "incremental": false },
+  "include": [
+    "next-env.d.ts",
+    "app_store/vibepdf/**/*.ts",
+    "app_store/vibepdf/**/*.tsx",
+    "app/api/vibepdf/**/*.ts",
+    "app/[locale]/labs/vibepdf/**/*.tsx"
+  ],
+  "exclude": ["node_modules", ".next*", "deploy"]
+}
