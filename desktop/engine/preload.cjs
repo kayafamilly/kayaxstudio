@@ -47,6 +47,7 @@ if (context === "store") contextBridge.exposeInMainWorld("kaya", {
 
 if (context === "vibetest") contextBridge.exposeInMainWorld("kayaAgent", {
   account: (locale, code) => ipcRenderer.invoke("agent:account", locale, code),
+  saveReport: (text) => ipcRenderer.invoke("agent:save-report", text),
   accountClosed: (listener) => subscribe("account:closed", listener),
 });
 

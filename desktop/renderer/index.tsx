@@ -27,8 +27,9 @@ const labels = {
     all: "Tout", agents: "Agents IA", apps: "Applications", back: "Retour", reset: "Effacer les filtres",
     connection: "Catalogue en ligne", removing: "Désinstallation…", actionBusy: "Une action est déjà en cours pour cette application.",
     navigation: "Navigation principale", filters: "Type d’application", installed: "Installée", account: "Mon compte",
-    openWeb: "Ouvrir la version web", development: "En développement", projects: "Projets en développement",
-    developmentInfo: "Ce projet n’est pas encore disponible à l’installation depuis le Store.",
+    openWeb: "Ouvrir", development: "Bientôt", projects: "Bientôt sur le Store", onWeb: "Disponible sur le web",
+    showAll: (n: number) => `Voir les ${n} projets`, showLess: "Voir moins",
+    developmentInfo: "Cette app arrive bientôt sur le Store.",
     projectCount: (total: number) => `${total} projet${total === 1 ? "" : "s"}`,
     updateDownloading: (version: string) => `Téléchargement de kayaXstudio Desktop ${version}…`,
     updateReady: (version: string) => `kayaXstudio Desktop ${version} est prêt à être installé.`,
@@ -43,8 +44,9 @@ const labels = {
     all: "All", agents: "AI agents", apps: "Apps", back: "Back", reset: "Clear filters",
     connection: "Catalog online", removing: "Uninstalling…", actionBusy: "An action is already in progress for this app.",
     navigation: "Main navigation", filters: "Application type", installed: "Installed", account: "My account",
-    openWeb: "Open web version", development: "In development", projects: "Projects in development",
-    developmentInfo: "This project is not yet available to install from the Store.",
+    openWeb: "Open", development: "Coming soon", projects: "Coming soon to the Store", onWeb: "Available on the web",
+    showAll: (n: number) => `See all ${n} projects`, showLess: "See less",
+    developmentInfo: "This app is coming soon to the Store.",
     projectCount: (total: number) => `${total} project${total === 1 ? "" : "s"}`,
     updateDownloading: (version: string) => `Downloading kayaXstudio Desktop ${version}…`,
     updateReady: (version: string) => `kayaXstudio Desktop ${version} is ready to install.`,
@@ -71,6 +73,7 @@ function Icon({ name }: { name: keyof typeof paths }) {
 }
 
 type Operation = { command: Command; progress?: number };
+const webProjects = new Set(["nomadrent", "gmailvibe"]);
 type Notice = { message: string; error?: boolean; action?: { label: string; run: () => void } };
 const { kaya } = window;
 
@@ -97,6 +100,7 @@ function App() {
   const [access, setAccess] = useState<StoreAccess | null>();
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("subscription");
   const [tour, setTour] = useState(() => !onboardingSeen());
+  const [allProjects, setAllProjects] = useState(false);
   const [usage, reloadUsage] = useGoogleUsage();
   const [provider, setProvider] = usePaidProvider();
   const budgetWarned = useRef(false);
@@ -360,8 +364,11 @@ function App() {
   const inStore = view === "store";
   const matching = (inStore ? catalog : library).filter((item) => catalogMatches(item, locale, query, inStore ? filter : "all"));
   const publishedIds = new Set([...catalog, ...library].map(({ id }) => id));
-  const previews = inStore ? developmentProjects.filter((item) =>
-    !publishedIds.has(item.id) && catalogMatches(item, locale, query, filter)) : [];
+  // Projects already usable on the web come first; the rest stays short unless the user asks for it.
+  const allPreviews = inStore ? developmentProjects.filter((item) =>
+    !publishedIds.has(item.id) && catalogMatches(item, locale, query, filter))
+    .sort((a, b) => Number(webProjects.has(b.id)) - Number(webProjects.has(a.id))) : [];
+  const previews = allPreviews.length > 4 && !allProjects && !query ? allPreviews.slice(0, 4) : allPreviews;
   const showAvailable = matching.length > 0 || previews.length === 0 || (!query && filter === "all");
   const featured = !query && filter === "all" && inStore && (catalog.find((item) => item.id === "vibetest") || catalog[0]);
   const detail = selected && ((inStore ? catalog : library).find((item) => item.id === selected.id) || selected);
@@ -377,9 +384,9 @@ function App() {
       <span className="nav-content"><Icon name={icon} /><span className="nav-text">{ui.account}</span></span>
     </Button>
   );
-  const webAction = (item: StoreListing) => ["nomadrent", "gmailvibe"].includes(item.id)
-    ? <Button size="sm" variant="secondary" label={ui.openWeb}
-        onClick={() => void kaya.action("project", item.id, locale).catch(() => setNotice({ message: t.failed, error: true }))} />
+  const webAction = (item: StoreListing) => webProjects.has(item.id)
+    ? <><span className="web-status">{ui.onWeb}</span><Button size="sm" variant="secondary" label={ui.openWeb}
+        onClick={() => void kaya.action("project", item.id, locale).catch(() => setNotice({ message: t.failed, error: true }))} /></>
     : null;
   const badge = (item: StoreListing) => {
     const kind = isDevelopment(item) ? null : aiKind(item);
@@ -398,7 +405,7 @@ function App() {
         {!development && <RatingLine summary={summaries[item.id]} locale={locale} />}
         {inStore && !development && downloadSize(item, locale) >= 1_000_000_000 &&
           <p className="card-download-size">{t.downloadSize(displayDownloadSize(item))}</p>}
-        {development ? <div className="card-actions"><span className="development-status">{ui.development}</span>{webAction(item)}</div> : <div className="card-actions">
+        {development ? <div className="card-actions">{webAction(item) ?? <span className="development-status">{ui.development}</span>}</div> : <div className="card-actions">
           {action(item)}
           {update && action(update, undefined, true)}
           {!inStore && <Button variant="ghost" size="sm" label={t.remove} isDisabled={Boolean(operations[item.id])} onClick={() => confirmRemoval(item)} />}
@@ -507,8 +514,9 @@ function App() {
                   </div>}
                   </section>}
                   {previews.length > 0 && <section className="catalog development-catalog" aria-labelledby="development-heading">
-                    <div className="section-heading"><h2 id="development-heading" tabIndex={-1}>{ui.projects}</h2><span>{ui.projectCount(previews.length)}</span></div>
+                    <div className="section-heading"><h2 id="development-heading" tabIndex={-1}>{ui.projects}</h2><span>{ui.projectCount(allPreviews.length)}</span></div>
                     <div className="cards">{previews.map(card)}</div>
+                    {allPreviews.length > 4 && !query && <Button className="show-more" variant="ghost" size="sm" label={allProjects ? ui.showLess : ui.showAll(allPreviews.length)} onClick={() => setAllProjects(!allProjects)} />}
                   </section>}
                 </div>
               </>}

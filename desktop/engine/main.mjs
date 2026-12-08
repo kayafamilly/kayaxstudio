@@ -205,6 +205,24 @@ const operations = {
 const apiError = (status, error) => Response.json({ error }, { status });
 const accountErrors = new Set(["ACCOUNT_REQUIRED", "API_KEY_REQUIRED", "SIGN_IN_REQUIRED", "EMAIL_NOT_VERIFIED", "TRIAL_RESERVED", "VIDEO_ACCOUNT_REQUIRED", "SUBSCRIPTION_REQUIRED"]);
 let accessQueue = Promise.resolve();
+const accessCacheFile = () => join(app.getPath("userData"), "store-access.json");
+const offlineGrace = 7 * 86_400_000;
+
+function rememberAccess(access) {
+  if (access?.status === "expired") void rm(accessCacheFile(), { force: true }).catch(() => {});
+  if (!access || (access.status !== "subscribed" && access.status !== "trial") || typeof access.endsAt !== "number") return;
+  void atomicWrite(accessCacheFile(), JSON.stringify({ status: access.status, endsAt: access.endsAt, checkedAt: Date.now() })).catch(() => {});
+}
+
+// Without Internet, a subscription or trial checked in the last 7 days still opens the apps until it ends.
+async function offlineAccess() {
+  const saved = JSON.parse(await readFile(accessCacheFile(), "utf8").catch(() => "null"));
+  const now = Date.now();
+  if (!saved || (saved.status !== "subscribed" && saved.status !== "trial") || typeof saved.endsAt !== "number" ||
+      typeof saved.checkedAt !== "number" || saved.endsAt <= now || saved.checkedAt > now + 60_000 || now - saved.checkedAt > offlineGrace) return null;
+  return { policy: 2, allowed: true, offline: true, access: { status: saved.status, endsAt: saved.endsAt,
+    ...(saved.status === "trial" ? { daysLeft: Math.max(1, Math.ceil((saved.endsAt - now) / 86_400_000)) } : { plan: "monthly" }) } };
+}
 
 async function authorizeApp(appId, action, signal) {
   const check = accessQueue.then(async () => {
@@ -219,6 +237,11 @@ async function authorizeApp(appId, action, signal) {
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     }).then((response) => response.json()).catch(() => null);
     signal?.throwIfAborted();
+    if (data?.access) rememberAccess(data.access);
+    if (data === null) {
+      const offline = await offlineAccess();
+      if (offline) return offline;
+    }
     if (data?.policy === 2 && data.allowed === true) return data;
     throw new Error(accountErrors.has(data?.error) ? data.error : "ACCESS_UNAVAILABLE");
   });
@@ -777,6 +800,21 @@ function registerCommands() {
     if (event.sender !== windows.get("vibetest")?.webContents || event.senderFrame?.parent) throw new Error("FORBIDDEN");
     if (accountErrors.has(code)) return notifyAccount(code, "vibetest", locale, windows.get("vibetest"));
     showAccount(locale, windows.get("vibetest"), { id: "vibetest", mode: code ? "login" : "settings" });
+  });
+  ipcMain.handle("agent:save-report", async (event, text) => {
+    const window = windows.get("vibetest");
+    if (!window || event.sender !== window.webContents || event.senderFrame?.parent) throw new Error("FORBIDDEN");
+    if (typeof text !== "string" || !text.trim() || text.length > 200_000) throw new Error("INVALID_INPUT");
+    const fr = (await savedStoreLocale()) !== "en";
+    const day = new Date().toISOString().slice(0, 10);
+    const { canceled, filePath } = await dialog.showSaveDialog(window, {
+      title: fr ? "Enregistrer le bilan" : "Save the review",
+      defaultPath: join(app.getPath("documents"), `${fr ? "Bilan TestMe" : "TestMe review"} ${day}.txt`),
+      filters: [{ name: fr ? "Texte" : "Text", extensions: ["txt"] }],
+    });
+    if (canceled || !filePath) return false;
+    await writeFile(filePath, "\ufeff" + text.replace(/\r?\n/g, "\r\n"), "utf8");
+    return true;
   });
   ipcMain.handle("voiceme:account", async (event) => {
     const window = windows.get("voiceme");

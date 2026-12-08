@@ -19,7 +19,7 @@ const t = fr ? {
   privacy:"Le micro s’active au démarrage. L’entretien utilise Google Gemini en ligne. Les éléments de candidature servent à personnaliser les questions.",
   prepareAction:"Préparer les questions", preparing:"Préparation en cours…", ready:"Prêt à vous entraîner ?", readyLead:"Le recruteur IA posera la première question. Vous pouvez terminer à tout moment.",
   edit:"Modifier le poste", start:"Démarrer l’entretien", interviewTitle:"Entretien en direct", finish:"Terminer et voir le bilan",
-  reportTitle:"Votre bilan", restart:"Nouvel entretien", retry:"Réessayer le bilan", generating:"Analyse de vos réponses…",
+  reportTitle:"Votre bilan", saveReport:"Enregistrer le bilan", reportSaved:"Bilan enregistré.", timeLeft:"Temps restant", restart:"Nouvel entretien", retry:"Réessayer le bilan", generating:"Analyse de vos réponses…",
   reportBusy:"Gemini met trop de temps à répondre. Vous pouvez relancer le bilan de cet entretien.",
   reportFailed:"Le bilan n’a pas pu être produit. Vous pouvez réessayer avec vos réponses actuelles.",
   candidate:"Vous", recruiter:"Recruteur IA", strengths:"Points forts", improvements:"Axes d’amélioration", nextSteps:"Prochaines étapes",
@@ -52,7 +52,7 @@ const t = fr ? {
   privacy:"The microphone turns on when you start. The interview uses Google Gemini online. Your application details help tailor the questions.",
   prepareAction:"Prepare the questions", preparing:"Preparing your interview…", ready:"Ready to practise?", readyLead:"The AI recruiter will ask the first question. You can finish at any time.",
   edit:"Edit the role", start:"Start interview", interviewTitle:"Live interview", finish:"Finish and see my review",
-  reportTitle:"Your review", restart:"New interview", retry:"Retry review", generating:"Reviewing your answers…",
+  reportTitle:"Your review", saveReport:"Save the review", reportSaved:"Review saved.", timeLeft:"Time left", restart:"New interview", retry:"Retry review", generating:"Reviewing your answers…",
   reportBusy:"Gemini is taking too long to respond. You can retry the review for this interview.",
   reportFailed:"The review could not be generated. You can try again with your current answers.",
   candidate:"You", recruiter:"AI recruiter", strengths:"Strengths", improvements:"Areas to improve", nextSteps:"Next steps",
@@ -364,6 +364,7 @@ $("start").onclick = async () => {
     recovery = session.recovery || recovery;
     liveModel = session.model;
     if (!sessionDeadline) sessionDeadline = Date.now() + 29 * 60 * 1000;
+    startTimer();
     live = new VibeTestLive(session.token, session.model, preparation.id, recovery, stream, {
       onStatus: (status) => {
         $("status").textContent = status === "connecting" && !jobMode() ? t.connectingExercise : t[status];
@@ -502,6 +503,29 @@ async function getReport() {
   }
 }
 
+// A visible countdown, so nobody is surprised when the 29-minute session ends.
+let timer = 0;
+function startTimer() {
+  clearInterval(timer);
+  const tick = () => {
+    const left = Math.max(0, sessionDeadline - Date.now());
+    if (!sessionDeadline || activeStage !== "interview") { clearInterval(timer); $("timer").textContent = ""; return; }
+    const minutes = Math.floor(left / 60000);
+    const seconds = String(Math.floor(left / 1000) % 60).padStart(2, "0");
+    $("timer").textContent = `${t.timeLeft} · ${minutes}:${seconds}`;
+    $("timer").dataset.low = String(left < 3 * 60000);
+  };
+  tick();
+  timer = setInterval(tick, 1000);
+}
+
+$("save-report").hidden = !window.kayaAgent?.saveReport;
+$("save-report").onclick = async () => {
+  const title = $("prepared-role").textContent.trim();
+  const text = [`TestMe · ${t.reportTitle}`, title, new Date().toLocaleString(language), "", $("results").innerText.trim()].filter((line, index) => line || index > 2).join("\n");
+  try { if (await window.kayaAgent.saveReport(text)) banner(t.reportSaved, true); }
+  catch { banner(t.network); }
+};
 $("finish").onclick = () => void finish();
 $("retry").onclick = () => void getReport();
 $("edit").onclick = () => { banner(); show("setup"); };

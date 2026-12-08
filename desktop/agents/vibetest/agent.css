@@ -181,3 +181,5 @@ html:not([data-scene-moving]) .results-group { animation: lift-in .37s var(--rev
   .transcript-panel { border-top: 1px solid #3f3c48; border-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .audio-display::after, .orbit { transform: none; } }
+.session-timer { margin-top: 6px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.session-timer[data-low="true"] { color: var(--accent); font-weight: 650; }

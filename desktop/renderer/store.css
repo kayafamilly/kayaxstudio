@@ -307,6 +307,9 @@ div.notice { display: flex; align-items: center; justify-content: space-between;
 .review-reply { padding: 8px 12px; border-left: 3px solid var(--violet); background: #1f1d2b; border-radius: 4px; color: var(--muted); }
 .link-button { justify-self: start; border: 0; background: none; padding: 0; color: var(--muted); font-size: 12px; text-decoration: underline; }
 
+.web-status { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 99px; background: #173528; color: #8ff0c1; font-size: 11px; font-weight: 700; }
+.show-more { margin-top: 12px; }
+
 /* Help */
 .faq { display: grid; gap: 8px; margin-bottom: 16px; }
 .faq details { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); padding: 0 18px; }
