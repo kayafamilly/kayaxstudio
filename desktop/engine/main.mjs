@@ -233,6 +233,33 @@ async function storeUsage() {
   return data && typeof data.signedIn === "boolean" ? data : null;
 }
 
+const ratedApps = new Set(["vibetest", "vibepdf", "voiceme", "oneforallvideo"]);
+async function storeRatings(kind, locale, value) {
+  const base = `${source}/api/ratings`;
+  const request = (url, init = {}) => getAccountSession().fetch(url, {
+    credentials: "include", useSessionCookies: true, redirect: "error", signal: AbortSignal.timeout(12000), ...init,
+  }).then(async (response) => {
+    const data = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(data?.error === "SIGN_IN_REQUIRED" ? "SIGN_IN_REQUIRED" : data?.error === "INVALID_INPUT" ? "INVALID_INPUT" : "REVIEWS_UNAVAILABLE");
+    return data;
+  }, () => { throw new Error("REVIEWS_UNAVAILABLE"); });
+  const json = (method, body) => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (kind === "summaries") return request(base);
+  if (kind === "mine") return request(`${base}?mine=1`);
+  if (kind === "report") {
+    if (typeof value?.id !== "string") throw new Error("FORBIDDEN");
+    return request(`${base}/report`, json("POST", { id: value.id }));
+  }
+  if (!ratedApps.has(value?.appId)) throw new Error("FORBIDDEN");
+  if (kind === "app") return request(`${base}?app=${value.appId}`);
+  if (kind === "delete") return request(`${base}?app=${value.appId}`, { method: "DELETE" });
+  if (kind === "save") return request(base, json("POST", {
+    appId: value.appId, stars: value.stars, text: typeof value.text === "string" && value.text.trim() ? value.text : null,
+    locale: locale === "en" ? "en" : "fr",
+  }));
+  throw new Error("FORBIDDEN");
+}
+
 async function authorizeLocalUse(id, action, locale, parent, signal) {
   try { await authorizeApp(id, action, signal); }
   catch (error) {
@@ -652,6 +679,7 @@ function registerCommands() {
     }
     if (action === "access") return (await authorizeApp("store", "check").catch(() => null))?.access ?? null;
     if (action === "usage") return storeUsage();
+    if (action === "ratings") return storeRatings(id, locale, deleteVoice);
     if (action === "openrouter") {
       // id carries the sub-action; the key or budget travels in deleteVoice, the generic value slot.
       if (id === "status") return storeProviders().status();

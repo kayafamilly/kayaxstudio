@@ -277,6 +277,36 @@ h1, .hero h2, .section-heading h2, .empty h3 { margin: 0; font-family: var(--dis
 .budget-alert[data-level="high"] { background: #ffb67e; }
 .budget-alert[data-level="full"] { background: #ff8f9c; }
 
+/* Ratings */
+div.notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.muted { color: var(--muted); }
+.stars { display: inline-flex; gap: 1px; color: #4a4458; font-size: 13px; letter-spacing: 0; }
+.stars[data-size="lg"] { font-size: 20px; }
+.stars [data-on="true"] { color: var(--yellow); }
+.rating-line { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; color: var(--muted); }
+.rating-line b { color: var(--ink); }
+.ratings { margin-top: 22px; padding: clamp(18px, 3vw, 32px); border: 1px solid var(--line); border-radius: 8px; background: var(--panel); display: grid; gap: 16px; }
+.ratings h2 { margin: 0; font-size: 22px; }
+.ratings-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ratings-head p { margin: 0; }
+.ratings-score { display: flex; align-items: center; gap: 10px; }
+.ratings-score b { font-family: var(--display); font-style: italic; font-weight: 900; font-size: 40px; }
+.ratings-score span:last-child { color: var(--muted); font-size: 13px; }
+.rating-form { display: grid; gap: 10px; max-width: 620px; }
+.rating-form h3 { margin: 0; font-size: 15px; }
+.rating-form p { margin: 0; font-size: 13px; }
+.star-picker { display: flex; gap: 4px; }
+.star-picker button { border: 0; background: none; padding: 2px; font-size: 30px; line-height: 1; color: #4a4458; transition: transform .15s var(--ease), color .15s; }
+.star-picker button[data-on="true"] { color: var(--yellow); }
+.star-picker button:hover { transform: scale(1.12); }
+.rating-form textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 72px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: #14131b; color: var(--ink); font: 14px/1.5 Geist, sans-serif; }
+.review-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.review-list li { padding: 14px 0; border-top: 1px solid var(--line); display: grid; gap: 6px; }
+.review-list p { margin: 0; font-size: 14px; line-height: 1.55; }
+.review-head { display: flex; align-items: center; gap: 10px; font-size: 13px; flex-wrap: wrap; }
+.review-reply { padding: 8px 12px; border-left: 3px solid var(--violet); background: #1f1d2b; border-radius: 4px; color: var(--muted); }
+.link-button { justify-self: start; border: 0; background: none; padding: 0; color: var(--muted); font-size: 12px; text-decoration: underline; }
+
 /* Help */
 .faq { display: grid; gap: 8px; margin-bottom: 16px; }
 .faq details { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); padding: 0 18px; }

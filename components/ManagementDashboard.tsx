@@ -16,7 +16,9 @@ import {
   ShieldCheck,
   Users,
   X,
+  Star,
 } from "lucide-react";
+import { RatingsModeration } from "./RatingsModeration";
 import type { managementData } from "@/lib/management/data";
 type Data = ReturnType<typeof managementData>;
 type User = {
@@ -379,6 +381,7 @@ export function ManagementDashboard({
             { id: "overview", label: "Vue d’ensemble", Icon: LayoutDashboard },
             { id: "users", label: "Utilisateurs", Icon: Users },
             { id: "labs", label: "Labs", Icon: FlaskConical },
+            { id: "ratings", label: "Avis", Icon: Star },
           ].map(({ id, label, Icon }) => (
             <button
               key={id}
@@ -412,7 +415,9 @@ export function ManagementDashboard({
                 ? "Vue d’ensemble"
                 : view === "users"
                   ? "Utilisateurs"
-                  : "L’activité de vos Labs"}
+                  : view === "ratings"
+                    ? "Avis des apps"
+                    : "L’activité de vos Labs"}
             </h1>
           </div>
           <button
@@ -715,6 +720,7 @@ export function ManagementDashboard({
                 )}
               </section>
             )}
+            {view === "ratings" && <RatingsModeration />}
             {view === "labs" && (
               <>
                 <div className="mt-7 grid gap-4 sm:grid-cols-3">

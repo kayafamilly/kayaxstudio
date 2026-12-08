@@ -10,12 +10,13 @@ import { Theme } from "@astryxdesign/core/theme";
 import { kayaStudioTheme } from "../.local/renderer-theme/kaya-studio.js";
 import { changeScene } from "../ui/motion.js";
 import { Artwork } from "./Artwork";
-import { aiKind, catalogMatches, downloadSize, isDevelopment, isNewer, storeBranding, type CatalogItem, type Command, type DesktopUpdate, type Filter, type Locale, type StoreAccess, type StoreListing, type View } from "./catalog";
+import { aiKind, catalogMatches, downloadSize, isDevelopment, isNewer, storeBranding, type CatalogItem, type Command, type DesktopUpdate, type Filter, type Locale, type RatingSummary, type StoreAccess, type StoreListing, type View } from "./catalog";
 import { developmentProjects } from "./development-projects";
 import { dictionary } from "./copy";
 import { Settings, accessLabel, type SettingsTab } from "./Settings";
 import { Onboarding, onboardingSeen } from "./Onboarding";
 import { Help } from "./Help";
+import { OwnRatingsPanel, RatingLine, RatingsSection, ratingCopy } from "./Ratings";
 import { ProvidersPanel, UsagePanel, aiBadges, budgetAlert, useGoogleUsage, usePaidProvider } from "./AiPanels";
 import "./store.css";
 
@@ -70,7 +71,7 @@ function Icon({ name }: { name: keyof typeof paths }) {
 }
 
 type Operation = { command: Command; progress?: number };
-type Notice = { message: string; error?: boolean };
+type Notice = { message: string; error?: boolean; action?: { label: string; run: () => void } };
 const { kaya } = window;
 
 function localeFromDevice(): Locale {
@@ -99,6 +100,9 @@ function App() {
   const [usage, reloadUsage] = useGoogleUsage();
   const [provider, setProvider] = usePaidProvider();
   const budgetWarned = useRef(false);
+  const [summaries, setSummaries] = useState<Record<string, RatingSummary>>({});
+  const loadSummaries = () => void kaya.action("ratings", "summaries").then((value) => setSummaries(value.summaries)).catch(() => {});
+  useEffect(loadSummaries, []);
   const active = useRef(new Set<string>());
   const refreshing = useRef(false);
   const main = useRef<HTMLElement>(null);
@@ -272,6 +276,19 @@ function App() {
     return kaya.action(action, id, locale).catch(() => setNotice({ message: t.accessUnavailable, error: true }));
   }
 
+  // Ask for a review once, after the third successful opening of an app.
+  function askForReview(item: CatalogItem) {
+    const opens = Number(localStorage.getItem(`kaya-opens-${item.id}`) || 0) + 1;
+    localStorage.setItem(`kaya-opens-${item.id}`, String(opens));
+    if (opens !== 3 || localStorage.getItem(`kaya-review-asked-${item.id}`)) return;
+    localStorage.setItem(`kaya-review-asked-${item.id}`, "1");
+    const r = ratingCopy[locale];
+    setNotice({ message: r.ask(item.name[locale]), action: { label: r.askButton, run: () => {
+      if (view !== "store" && view !== "library") navigate("store");
+      showDetail(item, `card-${item.id}`);
+    } } });
+  }
+
   async function run(command: Command, item: CatalogItem, trigger?: HTMLElement, deleteVoice = false) {
     if (active.current.has(item.id)) return;
     active.current.add(item.id);
@@ -285,6 +302,7 @@ function App() {
       } else {
         if (command === "remove") await kaya.action(command, item.id, locale, deleteVoice);
         else await kaya.action(command, item.id, locale);
+        if (command === "open") askForReview(item);
         if (command === "remove") {
           setLibrary((state) => state.filter((entry) => entry.id !== item.id));
           setNotice({ message: t.removed(item.name[locale]) });
@@ -377,6 +395,7 @@ function App() {
         <div className="card-category">{item.category[locale]}{badge(item)}</div>
         <h3><button type="button" className="card-title" data-control="title" onClick={() => showDetail(item, anchor)}>{item.name[locale]}<Icon name="arrow" /></button></h3>
         <p className="card-description">{item.description[locale]}</p>
+        {!development && <RatingLine summary={summaries[item.id]} locale={locale} />}
         {inStore && !development && downloadSize(item, locale) >= 1_000_000_000 &&
           <p className="card-download-size">{t.downloadSize(displayDownloadSize(item))}</p>}
         {development ? <div className="card-actions"><span className="development-status">{ui.development}</span>{webAction(item)}</div> : <div className="card-actions">
@@ -420,12 +439,14 @@ function App() {
                   update.status === "downloading" ? ui.updateDownloading(update.version) : ui.updateInstalling}</span>
                 {update.status === "ready" && <Button size="sm" variant="primary" label={ui.updateRestart} onClick={() => void installUpdate()} />}
               </div>}
-              {notice && <p id="notice" role={notice.error ? "alert" : "status"} className="notice" data-error={Boolean(notice.error)}>{notice.message}</p>}
+              {notice && <div id="notice" role={notice.error ? "alert" : "status"} className="notice" data-error={Boolean(notice.error)}>
+                <span>{notice.message}</span>{notice.action && <Button size="sm" variant="secondary" label={notice.action.label} onClick={() => { const action = notice.action!; setNotice(undefined); action.run(); }} />}</div>}
               {view === "settings" ? <Settings locale={locale} tab={settingsTab} access={access} onTab={setSettingsTab}
                 onLanguage={setLanguage} onRefresh={loadAccess} onTour={() => setTour(true)} onAccount={() => void openExternal("account")}
                 onTerms={() => void openExternal("legal")} panels={{
                   providers: <ProvidersPanel locale={locale} usage={usage} reloadUsage={reloadUsage} provider={provider} setProvider={setProvider}
                     onAccount={() => void openExternal("account")} onKey={() => void openExternal("key")} onProviderSite={() => void openExternal("provider-site")} />,
+                  reviews: <OwnRatingsPanel locale={locale} onSignIn={() => void openExternal("account")} />,
                   usage: <UsagePanel locale={locale} usage={usage} reloadUsage={reloadUsage} provider={provider} setProvider={setProvider} />,
                 }} />
               : view === "help" ? <Help locale={locale} onTour={() => setTour(true)} onKey={() => void openExternal("key")} onSite={() => void openExternal("site")} />
@@ -448,6 +469,8 @@ function App() {
                     </>}
                   </div>
                 </div>
+                {!isDevelopment(detail) && <RatingsSection key={detail.id} appId={detail.id} locale={locale}
+                  onSignIn={() => void openExternal("account")} onChange={loadSummaries} />}
               </section> : <>
                 <div className="page-heading">
                   <div><h1 id="page-title" tabIndex={-1}>{inStore ? t.store : t.library}</h1>

@@ -17,6 +17,10 @@ export type StoreAccess =
   | { status: "subscribed"; plan: "monthly" | "yearly"; endsAt: number }
   | { status: "trial"; endsAt: number; daysLeft: number }
   | { status: "expired"; endsAt: number | null };
+export type RatingSummary = { count: number; average: number | null; distribution: number[] };
+export type Review = { id: string; stars: number; text: string | null; author: string; reply: string | null; updatedAt: number };
+export type AppRatings = { summary: RatingSummary; reviews: Review[]; mine: { stars: number; text: string | null } | null };
+export type OwnRating = { appId: string; stars: number; text: string | null; reply: string | null; updatedAt: number; status: string };
 export type GoogleUsage = { signedIn: false } | {
   signedIn: true; google: { keyHint: string | null; today: number; month: number; byApp: Record<string, number> };
 };
@@ -61,6 +65,11 @@ interface DesktopBridge {
   action(action: "open" | "account" | "site" | "project" | "legal" | "key" | "provider-site", id: string, locale: Locale): Promise<void>;
   action(action: "access"): Promise<StoreAccess | null>;
   action(action: "usage"): Promise<GoogleUsage | null>;
+  action(action: "ratings", kind: "summaries"): Promise<{ summaries: Record<string, RatingSummary> }>;
+  action(action: "ratings", kind: "mine"): Promise<{ ratings: OwnRating[] }>;
+  action(action: "ratings", kind: "app" | "delete", locale: Locale, value: { appId: string }): Promise<AppRatings>;
+  action(action: "ratings", kind: "save", locale: Locale, value: { appId: string; stars: number; text: string }): Promise<AppRatings>;
+  action(action: "ratings", kind: "report", locale: Locale, value: { id: string }): Promise<void>;
   action(action: "openrouter", id: "status" | "remove"): Promise<PaidProvider>;
   action(action: "openrouter", id: "save", locale: Locale, key: string): Promise<PaidProvider>;
   action(action: "openrouter", id: "budget", locale: Locale, monthly: number | null): Promise<PaidProvider>;
