@@ -47,6 +47,7 @@ if (args.includes("--voiceme") || (!args.includes("--no-default") && !previous.s
   await Promise.all([
     ...["index.html", "agent.css", "agent.js", "manifest.json"].map((file) => copyFile(join(voiceme, file), join(voiceStage, file))),
     copyFile(join(desktop, "ui", "assets", "geist.woff2"), join(voiceStage, "geist.woff2")),
+    copyFile(join(desktop, "ui", "kaya-tokens.css"), join(voiceStage, "kaya-tokens.css")),
   ]);
   await writeFile(join(voiceStage, "models.json"), await prepareModelAssets(output));
   sources.splice(buildTestMe ? 1 : 0, 0, voiceStage);

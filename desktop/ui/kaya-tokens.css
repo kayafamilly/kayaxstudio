@@ -1,0 +1,20 @@
+/* Shared kayaXstudio Desktop tokens: the Store and every app start from the same surfaces, text and motion.
+   Each app keeps one accent, the colour of its Store cover, set by <html data-app="…">. */
+:root {
+  --kx-page: #0e0e14;
+  --kx-panel: #191921;
+  --kx-raised: #211f2b;
+  --kx-field: #14131b;
+  --kx-line: #36313e;
+  --kx-ink: #f9f5ef;
+  --kx-muted: #bcb8c7;
+  --kx-radius: 10px;
+  --kx-ease: cubic-bezier(.2, .78, .28, 1);
+  --kx-accent: #ffe073;
+  --kx-accent-soft: #2b2a1c;
+  --kx-on-accent: #17121b;
+}
+html[data-app="testme"] { --kx-accent: #ffd063; --kx-accent-soft: #2e2817; }
+html[data-app="voiceme"] { --kx-accent: #ff9fcf; --kx-accent-soft: #351a2b; }
+html[data-app="anythingfile"] { --kx-accent: #85e7bc; --kx-accent-soft: #15302a; }
+html[data-app="oneforallvideo"] { --kx-accent: #8ab4ff; --kx-accent-soft: #172238; }

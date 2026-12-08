@@ -12,7 +12,7 @@ export async function stageTestMe(stage) {
   await mkdir(stage, { recursive: true });
   const assets = [
     [join(vibetest, "index.html"), "index.html"], [join(vibetest, "agent.css"), "agent.css"],
-    [join(desktop, "ui", "theme.css"), "theme.css"],
+    [join(desktop, "ui", "theme.css"), "theme.css"], [join(desktop, "ui", "kaya-tokens.css"), "kaya-tokens.css"],
     [join(vibetest, "manifest.json"), "manifest.json"], [join(desktop, "ui", "assets", "geist.woff2"), "geist.woff2"],
     [join(desktop, "..", "public", "vibetest-mic-worklet.js"), "vibetest-mic-worklet.js"],
     [join(desktop, "..", "node_modules", "pdfjs-dist", "build", "pdf.worker.min.mjs"), "pdf.worker.js"],
