@@ -132,6 +132,10 @@ try {
     if (message.type() === "error" && message.text().includes("Content Security Policy")) blockedStyles.push(message.text());
   });
   await window.emulateMedia({ reducedMotion: "reduce" });
+  const tour = window.getByRole("dialog", { name: /^(Présentation de kayaXstudio Desktop|kayaXstudio Desktop introduction)$/ });
+  await tour.waitFor();
+  await tour.getByRole("button", { name: /^(Passer|Skip)$/ }).click();
+  await tour.waitFor({ state: "hidden" });
   await window.getByRole("button", { name: "FR", exact: true }).click();
   await window.keyboard.press("Control+k");
   assert.equal(await window.locator("#search").evaluate((search) => search === document.activeElement), true);
@@ -151,9 +155,9 @@ try {
   await waveform.waitFor();
   const projectSearch = window.locator("#search");
   await projectSearch.fill("NomadRent");
-  const development = window.getByRole("region", { name: "Projets en développement" });
+  const development = window.getByRole("region", { name: "Bientôt sur le Store" });
   const projectCard = development.locator('[data-development]');
-  await projectCard.getByText("En développement", { exact: true }).waitFor();
+  await projectCard.getByText("Disponible sur le web", { exact: true }).waitFor();
   assert.equal(await projectCard.getByRole("button", { name: "Installer", exact: true }).count(), 0);
   await projectCard.getByRole("button", { name: "NomadRent", exact: true }).click();
   await window.getByRole("heading", { name: "NomadRent", exact: true }).waitFor();
@@ -339,11 +343,11 @@ try {
   assert.equal(reportAttempts, 2);
   assert.equal(sentInterviewAudio, true);
 
-  await agent.getByRole("button", { name: "Rejouer la situation" }).click();
-  await agent.getByRole("alert").filter({ hasText: "Votre essai est terminé" }).waitFor();
+  await agent.getByRole("button", { name: isJob ? "Nouvel entretien" : "Rejouer la situation" }).click();
+  await agent.getByRole("alert").filter({ hasText: "connectez-vous ou créez un compte gratuit" }).waitFor();
   await agent.locator("#back-to-categories").click();
   await agent.getByRole("button", { name: isJob ? /Business Pitch/ : /Job Interview/ }).click();
-  await agent.getByRole("alert").filter({ hasText: "Votre essai est terminé" }).waitFor();
+  await agent.getByRole("alert").filter({ hasText: "connectez-vous ou créez un compte gratuit" }).waitFor();
   assert.equal(await agent.locator("#prepare-form").evaluate((form) => form.checkValidity()), false);
   await desktop.evaluate(({ dialog }) => { dialog.showMessageBox = async () => ({ response: 0 }); });
   const pendingAccount = desktop.waitForEvent("window");
@@ -351,7 +355,7 @@ try {
   const account = await pendingAccount;
   await account.getByRole("link", { name: "Reprendre l’entretien" }).click();
   await agent.getByText("Votre accès IA est prêt.").waitFor();
-  await window.evaluate(() => window.kaya.action("install", "vibetest", "fr"));
+  assert.match(await window.evaluate(() => window.kaya.action("install", "vibetest", "fr").then(() => "", (error) => String(error.message))), /APP_CLOSE_FIRST/);
   await agent.close();
   await window.waitForFunction(() => document.activeElement?.id === "hero-action");
   await window.getByRole("button", { name: "Mes applications" }).click();
