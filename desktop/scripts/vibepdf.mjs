@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { prepareFileModules } from "./anythingpdf-assets.mjs";
 
 const repo = fileURLToPath(new URL("../../", import.meta.url));
 const require = createRequire(join(repo, "package.json"));
@@ -14,6 +15,9 @@ const generated = join(repo, "public", "vibepdf", "vendor");
 
 await mkdir(output, { recursive: true });
 await Promise.all(["index.html", "manifest.json"].map(name => cp(join(agent, name), join(output, name))));
+if (process.env.ANYTHINGPDF_RUNTIME_ARCHIVES) {
+  await writeFile(join(output, "runtimes.json"), await prepareFileModules(resolve(process.env.ANYTHINGPDF_RUNTIME_ARCHIVES)));
+}
 const resources = await readdir(join(generated, "resources"));
 const assets = [
   "cmaps", "standard_fonts", "wasm", "pdf.worker.min.mjs", "pdfium.wasm", "ocr-worker.min.js",

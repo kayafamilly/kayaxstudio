@@ -20,7 +20,7 @@
         <h2 id="voice-title" data-copy="yourVoice">Votre voix</h2>
         <p id="voice-status"></p>
         <div id="setup" hidden>
-          <p data-copy="setupHint">VoiceMe télécharge environ 219 Mo pour cette langue. Vous pourrez ensuite utiliser votre voix hors ligne.</p>
+          <p data-copy="setupHint">VoiceMe télécharge le modèle de cette langue et les outils de vérification utilisés sur ce PC.</p>
           <button type="button" id="install" class="primary" data-copy="downloadModel">Télécharger le modèle</button>
           <progress id="download" max="100" hidden></progress>
         </div>
@@ -55,6 +55,7 @@
         </form>
         <label for="text" class="text-label" data-copy="spoken">Texte à lire</label>
         <textarea id="text" maxlength="8000" rows="9"></textarea>
+        <p class="subtle" data-copy="scriptLimit">Jusqu’à 8 000 caractères par génération.</p>
         <div class="row options synthesis">
           <label for="tone"><span data-copy="tone">Ton</span><select id="tone">
             <option value="neutral" data-copy="neutral">Naturel</option>
@@ -63,14 +64,20 @@
           </select></label>
           <button type="button" id="generate" class="primary" data-copy="generate">Générer l’audio</button>
         </div>
-        <p class="subtle" data-copy="toneHint">La ponctuation et les choix de formulation influencent le rendu.</p>
+        <p class="subtle" data-copy="toneHint">Le ton règle le débit et les pauses. La ponctuation guide la lecture.</p>
       </section>
     </div>
-    <div id="activity" class="activity"><p id="status" role="status" aria-live="polite"></p><button type="button" id="cancel" hidden data-copy="cancel">Annuler</button></div>
+    <div id="activity" class="activity">
+      <div class="feedback">
+        <span id="generation-animation" class="generation-animation" aria-hidden="true" hidden><i></i><i></i><i></i></span>
+        <p id="status" role="status" aria-live="polite"></p>
+      </div>
+      <button type="button" id="cancel" hidden data-copy="cancel">Annuler</button>
+    </div>
     <section id="result" class="panel result" aria-labelledby="result-title" hidden>
       <div><h2 id="result-title" data-copy="result">Votre audio</h2><p id="duration"></p></div>
-      <audio id="audio" controls preload="metadata"></audio>
-      <button type="button" id="save" class="primary" data-copy="save">Enregistrer le WAV</button>
+      <audio id="audio" controls controlslist="nodownload" preload="metadata"></audio>
+      <button type="button" id="save" class="primary" data-copy="save">Télécharger</button>
     </section>
   </main>
 </body>

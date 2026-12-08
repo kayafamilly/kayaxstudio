@@ -10,7 +10,7 @@ import { Theme } from "@astryxdesign/core/theme";
 import { kayaStudioTheme } from "../.local/renderer-theme/kaya-studio.js";
 import { changeScene } from "../ui/motion.js";
 import { Artwork } from "./Artwork";
-import { catalogMatches, downloadSize, isDevelopment, storeBranding, type CatalogItem, type Command, type Filter, type Locale, type StoreListing, type View } from "./catalog";
+import { catalogMatches, downloadSize, isDevelopment, storeBranding, type CatalogItem, type Command, type DesktopUpdate, type Filter, type Locale, type StoreListing, type View } from "./catalog";
 import { developmentProjects } from "./development-projects";
 import { dictionary } from "./copy";
 import "./store.css";
@@ -18,21 +18,35 @@ import "./store.css";
 const labels = {
   fr: {
     featured: "À LA UNE",
+    nativeTrial: "Installez TestMe et lancez votre premier entraînement sans compte.",
     all: "Tout", agents: "Agents IA", apps: "Applications", back: "Retour", reset: "Effacer les filtres",
     connection: "Catalogue en ligne", removing: "Désinstallation…", actionBusy: "Une action est déjà en cours pour cette application.",
     navigation: "Navigation principale", filters: "Type d’application", installed: "Installée", account: "Mon compte",
     openWeb: "Ouvrir la version web", development: "En développement", projects: "Projets en développement",
     developmentInfo: "Ce projet n’est pas encore disponible à l’installation depuis le Store.",
     projectCount: (total: number) => `${total} projet${total === 1 ? "" : "s"}`,
+    updateDownloading: (version: string) => `Téléchargement de kayaXstudio Desktop ${version}…`,
+    updateReady: (version: string) => `kayaXstudio Desktop ${version} est prêt à être installé.`,
+    updateInstalling: "Installation de la mise à jour…",
+    updateRestart: "Redémarrer pour mettre à jour",
+    updateBusy: "Fermez les apps ouvertes et attendez la fin des opérations avant de redémarrer.",
+    updateFailed: "La mise à jour n’a pas pu démarrer. Fermez et relancez Desktop pour réessayer.",
   },
   en: {
     featured: "FEATURED",
+    nativeTrial: "Install TestMe and start your first practice without an account.",
     all: "All", agents: "AI agents", apps: "Apps", back: "Back", reset: "Clear filters",
     connection: "Catalog online", removing: "Uninstalling…", actionBusy: "An action is already in progress for this app.",
     navigation: "Main navigation", filters: "Application type", installed: "Installed", account: "My account",
     openWeb: "Open web version", development: "In development", projects: "Projects in development",
     developmentInfo: "This project is not yet available to install from the Store.",
     projectCount: (total: number) => `${total} project${total === 1 ? "" : "s"}`,
+    updateDownloading: (version: string) => `Downloading kayaXstudio Desktop ${version}…`,
+    updateReady: (version: string) => `kayaXstudio Desktop ${version} is ready to install.`,
+    updateInstalling: "Installing the update…",
+    updateRestart: "Restart to update",
+    updateBusy: "Close all open apps and wait for current operations to finish before restarting.",
+    updateFailed: "The update could not start. Close and reopen Desktop to try again.",
   },
 };
 
@@ -72,6 +86,7 @@ function App() {
   const [remove, setRemove] = useState<CatalogItem>();
   const [deleteVoice, setDeleteVoice] = useState(false);
   const [notice, setNotice] = useState<Notice>();
+  const [update, setUpdate] = useState<DesktopUpdate>({ status: "idle" });
   const [operations, setOperations] = useState<Record<string, Operation>>({});
   const active = useRef(new Set<string>());
   const refreshing = useRef(false);
@@ -80,6 +95,13 @@ function App() {
   const clearCoverName = useRef<() => void>(() => {});
   const t = dictionary[locale];
   const ui = labels[locale];
+
+  useEffect(() => kaya.updateStatus(setUpdate), []);
+
+  async function installUpdate() {
+    const result = await kaya.action("update-install").catch(() => "unavailable" as const);
+    if (result !== "started") setNotice({ message: result === "busy" ? ui.updateBusy : ui.updateFailed, error: true });
+  }
 
   function confirmRemoval(item: CatalogItem) {
     setDeleteVoice(false);
@@ -234,19 +256,17 @@ function App() {
         }
       }
     } catch (error) {
-      const code = String(error).match(/\b(ACCOUNT_REQUIRED|API_KEY_REQUIRED|SIGN_IN_REQUIRED|TRIAL_RESERVED|ACCESS_UNAVAILABLE|ENGINE_UPDATE_REQUIRED|VOICEME_INSTALL_FAILED|VOICEME_CLOSE_FIRST|VIDEO_DOWNLOAD_FAILED|VIDEO_RUNTIME_INVALID|VIDEO_START_FAILED|UNSUPPORTED_PLATFORM|APP_BUSY)\b/)?.[0];
+      const code = String(error).match(/\b(ACCOUNT_REQUIRED|VIDEO_ACCOUNT_REQUIRED|API_KEY_REQUIRED|SIGN_IN_REQUIRED|EMAIL_NOT_VERIFIED|TRIAL_RESERVED|ACCESS_UNAVAILABLE|ENGINE_UPDATE_REQUIRED|VOICEME_INSTALL_FAILED|VOICEME_CLOSE_FIRST|VIDEO_DOWNLOAD_FAILED|VIDEO_RUNTIME_INVALID|VIDEO_START_FAILED|UNSUPPORTED_PLATFORM|APP_BUSY)\b/)?.[0];
       const errors: Record<string, string> = {
-        ACCOUNT_REQUIRED: item.id === "voiceme" ? t.voiceMeTrialEnded : t.trialEnded,
-        API_KEY_REQUIRED: t.keyRequired, SIGN_IN_REQUIRED: t.verifyEmail, TRIAL_RESERVED: t.trialReserved,
+        ACCOUNT_REQUIRED: item.id === "vibetest" ? t.testMeTrialEnded : t.trialEnded,
+        VIDEO_ACCOUNT_REQUIRED: t.videoAccountRequired,
+        API_KEY_REQUIRED: t.keyRequired, SIGN_IN_REQUIRED: t.verifyEmail, EMAIL_NOT_VERIFIED: t.verifyEmail, TRIAL_RESERVED: t.trialReserved,
         ACCESS_UNAVAILABLE: t.accessUnavailable, ENGINE_UPDATE_REQUIRED: t.incompatible,
         VOICEME_INSTALL_FAILED: t.voiceMeInstallFailed, VOICEME_CLOSE_FIRST: t.voiceMeCloseFirst,
         VIDEO_DOWNLOAD_FAILED: t.videoRetry, VIDEO_RUNTIME_INVALID: t.videoRuntimeInvalid, VIDEO_START_FAILED: t.videoStartFailed,
         UNSUPPORTED_PLATFORM: item.id === "voiceme" ? t.voiceMeUnsupported : t.windowsRequired, APP_BUSY: ui.actionBusy,
       };
       setNotice({ message: code ? errors[code] : t.failed, error: true });
-      if (code && ["ACCOUNT_REQUIRED", "API_KEY_REQUIRED", "SIGN_IN_REQUIRED", "TRIAL_RESERVED"].includes(code)) {
-        void openExternal("account", item.id);
-      }
     } finally {
       active.current.delete(item.id);
       setOperations((state) => {
@@ -344,7 +364,7 @@ function App() {
               isLabelHidden placeholder={t.search} value={query} onChange={(value) => {
                 setQuery(value);
                 if (selected) closeDetail(true);
-              }} /><kbd>Ctrl K</kbd></div>
+              }} /><kbd>{kaya.platform === "darwin" ? "⌘ K" : "Ctrl K"}</kbd></div>
             <div className="toolbar-controls">
               <Button id="refresh" className="sync-button" size="sm" variant="ghost" label={t.refresh} tooltip={offline ? t.offline : t.refresh} isDisabled={loading} onClick={() => void refresh()}>
                 <span className="button-content"><span className="online-dot" data-offline={offline} /><span className="sync-text">{loading ? t.loading : offline ? t.offline : ui.connection}</span><Icon name="refresh" /></span>
@@ -354,6 +374,11 @@ function App() {
           </header>
           <main ref={main} id="main" className="main-scroll">
             <div className="scene">
+              {update.status !== "idle" && <div className="notice update-notice">
+                <span role="status">{update.status === "ready" ? ui.updateReady(update.version) :
+                  update.status === "downloading" ? ui.updateDownloading(update.version) : ui.updateInstalling}</span>
+                {update.status === "ready" && <Button size="sm" variant="primary" label={ui.updateRestart} onClick={() => void installUpdate()} />}
+              </div>}
               {notice && <p id="notice" role={notice.error ? "alert" : "status"} className="notice" data-error={Boolean(notice.error)}>{notice.message}</p>}
               {detail ? <section id="detail" className="detail" aria-labelledby="detail-title">
                 <Button variant="ghost" size="sm" className="back" label={ui.back} onClick={() => closeDetail()}><span className="button-content"><Icon name="back" />{ui.back}</span></Button>
@@ -377,7 +402,7 @@ function App() {
               </section> : <>
                 <div className="page-heading">
                   <div><h1 id="page-title" tabIndex={-1}>{inStore ? t.store : t.library}</h1>
-                    <p>{inStore ? t.openInfo : t.libraryLead}</p></div>
+                    <p>{inStore ? (kaya.platform === "win32" ? t.openInfo : ui.nativeTrial) : t.libraryLead}</p></div>
                   {inStore && <TabList size="sm" role="tablist" value={filter} onChange={(value) => setFilter(value as Filter)} aria-label={ui.filters}>
                     <Tab value="all" label={ui.all} panelId="catalog-panel" /><Tab value="agent" label={ui.agents} panelId="catalog-panel" /><Tab value="app" label={ui.apps} panelId="catalog-panel" />
                   </TabList>}

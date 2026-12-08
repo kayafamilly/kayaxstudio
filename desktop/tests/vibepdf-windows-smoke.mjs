@@ -11,10 +11,14 @@ const project = resolve(fileURLToPath(new URL("../", import.meta.url)));
 const shell = process.env.KAYAX_TEST_SHELL || project;
 const release = resolve(process.env.KAYAX_DESKTOP_RELEASE || join(project, ".local", "vibepdf-release"));
 const profile = await mkdtemp(join(tmpdir(), "kayax-vibepdf-"));
+const accessActions = [];
 const server = createServer(async (req, res) => {
   if (req.url === "/api/desktop/access") {
-    for await (const chunk of req) void chunk;
-    return res.writeHead(503).end();
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    accessActions.push(JSON.parse(Buffer.concat(chunks).toString()).action);
+    assert.match(req.headers["x-kayax-desktop-device"], /^[a-f0-9]{64}$/);
+    return res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ allowed: true, policy: 2 }));
   }
   if (!/^\/(?:catalog\.json|packages\/[a-z0-9.-]+\.kaya)$/.test(req.url)) return res.writeHead(404).end();
   try { res.end(await readFile(join(release, req.url))); }
@@ -36,11 +40,11 @@ try {
   await store.waitForFunction(async () => (await window.kaya.action("catalog")).apps.some(app => app.id === "vibepdf"));
   const product = store.locator('[data-app="vibepdf"]');
   const search = store.locator("#search");
-  await search.fill("AnythingPDF");
-  await product.getByRole("button", { name: "AnythingPDF", exact: true }).waitFor();
-  assert.equal(await store.locator("[data-development]").getByRole("button", { name: "AnythingPDF", exact: true }).count(), 0);
+  await search.fill("AnythingFile");
+  await product.getByRole("button", { name: "AnythingFile", exact: true }).waitFor();
+  assert.equal(await store.locator("[data-development]").getByRole("button", { name: "AnythingFile", exact: true }).count(), 0);
   await search.fill("VibePDF");
-  await product.getByRole("button", { name: "AnythingPDF", exact: true }).waitFor();
+  await product.getByRole("button", { name: "AnythingFile", exact: true }).waitFor();
   await search.fill("");
   if (publicSource) {
     await store.locator('[data-app="vibetest"]').waitFor();
@@ -51,7 +55,7 @@ try {
   await mainAction.getByText(/^(Ouvrir|Open)$/).waitFor({ timeout: 300_000 });
   await store.reload();
   await store.getByRole("button", { name: "Mes applications", exact: true }).click();
-  await product.getByRole("button", { name: "AnythingPDF", exact: true }).waitFor();
+  await product.getByRole("button", { name: "AnythingFile", exact: true }).waitFor();
   desktop.on("window", page => {
     page.on("console", msg => { if (["warning", "error"].includes(msg.type())) console.error(msg.text()); });
     page.on("pageerror", error => console.error(error));
@@ -60,14 +64,18 @@ try {
   const next = desktop.waitForEvent("window");
   await mainAction.click();
   const pdf = await next;
-  await pdf.getByRole("heading", { name: /AnythingPDF/ }).waitFor({ timeout: 8000 });
+  await pdf.locator("h1").filter({ hasText: "AnythingFile" }).waitFor({ timeout: 8000 });
+  if (await pdf.getByText("Guide et capacités", { exact: true }).count()) {
+    await pdf.getByRole("button", { name: "Fermer le guide" }).click();
+  }
+  await pdf.getByRole("heading", { name: /AnythingFile/ }).waitFor({ timeout: 8000 });
   const original = await PDFDocument.create();
   const font = await original.embedFont(StandardFonts.Helvetica);
   original.addPage().drawText("VibePDF Windows smoke test", { font, x: 50, y: 700, size: 24 });
   await pdf.locator('input[type="file"]').first().setInputFiles({ name: "windows.pdf", mimeType: "application/pdf", buffer: Buffer.from(await original.save()) });
   await pdf.locator("canvas").first().waitFor();
   if (privateSource) {
-    await pdf.getByRole("textbox", { name: "Votre demande à VibePDF" }).fill("Tourne la première page de 90 degrés.");
+    await pdf.getByRole("textbox", { name: "Votre demande à AnythingFile" }).fill("Tourne la première page de 90 degrés.");
     const response = pdf.waitForResponse(result => result.url().endsWith("/api/vibepdf/agent"), { timeout: 160_000 });
     await pdf.getByRole("button", { name: "Envoyer la demande" }).click();
     const received = await response;
@@ -82,10 +90,19 @@ try {
   await pdf.getByText(/1 étape/).waitFor();
   const output = join(profile, "verified-export.pdf");
   await desktop.evaluate(({ dialog }, file) => {
-    dialog.showSaveDialog = async () => ({ canceled: false, filePath: file });
+    let canceled = false;
+    dialog.showSaveDialog = async () => {
+      if (canceled) return { canceled: false, filePath: file };
+      canceled = true;
+      return { canceled: true };
+    };
   }, output);
   await pdf.getByRole("button", { name: "Exporter" }).click();
   await pdf.waitForFunction(() => !document.querySelector('[role="status"]'));
+  if (!publicSource && !privateSource) assert.deepEqual(accessActions, ["open"]);
+  await pdf.getByRole("button", { name: "Exporter" }).click();
+  await pdf.waitForFunction(() => !document.querySelector('[role="status"]'));
+  if (!publicSource && !privateSource) assert.deepEqual(accessActions, ["open", "consume"]);
   const exported = await PDFDocument.load(await readFile(output));
   assert.equal(exported.getPage(0).getRotation().angle, 90);
   await pdf.getByRole("button", { name: "Annuler", exact: true }).click();

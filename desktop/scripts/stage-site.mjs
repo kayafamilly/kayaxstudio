@@ -3,10 +3,13 @@ import { copyFile, mkdir, readFile, rename, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readBundle, readSignedCatalog } from "../engine/packages.mjs";
+import { readDesktopUpdate, updateManifest } from "../engine/desktop-update.mjs";
 import { fileDigest, modelAssetPath, readModelCatalog, runtimeArchive } from "../engine/voiceme-assets.mjs";
 import { stageModelAssets, stageRuntimeAsset } from "./voiceme-models.mjs";
 import { oneForAllVideoAssetPath } from "../engine/oneforallvideo.mjs";
 import { stageOneForAllVideoFiles } from "./oneforallvideo.mjs";
+import { fileModulePath } from "../engine/anythingpdf/modules.mjs";
+import { stageFileModules } from "./anythingpdf-assets.mjs";
 
 const desktop = fileURLToPath(new URL("..", import.meta.url));
 const manifest = JSON.parse(await readFile(join(desktop, "package.json"), "utf8"));
@@ -44,6 +47,10 @@ execFileSync(windowsPowerShell, ["-NoProfile", "-NonInteractive", "-Command", [
 });
 const catalog = await readFile(join(release, "catalog.json"));
 const apps = readSignedCatalog(catalog, publicKey);
+const updateBytes = await readFile(join(dist, updateManifest));
+const update = readDesktopUpdate(updateBytes, publicKey);
+if (update.version !== manifest.version || update.bytes !== (await stat(installer)).size ||
+    update.sha256 !== await fileDigest(installer)) throw new Error("The signed Desktop update does not match the installer.");
 async function copyImmutable(source, target) {
   if (await stat(target).then(() => true, (error) => {
     if (error.code === "ENOENT") return false;
@@ -61,6 +68,9 @@ for (const item of apps) {
   if (bundle.permissions.includes("oneforallvideo-local")) {
     await stageOneForAllVideoFiles(bundle, destination, (name, file) => join(release, oneForAllVideoAssetPath(bundle, name, file)));
   }
+  if (bundle.permissions.includes("vibepdf-local")) {
+    await stageFileModules(bundle, destination, (name, file) => join(release, fileModulePath(name, file)));
+  }
   if (bundle.permissions.includes("voiceme-local")) {
     const models = readModelCatalog(Buffer.from(bundle.files["models.json"] || "", "base64").toString("utf8"));
     await stageModelAssets(models, (_language, name, descriptor) => join(release, modelAssetPath(name, descriptor)), destination);
@@ -73,4 +83,6 @@ await copyFile(join(desktop, "node_modules", "@fontsource-variable", "geist", "L
 for (const item of apps) await copyImmutable(join(release, item.package), join(destination, item.package));
 await copyFile(join(release, "catalog.json"), join(destination, "catalog.next"));
 await rename(join(destination, "catalog.next"), join(destination, "catalog.json"));
+await copyFile(join(dist, updateManifest), join(destination, "desktop-update.next"));
+await rename(join(destination, "desktop-update.next"), join(destination, updateManifest));
 console.log(`Staged the installer and ${apps.length} package(s) in ${destination}`);

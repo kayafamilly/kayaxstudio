@@ -13,6 +13,7 @@ export type ListingCopy = {
 export type CatalogItem = ListingCopy & { version: string; bytes: number; downloadBytes?: Record<Locale, number> };
 export type ProjectPreview = ListingCopy & { status: "development" };
 export type StoreListing = CatalogItem | ProjectPreview;
+export type DesktopUpdate = { status: "idle" } | { status: "downloading" | "ready" | "installing"; version: string };
 
 export function isDevelopment(item: StoreListing): item is ProjectPreview {
   return "status" in item && item.status === "development";
@@ -20,17 +21,20 @@ export function isDevelopment(item: StoreListing): item is ProjectPreview {
 
 export function storeBranding(item: CatalogItem): CatalogItem {
   // Older signed catalogs and installed packages still use the original name and ID.
-  if (item.id === "vibepdf") return { ...item, name: { fr: "AnythingPDF", en: "AnythingPDF" } };
+  if (item.id === "vibepdf") return { ...item, name: { fr: "AnythingFile", en: "AnythingFile" } };
   return item;
 }
 
 interface DesktopBridge {
+  platform: string;
   action(action: "catalog"): Promise<{ apps: CatalogItem[]; offline: boolean }>;
   action(action: "cached-catalog"): Promise<CatalogItem[]>;
   action(action: "installed"): Promise<CatalogItem[]>;
   action(action: "install", id: string, locale: Locale): Promise<CatalogItem>;
   action(action: "open" | "account" | "site" | "project", id: string, locale: Locale): Promise<void>;
   action(action: "remove", id: string, locale: Locale, deleteVoice?: boolean): Promise<void>;
+  action(action: "update-install"): Promise<"started" | "invalid" | "busy" | "unavailable">;
+  updateStatus(listener: (status: DesktopUpdate) => void): () => void;
   videoLaunchError(listener: (code: "VIDEO_RUNTIME_INVALID" | "VIDEO_START_FAILED") => void): () => void;
   progress(listener: (event: { id: string; value: number }) => void): () => void;
 }

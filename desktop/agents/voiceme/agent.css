@@ -45,6 +45,19 @@ button:disabled { opacity: .48; cursor: default; }
 progress { display: block; width: 100%; margin-top: 10px; accent-color: #d2beff; }
 .subtle { margin-top: 11px; font-size: .88rem; }
 .activity { margin: 13px 0; min-height: 28px; justify-content: space-between; }
+.feedback { display: flex; align-items: center; gap: 10px; }
+.generation-animation { display: inline-flex; align-items: center; gap: 3px; height: 20px; color: #d2beff; }
+.generation-animation i {
+  width: 3px; height: 15px; border-radius: 3px; background: currentColor;
+  animation: voice-level 900ms ease-in-out infinite alternate;
+}
+.generation-animation i:nth-child(2) { animation-delay: -300ms; }
+.generation-animation i:nth-child(3) { animation-delay: -600ms; }
+@keyframes voice-level { from { transform: scaleY(.3); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .generation-animation i { animation: none; transform: scaleY(.5); }
+  .generation-animation i:nth-child(2) { transform: scaleY(1); }
+}
 .activity p[data-error] { color: #ffbec0; }
 .result { justify-content: space-between; flex-wrap: wrap; }
 .result h2 { margin-bottom: 0; }

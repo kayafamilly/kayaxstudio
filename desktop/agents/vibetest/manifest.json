@@ -1,7 +1,7 @@
 {
   "id": "vibetest",
-  "version": "1.5.1",
-  "minEngineVersion": "1.2.0",
+  "version": "1.5.6",
+  "minEngineVersion": "1.7.7",
   "kind": "agent",
   "entry": "index.html",
   "permissions": ["microphone", "vibetest-api"],

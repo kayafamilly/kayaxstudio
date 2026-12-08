@@ -208,6 +208,7 @@ h1, .hero h2, .section-heading h2, .empty h3 { margin: 0; font-family: var(--dis
 .detail-meta { font-size: 13px; color: var(--muted); margin-bottom: 16px; }
 .notice { border: 1px solid #525184; background: #272443; border-left: 4px solid var(--violet); border-radius: 4px; padding: 10px 13px; font-size: 13px; margin: 0 0 16px; color: #f3edf8; }
 .notice[data-error="true"] { border-color: #a3616f; border-left-color: #ff9199; background: #391e2a; }
+.update-notice { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
 .empty { display: grid; place-items: center; text-align: center; border: 1px dashed #514559; border-radius: 6px; padding: 26px 18px; gap: 8px; background: #18151f; }
 .empty > svg { color: var(--violet); width: 24px; height: 24px; }
 .empty h3 { font-size: 32px; }

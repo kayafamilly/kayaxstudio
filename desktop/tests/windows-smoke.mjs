@@ -31,7 +31,7 @@ const server = createServer(async (req, res) => {
   if (req.url.startsWith("/fr/account?")) {
     res.setHeader("Set-Cookie", "test_account=verified; Path=/; HttpOnly; SameSite=Lax");
     res.setHeader("Content-Type", "text/html; charset=utf-8");
-    res.end('<h1>Compte de test</h1><a href="/fr/account/settings?desktop=return">Reprendre l’entretien</a>');
+    res.end('<h1>Compte de test</h1><a href="/fr/account?desktop=return">Reprendre l’entretien</a>');
     return;
   }
   if (req.url === "/api/vibetest/access") {
@@ -41,7 +41,8 @@ const server = createServer(async (req, res) => {
     return;
   }
   if (req.url === "/api/desktop/access") {
-    if (req.headers.cookie?.includes("test_account=verified")) return json({ allowed: true });
+    assert.match(req.headers["x-kayax-desktop-device"], /^[a-f0-9]{64}$/);
+    if (req.headers.cookie?.includes("test_account=verified")) return json({ allowed: true, policy: 2 });
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
     const { appId, action } = JSON.parse(Buffer.concat(chunks).toString());
@@ -51,7 +52,7 @@ const server = createServer(async (req, res) => {
       return json({ error: trialUsed ? "ACCOUNT_REQUIRED" : "TRIAL_RESERVED" });
     }
     if (action === "open") selectedApp = appId;
-    return json({ allowed: true });
+    return json({ allowed: true, policy: 2 });
   }
   if (req.url.startsWith("/api/vibetest/")) {
     if (req.headers.cookie?.includes("vibetest_visitor=known-cookie")) authenticatedRequests++;
@@ -68,7 +69,7 @@ const server = createServer(async (req, res) => {
         assert.ok(request.length < 30_000);
       } else {
         assert.doesNotMatch(request, /filename=|name="jobUrl"/);
-        assert.match(request, category === "business-pitch" ? /Atelier solaire/ : /demanding/);
+        assert.match(request, category === "business-pitch" ? /Atelier solaire/ : /Mon colocataire/);
       }
       return json({ id: "preparation", role: "Chef de projet" });
     }
@@ -281,7 +282,7 @@ try {
     await agent.getByLabel("Nom du projet").fill("Atelier solaire");
     await agent.getByLabel("Décrivez votre projet").fill("Un atelier solaire pour les copropriétés avec un prototype déjà testé.");
   } else {
-    await agent.locator("#scenario").selectOption("neighbour");
+    await agent.locator("#situation").fill("Mon colocataire invite du monde le soir et je veux lui proposer un accord.");
     await agent.locator("#difficulty").selectOption("demanding");
   }
   await agent.getByRole("button", { name: isJob ? "Préparer les questions" : "Préparer la simulation" }).click();
@@ -344,6 +345,7 @@ try {
   await agent.getByRole("button", { name: isJob ? /Business Pitch/ : /Job Interview/ }).click();
   await agent.getByRole("alert").filter({ hasText: "Votre essai est terminé" }).waitFor();
   assert.equal(await agent.locator("#prepare-form").evaluate((form) => form.checkValidity()), false);
+  await desktop.evaluate(({ dialog }) => { dialog.showMessageBox = async () => ({ response: 0 }); });
   const pendingAccount = desktop.waitForEvent("window");
   await agent.locator("#prepare-action").click();
   const account = await pendingAccount;

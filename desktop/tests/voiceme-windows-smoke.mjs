@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron } from "playwright-core";
-import { fileDigest, modelAssetPath, modelFiles, modelPaths, runtimeArchive } from "../engine/voiceme-assets.mjs";
+import { fileDigest, modelAssetPath, modelFiles, modelPaths, qualityFiles, runtimeArchive, voiceQualityPaths } from "../engine/voiceme-assets.mjs";
 import { wavDuration } from "../engine/voiceme.mjs";
 
 const project = fileURLToPath(new URL("..", import.meta.url));
@@ -21,13 +21,36 @@ const operations = [];
 const downloads = [];
 const servedAssets = new Map();
 const fixture = process.env.KAYAX_VOICEME_TEST_MODEL_DIR || process.env.KAYAX_VOICEME_TEST_PRESET;
-// Windows profiles on slower volumes can take longer to write the 227 MB model and runtime.
+// Windows profiles on slower volumes can take longer to write the model and verification tools.
 const installationTimeout = 240_000;
 const cloneReference = process.env.KAYAX_VOICEME_TEST_REFERENCE_WAV;
 const archive = process.env.KAYAX_VOICEME_TEST_RUNTIME_ZIP;
+const quality = process.env.KAYAX_VOICEME_QUALITY_DIR || join(project, ".local", "voiceme-quality");
 let rejectFirstDownload = true;
+let trialConsumed = false;
+let accountConnected = false;
+let pausedAccess;
+function pauseAccess(action) {
+  let arrived, release;
+  const started = new Promise((resolve) => { arrived = resolve; });
+  const wait = new Promise((resolve) => { release = resolve; });
+  pausedAccess = { action, arrived, wait };
+  return {
+    async waitForRequest(timeout) {
+      let timer;
+      const deadline = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error("Expected desktop access request: " + action)), timeout);
+      });
+      try { await Promise.race([started, deadline]); } finally { clearTimeout(timer); }
+    },
+    release,
+  };
+}
 const unavailable = Object.fromEntries(Object.entries(modelFiles).map(([name, size]) => [name, { size, sha256: "0".repeat(64) }]));
-const models = { fr: { ...unavailable }, en: unavailable };
+const models = {
+  fr: { ...unavailable }, en: unavailable,
+  quality: Object.fromEntries(Object.keys(qualityFiles).map((name) => [name, { size: 1, sha256: "0".repeat(64) }])),
+};
 if (fixture) {
   if (!archive) throw new Error("Set KAYAX_VOICEME_TEST_RUNTIME_ZIP to the official Pocket TTS archive.");
   for (const name of Object.keys(modelFiles)) {
@@ -37,6 +60,12 @@ if (fixture) {
     servedAssets.set("/" + modelAssetPath(name, descriptor), file);
   }
   servedAssets.set("/" + modelAssetPath(runtimeArchive.name, runtimeArchive), archive);
+  for (const name of Object.keys(qualityFiles)) {
+    const file = join(quality, name);
+    const descriptor = { size: (await stat(file)).size, sha256: await fileDigest(file) };
+    models.quality[name] = descriptor;
+    servedAssets.set("/" + modelAssetPath(name, descriptor), file);
+  }
 }
 const files = Object.fromEntries(await Promise.all(["index.html", "agent.css", "agent.js", "geist.woff2"].map(async (file) => [
   file, (await readFile(file === "geist.woff2" ? join(project, "ui", "assets", file) : join(agent, file))).toString("base64"),
@@ -47,8 +76,11 @@ const item = {
   ...manifest, bytes: bundle.length, sha256: createHash("sha256").update(bundle).digest("hex"),
   package: `packages/voiceme-${manifest.version}.kaya`,
 };
-const payload = Buffer.from(JSON.stringify({ format: 1, apps: [item] }));
-const catalog = JSON.stringify({ payload: payload.toString("base64"), signature: sign(null, payload, privateKey).toString("base64") });
+function signedCatalog(item) {
+  const payload = Buffer.from(JSON.stringify({ format: 1, apps: [item] }));
+  return JSON.stringify({ payload: payload.toString("base64"), signature: sign(null, payload, privateKey).toString("base64") });
+}
+const catalog = signedCatalog(item);
 const server = createServer(async (request, response) => {
   if (request.url === "/catalog.json") return response.end(catalog);
   if (request.url === "/" + item.package) return response.end(bundle);
@@ -67,7 +99,20 @@ const server = createServer(async (request, response) => {
     for await (const chunk of request) parts.push(chunk);
     const operation = JSON.parse(Buffer.concat(parts).toString());
     operations.push(operation);
-    return response.writeHead(503).end();
+    assert.match(request.headers["x-kayax-desktop-device"], /^[a-f0-9]{64}$/);
+    if (pausedAccess?.action === operation.action) {
+      const gate = pausedAccess;
+      pausedAccess = undefined;
+      gate.arrived();
+      await gate.wait;
+    }
+    if (trialConsumed && !accountConnected) return response.writeHead(403, { "Content-Type": "application/json" }).end(JSON.stringify({ error: "ACCOUNT_REQUIRED", policy: 2 }));
+    if (operation.action === "consume") trialConsumed = true;
+    return response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ allowed: true, policy: 2 }));
+  }
+  if (request.url.startsWith("/fr/account?")) {
+    accountConnected = true;
+    return response.writeHead(200, { "Content-Type": "text/html" }).end('<h1>Compte de test</h1><a href="/fr/account?desktop=return">Continuer</a>');
   }
   response.writeHead(404).end();
 });
@@ -152,26 +197,86 @@ try {
       dialog.showSaveDialog = async () => ({ canceled: false, filePath });
     }, audioFile);
     await page.getByText("Votre voix est prête").waitFor({ timeout: 90_000 });
-    await page.locator("#text").fill("Bonjour. Cette démonstration vérifie que VoiceMe peut générer et enregistrer une phrase en français.");
-    await page.locator("#generate").click();
+    await page.locator("#text").fill("Bonjour. Cette démonstration vérifie que VoiceMe génère une phrase en français. Plusieurs phrases servent ensuite à vérifier le remplacement d’une voix locale. La première voix doit rester intacte tant que le nouveau profil ne peut pas être créé.");
+    const preflight = pauseAccess("check");
+    try {
+      await page.locator("#generate").click();
+      await preflight.waitForRequest(30_000);
+      await page.locator("#cancel").click();
+      await page.getByText("Opération annulée.", { exact: true }).waitFor({ timeout: 5000 });
+      assert.equal(trialConsumed, false);
+      assert.equal(await page.locator("#result").isHidden(), true);
+    } finally { preflight.release(); }
+    const commit = pauseAccess("consume");
+    try {
+      await page.locator("#generate").click();
+      await page.getByText("Génération…", { exact: true }).waitFor();
+      await page.locator("#generation-animation").waitFor();
+      await page.locator("#cancel").waitFor({ state: "hidden", timeout: 150_000 });
+      await commit.waitForRequest(30_000);
+      await page.evaluate(() => window.voiceMe.invoke("cancel"));
+    } finally { commit.release(); }
     await page.locator("#result").waitFor({ timeout: 150_000 });
-    await page.locator("#save").click();
+    assert.equal(await page.locator("#audio").evaluate((element) => element.controlsList.contains("nodownload")), true);
+    assert.equal(await page.locator("#generation-animation").isHidden(), true);
+    await page.getByRole("button", { name: "Télécharger", exact: true }).click();
     await page.getByText("WAV enregistré.").waitFor();
     const wav = await readFile(audioFile);
     assert.equal(await readFile(existingFile, "utf8"), "existing export");
     assert.ok(wavDuration(wav) > 2);
+    await desktop.evaluate(({ dialog }) => { dialog.showSaveDialog = async () => ({ canceled: true }); });
+    await page.getByRole("button", { name: "Télécharger", exact: true }).click();
+    await page.getByRole("button", { name: "Télécharger", exact: true }).waitFor();
+    assert.deepEqual(await readFile(audioFile), wav);
+    const voicePaths = modelPaths(join(profile, "voiceme"), "fr");
+    const beforeReplacement = await fileDigest(voicePaths.profile);
+    await page.locator("#consent").check();
+    page.once("dialog", async (confirm) => {
+      assert.match(confirm.message(), /voix française/);
+      await confirm.dismiss();
+    });
+    await page.getByRole("button", { name: "Réenregistrer ma voix" }).click();
+    assert.equal(await page.locator("#recording").isHidden(), true);
+    await page.locator("#file").setInputFiles({ name: "unreadable.wav", mimeType: "audio/wav", buffer: Buffer.from("invalid WAV") });
+    await page.getByText("Utilisez un enregistrement lisible de 10 à 30 secondes où votre voix est audible.").waitFor();
+    assert.equal(await fileDigest(voicePaths.profile), beforeReplacement);
+    page.once("dialog", confirm => confirm.accept());
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "Remplacer depuis un fichier" }).click();
+    await (await chooser).setFiles({ name: "synthetic-reference.wav", mimeType: "audio/wav", buffer: wav });
+    await page.getByText("Voix française mise à jour").waitFor({ timeout: 180_000 });
+    assert.notEqual(await fileDigest(voicePaths.profile), beforeReplacement);
+    console.log("Cancelled and failed French replacement preserve the old voice. A successful replacement updates it.");
     console.log(`WAV export: ${wavDuration(wav).toFixed(1)} seconds, ${wav.length} bytes`);
     await page.locator("#language").selectOption("en");
     await page.getByRole("button", { name: "Télécharger le modèle" }).waitFor();
     await page.getByRole("button", { name: "Télécharger le modèle" }).click();
     await page.getByText("Le téléchargement a échoué. Vérifiez votre connexion, puis réessayez.").waitFor();
-    assert.equal(downloads.length, 6);
+    assert.equal(downloads.length, 6 + Object.keys(qualityFiles).length);
     assert.deepEqual(errors, []);
-    assert.deepEqual(operations, []);
+    assert.deepEqual(operations, ["open", "check", "check", "consume"].map(action => ({ appId: "voiceme", action })));
+    await page.locator("#language").selectOption("fr");
+    await page.getByText("Votre voix est prête").waitFor();
+    await desktop.evaluate(({ dialog }) => {
+      dialog.showMessageBox = async (_parent, options) => { globalThis.qaGate = options; return { response: options.cancelId }; };
+    });
+    await page.locator("#generate").click();
+    await page.getByText("Votre essai est terminé.", { exact: false }).waitFor();
+    assert.equal(desktop.windows().length, 2);
+    assert.deepEqual(await desktop.evaluate(() => globalThis.qaGate.buttons), ["Se connecter", "Créer un compte", "Annuler"]);
+    await desktop.evaluate(({ dialog }) => { dialog.showMessageBox = async () => ({ response: 0 }); });
+    const account = desktop.waitForEvent("window");
+    await page.locator("#generate").click();
+    const login = await account;
+    await login.getByRole("heading", { name: "Compte de test" }).waitFor();
+    await login.getByRole("link", { name: "Continuer" }).click();
+    await page.locator("#text").fill("Le compte de test permet la synthèse locale sans clé.");
+    await page.locator("#generate").click();
+    await page.waitForFunction(() => !document.querySelector("#result").hidden && !document.querySelector("#generate").disabled, { timeout: 150_000 });
+    assert.deepEqual(operations.map(operation => operation.action), ["open", "check", "check", "consume", "check", "check", "check", "consume"]);
     await page.close();
     await store.locator("#library-tab").click();
     const voiceCard = store.locator("article[data-app=voiceme]");
-    const voicePaths = modelPaths(join(profile, "voiceme"), "fr");
     async function uninstall(deleteVoice) {
       await voiceCard.getByRole("button", { name: "Désinstaller", exact: true }).click();
       const confirm = store.getByRole("dialog");
@@ -180,14 +285,28 @@ try {
       await store.getByText("Votre bibliothèque est vide", { exact: true }).waitFor();
       await assert.rejects(stat(voicePaths.weights), { code: "ENOENT" });
       await assert.rejects(stat(voicePaths.executable), { code: "ENOENT" });
+      await assert.rejects(stat(voiceQualityPaths(join(profile, "voiceme"), models).verifier), { code: "ENOENT" });
       assert.ok(wavDuration(await readFile(audioFile)) > 2);
     }
     await uninstall(false);
-    assert.ok((await stat(voicePaths.profile)).size > 0);
-    await store.locator("#store-tab").click();
-    await install.click();
-    await open.waitFor({ timeout: installationTimeout });
+    const preservedVoice = await fileDigest(voicePaths.profile);
+    const previousVersion = "1.0.1";
+    const previousFiles = { ...files, "models.json": Buffer.from(JSON.stringify({ fr: models.fr, en: models.en })).toString("base64") };
+    const previousBundle = Buffer.from(JSON.stringify({ format: 1, ...manifest, version: previousVersion, files: previousFiles }));
+    const previousItem = { ...item, version: previousVersion, minEngineVersion: "1.7.7", bytes: previousBundle.length,
+      sha256: createHash("sha256").update(previousBundle).digest("hex"), package: `packages/voiceme-${previousVersion}.kaya` };
+    await writeFile(join(profile, "packages", "voiceme.installed"), JSON.stringify({
+      bundle: previousBundle.toString("base64"), catalog: Buffer.from(signedCatalog(previousItem)).toString("base64"),
+    }));
+    await store.reload();
     await store.locator("#library-tab").click();
+    const upgrade = voiceCard.getByRole("button", { name: "Mettre à jour", exact: true });
+    await upgrade.click();
+    await voiceCard.locator('[data-control="update"]').waitFor({ state: "detached", timeout: installationTimeout });
+    const updated = JSON.parse(await readFile(join(profile, "packages", "voiceme.installed"), "utf8"));
+    assert.equal(JSON.parse(Buffer.from(updated.bundle, "base64")).version, manifest.version);
+    assert.equal(await fileDigest(voicePaths.profile), preservedVoice);
+    console.log("Updating the legacy VoiceMe package preserves the enrolled voice.");
     await uninstall(true);
     await assert.rejects(stat(voicePaths.profile), { code: "ENOENT" });
     console.log("VoiceMe uninstall preserves the voice by default, removes models, and honors explicit deletion.");

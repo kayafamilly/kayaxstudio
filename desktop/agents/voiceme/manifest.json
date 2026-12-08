@@ -1,7 +1,7 @@
 {
   "id": "voiceme",
-  "version": "1.0.0",
-  "minEngineVersion": "1.5.0",
+  "version": "1.0.2",
+  "minEngineVersion": "1.7.9",
   "kind": "agent",
   "entry": "index.html",
   "permissions": ["microphone", "voiceme-local"],
@@ -9,7 +9,7 @@
   "name": { "fr": "VoiceMe", "en": "VoiceMe" },
   "category": { "fr": "Studio vocal", "en": "Voice studio" },
   "description": {
-    "fr": "Créez un profil de votre voix sur votre PC et exportez vos scripts en WAV. Installation d’environ 227 Mo.",
-    "en": "Create a profile of your voice on your PC and export your scripts as WAV. Installation uses about 227 MB."
+    "fr": "Créez un profil de votre voix, vérifiez la lecture de vos scripts sur votre PC et téléchargez le résultat en WAV.",
+    "en": "Create a profile of your voice, check that scripts were read on your PC, and download them as WAV files."
   }
 }

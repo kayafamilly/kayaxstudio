@@ -2,10 +2,17 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell } f
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { packageFileType, idPattern, PackageStore } from "./packages.mjs";
+import { atomicWrite, packageFileType, idPattern, PackageStore } from "./packages.mjs";
+import { supportsDesktopApp } from "./catalog.mjs";
+import { createDesktopUpdater } from "./desktop-update.mjs";
+import { accountPrompt, accountProtocol, geminiOpenPrompt, hasGeminiFeatures, parseAccountReturn } from "./account-flow.mjs";
+import { trialDeviceId } from "./trial-device.mjs";
 import { createVoiceMe, removeAbandonedVoiceMeJobs } from "./voiceme.mjs";
 import { installModel, readModelCatalog, removeVoiceMeAssets } from "./voiceme-assets.mjs";
 import { installOneForAllVideo, launchOneForAllVideo, oneForAllVideoId, removeOneForAllVideoRuntime } from "./oneforallvideo.mjs";
+import { createFileWorkspace } from "./anythingpdf/workspace.mjs";
+import { createModuleResolver, readFileModules } from "./anythingpdf/modules.mjs";
+import { MAX_FILE_PLAN_BYTES } from "./anythingpdf/operations.mjs";
 
 const scheme = "kayax";
 const storeOrigin = "kayax://store";
@@ -19,10 +26,16 @@ const feed = !app.isPackaged && process.env.KAYAX_DESKTOP_FEED || site + "/downl
 const preview = !app.isPackaged && process.env.KAYAX_DESKTOP_PREVIEW === "true";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const preload = join(root, "engine", "preload.cjs");
+const macOS = process.platform === "darwin";
+const windowsPlatform = process.platform === "win32";
+const supportsApp = (id) => supportsDesktopApp(process.platform, id);
+const windowIcon = join(app.isPackaged ? join(process.resourcesPath, "app.asar.unpacked") : root,
+  "ui", "assets", windowsPlatform ? "logo.ico" : "logo.png");
 const bounds = { width: 1330, height: 900, minWidth: 690, minHeight: 540 };
 const windows = new Map();
 const busy = new Set();
 const localAgents = new Map();
+const pdfWorkspaces = new Map();
 let oneForAllVideoProcess;
 let pendingVideoLaunchError;
 const oneForAllVideoRuntime = () => join(app.getPath("userData"), "runtimes", oneForAllVideoId);
@@ -35,18 +48,15 @@ async function relayOneForAllVideo(child, message, locale) {
   };
   try {
     const body = JSON.stringify(message.request);
-    if (Buffer.byteLength(body) > 1_200_000) return reply(400);
+    if (Buffer.byteLength(body) > 8_560_000) return reply(400);
     const response = await getAccountSession().fetch(source + "/api/desktop/oneforallvideo", {
       method: "POST", headers: { "Content-Type": "application/json" }, body,
       credentials: "include", useSessionCookies: true, redirect: "error",
       signal: AbortSignal.timeout(92_000),
     });
-    if (response.status === 401 || response.status === 403) {
-      showAccount(locale, storeWindow?.isDestroyed() ? undefined : storeWindow);
-    }
-    if (response.ok) return reply(200, await response.json());
-    await response.body?.cancel().catch(() => {});
-    reply(response.status);
+    const data = await response.json().catch(() => null);
+    if (accountErrors.has(data?.error)) notifyAccount(data.error, oneForAllVideoId, locale);
+    reply(response.status, data || undefined);
   } catch {
     reply(503);
   }
@@ -54,16 +64,20 @@ async function relayOneForAllVideo(child, message, locale) {
 const draftOrigin = new URL(source);
 const voiceMeDrafts = !app.isPackaged && process.env.KAYAX_VOICEME_DRAFTS === "1" &&
   ["127.0.0.1", "localhost", "[::1]"].includes(draftOrigin.hostname);
-const pdfChat = !app.isPackaged && process.env.KAYAX_VIBEPDF_PRIVATE_CHAT === "1" &&
+const privatePdfChat = !app.isPackaged && process.env.KAYAX_VIBEPDF_PRIVATE_CHAT === "1" &&
   draftOrigin.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(draftOrigin.hostname);
+const pdfChat = app.isPackaged || privatePdfChat;
+const pdfTrialExports = new WeakSet();
+const pdfFileTrials = new WeakMap();
 const pdfOperations = {
   session: { GET: 0, POST: 1024, DELETE: 1024 },
   agent: { POST: 3_200_000 },
   design: { POST: 2_000_000 },
   "design/finish": { POST: 1024 },
+  files: { POST: MAX_FILE_PLAN_BYTES },
 };
 
-async function callPrivatePdf(request, operation) {
+async function callPdf(request, operation, window, locale) {
   if (!Object.hasOwn(pdfOperations, operation) || !Object.hasOwn(pdfOperations[operation], request.method)) {
     return new Response(null, { status: 405 });
   }
@@ -71,11 +85,27 @@ async function callPrivatePdf(request, operation) {
   const body = limit ? await request.arrayBuffer() : undefined;
   if (body && body.byteLength > limit) return new Response(null, { status: 413 });
   try {
+    const headers = new Headers({ "Content-Type": "application/json" });
+    if (app.isPackaged) headers.set("X-KayaX-Desktop-Device", await trialDeviceId());
     const response = await getAccountSession().fetch(`${source}/api/vibepdf/${operation}`, {
-      method: request.method, body, headers: { "Content-Type": "application/json" },
+      method: request.method, body, headers,
       credentials: "include", useSessionCookies: true, redirect: "error",
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(240_000)]),
     });
+    if (app.isPackaged && response.ok && response.headers.get("X-Kayax-PDF-Trial") === "granted") {
+      if (operation === "files") {
+        const jobId = response.headers.get("X-Kayax-PDF-Job");
+        const trials = pdfFileTrials.get(window) ?? new Set();
+        if (/^[a-f0-9-]{36}$/.test(jobId ?? "")) trials.add(jobId);
+        pdfFileTrials.set(window, trials);
+      } else {
+        pdfTrialExports.add(window);
+      }
+    }
+    if (request.method === "POST" && (response.status === 401 || response.status === 403)) {
+      const error = await response.clone().json().catch(() => null);
+      if (accountErrors.has(error?.error)) notifyAccount(error.error, "vibepdf", locale, window);
+    }
     return new Response(response.body, { status: response.status, headers: {
       "Content-Type": "application/json", "Cache-Control": "no-store",
     } });
@@ -85,7 +115,10 @@ async function callPrivatePdf(request, operation) {
 }
 let storeWindow;
 let accountWindow;
+let accountContext;
+let accountPromptOpen = false;
 let store;
+let updater;
 let accountSession;
 let voiceCleanup;
 const voiceRoot = () => join(app.getPath("userData"), "voiceme");
@@ -123,7 +156,7 @@ function protect(window, allow) {
 function makeWindow(options, preferences, show = true) {
   return new BrowserWindow({
     ...bounds, backgroundColor: "#0b1219", show, autoHideMenuBar: true,
-    icon: join(root, "ui", "assets", "logo.ico"),
+    ...(macOS ? {} : { icon: windowIcon }),
     ...options,
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, ...preferences },
   });
@@ -145,30 +178,44 @@ const operations = {
   reconnect: ["POST", 400_000], feedback: ["POST", 900_000],
 };
 const apiError = (status, error) => Response.json({ error }, { status });
-const accountErrors = new Set(["ACCOUNT_REQUIRED", "API_KEY_REQUIRED", "SIGN_IN_REQUIRED", "TRIAL_RESERVED"]);
+const accountErrors = new Set(["ACCOUNT_REQUIRED", "API_KEY_REQUIRED", "SIGN_IN_REQUIRED", "EMAIL_NOT_VERIFIED", "TRIAL_RESERVED", "VIDEO_ACCOUNT_REQUIRED"]);
 let accessQueue = Promise.resolve();
 
-async function authorizeApp(appId, action) {
+async function authorizeApp(appId, action, signal) {
   const check = accessQueue.then(async () => {
+    signal?.throwIfAborted();
+    const device = await trialDeviceId().catch(() => { throw new Error("ACCESS_UNAVAILABLE"); });
+    signal?.throwIfAborted();
+    const timeout = AbortSignal.timeout(12000);
     const data = await getAccountSession().fetch(`${source}/api/desktop/access`, {
       method: "POST", body: JSON.stringify({ appId, action }),
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-KayaX-Desktop-Device": device },
       credentials: "include", useSessionCookies: true, redirect: "error",
-      signal: AbortSignal.timeout(12000),
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     }).then((response) => response.json()).catch(() => null);
-    if (data?.allowed === true) return;
+    signal?.throwIfAborted();
+    if (data?.policy === 2 && data.allowed === true) return data;
     throw new Error(accountErrors.has(data?.error) ? data.error : "ACCESS_UNAVAILABLE");
   });
   accessQueue = check.catch(() => {});
   return check;
 }
 
-async function callVibeTest(request, operation) {
+async function authorizeLocalUse(id, action, locale, parent, signal) {
+  try { await authorizeApp(id, action, signal); }
+  catch (error) {
+    signal?.throwIfAborted();
+    if (accountErrors.has(error.message)) notifyAccount(error.message, id, locale, parent);
+    throw error;
+  }
+}
+
+async function callVibeTest(request, operation, window, locale) {
   if (!Object.hasOwn(operations, operation)) return apiError(404, "INVALID_INPUT");
   const [method, limit] = operations[operation];
   if (request.method !== method) return apiError(405, "INVALID_INPUT");
   try {
-    const headers = new Headers();
+    const headers = new Headers({ "X-KayaX-Desktop-Device": await trialDeviceId() });
     let body;
     if (method === "POST") {
       body = await request.arrayBuffer();
@@ -179,6 +226,10 @@ async function callVibeTest(request, operation) {
       method, headers, body, credentials: "include", redirect: "error", useSessionCookies: true,
       signal: AbortSignal.timeout(140000),
     });
+    if (method === "POST" && (response.status === 401 || response.status === 403)) {
+      const error = await response.clone().json().catch(() => null);
+      if (accountErrors.has(error?.error)) notifyAccount(error.error, "vibetest", locale, window);
+    }
     return new Response(await response.arrayBuffer(), {
       status: response.status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
     });
@@ -224,8 +275,8 @@ function showStore() {
     return;
   }
   storeWindow = makeWindow({
-    title: preview ? `kayaXstudio Desktop — Aperçu ${app.getVersion()}` : "kayaXstudio Desktop", titleBarStyle: "hidden",
-    titleBarOverlay: { color: "#151620", symbolColor: "#f1f0f5", height: 34 },
+    title: preview ? `kayaXstudio Desktop — Aperçu ${app.getVersion()}` : "kayaXstudio Desktop",
+    ...(macOS ? {} : { titleBarStyle: "hidden", titleBarOverlay: { color: "#151620", symbolColor: "#f1f0f5", height: 34 } }),
   }, { preload, additionalArguments: ["--kayax-context=store"] }, false);
   protect(storeWindow, (url) => url.startsWith(storeOrigin + "/"));
   if (preview) storeWindow.on("page-title-updated", (event) => event.preventDefault());
@@ -236,18 +287,68 @@ function showStore() {
   void storeWindow.loadURL(storeOrigin + "/");
 }
 
-function showAccount(locale, parent = storeWindow, fromVoiceMe = false) {
+function notifyAccount(code, id, locale, parent = storeWindow, resumeOpen = false) {
   if (accountWindow && !accountWindow.isDestroyed()) return accountWindow.focus();
+  if (accountPromptOpen) return;
+  const { message, buttons, modes } = accountPrompt(code, locale);
+  const cancelId = buttons.length - 1;
+  const options = { type: "info", title: "kayaXstudio", message, buttons, cancelId, defaultId: 0, noLink: true };
+  accountPromptOpen = true;
+  const showing = parent && !parent.isDestroyed() ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options);
+  void showing.then(({ response }) => {
+    if (modes[response]) showAccount(locale, parent, { id, mode: modes[response], resumeOpen });
+  }).catch(() => {}).finally(() => { accountPromptOpen = false; });
+}
+
+async function confirmGeminiOpen(id, locale) {
+  if (accountWindow && !accountWindow.isDestroyed()) {
+    accountWindow.focus();
+    return false;
+  }
+  if (accountPromptOpen) return false;
+  accountPromptOpen = true;
+  const parent = storeWindow && !storeWindow.isDestroyed() ? storeWindow : undefined;
+  try {
+    const options = geminiOpenPrompt(id, locale);
+    const { response } = await (parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options));
+    if (response === 0) showAccount(locale, parent, { id, mode: "key", resumeOpen: true });
+    return response === 1;
+  } finally {
+    accountPromptOpen = false;
+  }
+}
+
+function showAccount(locale, parent = storeWindow, { id = "", mode = "login", resumeOpen = false, verified = false } = {}) {
   const language = locale === "en" ? "en" : "fr";
+  const query = new URLSearchParams({ from: "desktop-app" });
+  if (id) query.set("app", id);
+  if (verified) query.set("verified", "1");
+  if (mode === "key") query.set("intent", "key");
+  else if (mode !== "settings") query.set("mode", mode);
+  const home = `/${language}/account`;
+  const path = mode === "key" ? home + "/onboarding" : mode === "settings" ? home + "/settings" : home;
+  const destination = `${source}${path}?${query}`;
+  if (accountWindow && !accountWindow.isDestroyed()) {
+    accountWindow.focus();
+    if (verified) {
+      accountContext ??= { id, locale: language, parent, resumeOpen };
+      void accountWindow.loadURL(destination).catch(() => {});
+    }
+    return;
+  }
+  accountContext = { id, locale: language, parent, resumeOpen };
   const allowed = (target) => {
     const url = new URL(target);
     return url.origin === source && /^\/(?:fr|en)\/account(?:\/|$)/.test(url.pathname);
   };
   const window = makeWindow({ width: 1000, height: 760, parent: parent?.isDestroyed() ? undefined : parent, title: "Compte kayaXstudio" }, { session: getAccountSession() });
   accountWindow = window;
+  let completed = false;
   protect(window, (url) => {
     const destination = new URL(url);
-    if (allowed(url) && destination.searchParams.get("desktop") === "return") {
+    if (allowed(url) && [home, home + "/settings"].includes(destination.pathname) &&
+        destination.searchParams.get("desktop") === "return") {
+      completed = true;
       setImmediate(() => { if (!window.isDestroyed()) window.close(); });
       return false;
     }
@@ -255,12 +356,31 @@ function showAccount(locale, parent = storeWindow, fromVoiceMe = false) {
     if (destination.origin === "https://aistudio.google.com") void shell.openExternal(url);
     return false;
   });
+  window.webContents.on("did-navigate", (_event, url) => {
+    if (!allowed(url)) return;
+    const target = new URL(url);
+    if (target.pathname !== home + "/desktop-verified" || target.searchParams.has("error")) return;
+    query.delete("mode");
+    void window.loadURL(`${source}${home}/onboarding?${query}`).catch(() => {});
+  });
   accountWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (new URL(url).origin === "https://aistudio.google.com") void shell.openExternal(url);
     return { action: "deny" };
   });
-  accountWindow.on("closed", () => windows.get("vibetest")?.webContents.send("account:closed"));
-  void accountWindow.loadURL(`${source}/${language}/account?mode=login&from=${fromVoiceMe ? "voiceme" : "desktop"}`);
+  window.on("closed", () => {
+    const context = accountContext;
+    accountWindow = undefined;
+    accountContext = undefined;
+    for (const agent of windows.values()) {
+      if (!agent.isDestroyed()) agent.webContents.send("account:closed");
+    }
+    if (context?.parent && !context.parent.isDestroyed()) context.parent.focus();
+    if (completed && context?.resumeOpen && context.id && !busy.has(context.id)) {
+      busy.add(context.id);
+      void openAgent(context.id, context.locale, undefined, true).catch(() => {}).finally(() => busy.delete(context.id));
+    }
+  });
+  void window.loadURL(destination).catch(() => {});
 }
 
 function reportVideoLaunchError(code) {
@@ -268,18 +388,29 @@ function reportVideoLaunchError(code) {
   if (storeWindow && !storeWindow.isDestroyed()) storeWindow.webContents.send("store:video-launch-error");
 }
 
-async function openAgent(id, locale, progress) {
-  if (windows.has(id)) {
-    const window = windows.get(id);
+async function openAgent(id, locale, progress, skipKeyGuide = false) {
+  const existingWindow = windows.get(id);
+  const existingVideo = id === oneForAllVideoId && oneForAllVideoProcess;
+  if (!skipKeyGuide && hasGeminiFeatures(id) && (existingWindow || existingVideo?.connected)) {
+    const access = await authorizeApp(id, "open").catch(() => null);
+    if (access?.keySetupRequired) {
+      if (!await confirmGeminiOpen(id, locale)) return;
+      skipKeyGuide = true;
+    }
+  }
+  if (existingWindow && !existingWindow.isDestroyed()) {
+    const window = existingWindow;
     if (window.isMinimized()) window.restore();
     return window.focus();
   }
+  if (existingVideo?.connected) {
+    existingVideo.send("oneforallvideo:focus", () => {});
+    return;
+  }
   const { item, bundle } = await store.load(id);
+  const access = await authorizeApp(id, "open");
+  if (!skipKeyGuide && hasGeminiFeatures(id) && access.keySetupRequired && !await confirmGeminiOpen(id, locale)) return;
   if (id === oneForAllVideoId && bundle.permissions.includes("oneforallvideo-local")) {
-    if (oneForAllVideoProcess?.connected) {
-      oneForAllVideoProcess.send("oneforallvideo:focus", () => {});
-      return;
-    }
     const profile = join(app.getPath("userData"), "agent-profiles", oneForAllVideoId);
     await mkdir(profile, { recursive: true });
     const child = await launchOneForAllVideo(oneForAllVideoRuntime(), profile, bundle,
@@ -296,8 +427,7 @@ async function openAgent(id, locale, progress) {
   const voiceMe = bundle.permissions.includes("voiceme-local");
   const models = voiceMe ? voiceModelsFrom(bundle) : null;
   if (voiceMe) await cleanVoiceJobs();
-  if (!pdf && !voiceMe) await authorizeApp(id, "open");
-  const title = pdf ? "AnythingPDF" : item.name[locale] || item.name.fr;
+  const title = pdf ? "AnythingFile" : item.name[locale] || item.name.fr;
   const ses = session.fromPartition(`agent-${id}`);
   const origin = `${scheme}://${id}`;
   const api = bundle.permissions.includes("vibetest-api");
@@ -308,11 +438,51 @@ async function openAgent(id, locale, progress) {
   }, false);
   windows.set(id, window);
   if (pdf) window.on("page-title-updated", event => event.preventDefault());
+  if (pdf) {
+    const contentsId = window.webContents.id;
+    const reportProgress = value => {
+      if (!window.isDestroyed()) window.webContents.send("vibepdf:file-progress", value);
+    };
+    const resolveBinaries = app.isPackaged || bundle.files["runtimes.json"] ? createModuleResolver({
+      root: join(app.getPath("userData"), "runtimes", "anythingpdf"),
+      entries: readFileModules(bundle),
+      feed,
+      progress: reportProgress,
+    }) : undefined;
+    const workspace = createFileWorkspace({
+      root: join(app.getPath("temp"), "kayax-anythingpdf"),
+      locale,
+      resolveBinaries,
+      pick: async (directory) => (await dialog.showOpenDialog(window, {
+        properties: directory ? ["openDirectory"] : ["openFile", "multiSelections"],
+      })).filePaths,
+      pickExport: async () => (await dialog.showOpenDialog(window, {
+        title: locale === "fr" ? "Choisir le dossier d’export" : "Choose an export folder",
+        properties: ["openDirectory", "createDirectory"],
+      })).filePaths[0],
+      pickCertificate: async () => (await dialog.showOpenDialog(window, {
+        title: locale === "fr" ? "Choisir le certificat à utiliser" : "Choose a certificate to use",
+        properties: ["openFile"],
+        filters: [{ name: "PKCS#12", extensions: ["p12", "pfx"] }],
+      })).filePaths[0],
+      authorize: async (jobId) => {
+        if (!app.isPackaged) return;
+        if (!pdfFileTrials.get(window)?.delete(jobId)) await authorizeLocalUse(id, "consume", locale, window);
+      },
+      progress: reportProgress,
+    });
+    pdfWorkspaces.set(contentsId, workspace);
+    window.webContents.once("destroyed", () => {
+      pdfWorkspaces.delete(contentsId);
+      void workspace.close();
+    });
+  }
   if (voiceMe) {
     const agent = createVoiceMe({
       root: voiceRoot(), window, dialog, models, feed,
       openExternal: (url) => shell.openExternal(url),
       draft: voiceMeDrafts ? draftVoiceMe : undefined,
+      authorizeGeneration: (action, signal) => authorizeLocalUse(id, action, locale, window, signal),
     });
     const contentsId = window.webContents.id;
     localAgents.set(contentsId, agent);
@@ -338,8 +508,8 @@ async function openAgent(id, locale, progress) {
     if (!sameAgent(request.url)) return apiError(404, "INVALID_INPUT");
     const path = new URL(request.url).pathname.slice(1);
     const name = pdf ? path.toLowerCase() : path;
-    if (pdf && pdfChat && name.startsWith("api/vibepdf/")) return callPrivatePdf(request, name.slice(12));
-    if (api && name.startsWith("api/vibetest/")) return callVibeTest(request, name.slice(13));
+    if (pdf && pdfChat && name.startsWith("api/vibepdf/")) return callPdf(request, name.slice(12), window, locale);
+    if (api && name.startsWith("api/vibetest/")) return callVibeTest(request, name.slice(13), window, locale);
     if (request.method !== "GET" || !Object.hasOwn(bundle.files, name)) return new Response(null, { status: 404 });
     return localResponse(name, Buffer.from(bundle.files[name], "base64"), network, pdf);
   });
@@ -356,21 +526,45 @@ function shortcut(id) {
 async function addShortcut(item) {
   if (!app.isPackaged || process.platform !== "win32") return;
   const filename = shortcut(item.id);
-  const name = item.id === "vibepdf" ? "AnythingPDF" : item.name.fr;
+  const name = item.id === "vibepdf" ? "AnythingFile" : item.name.fr;
   const displayName = name.replace(/[^\p{L}\p{N} _-]/gu, "").slice(0, 80);
   await mkdir(join(filename, ".."), { recursive: true });
   const named = join(filename, "..", `${displayName} (${item.id}).lnk`);
-  shell.writeShortcutLink(named, { target: process.execPath, args: `--open-agent=${item.id}`, description: name, appUserModelId: "com.kayaxstudio.desktop" });
+  shell.writeShortcutLink(named, {
+    target: process.execPath, args: `--open-agent=${item.id}`, description: name,
+    appUserModelId: "com.kayaxstudio.desktop", icon: process.execPath, iconIndex: 0,
+  });
 }
 
 async function removeShortcut(item) {
   if (!app.isPackaged || process.platform !== "win32" || !item) return;
   const displayName = item.name.fr.replace(/[^\p{L}\p{N} _-]/gu, "").slice(0, 80);
-  const names = item.id === "vibepdf" ? new Set([displayName, "VibePDF", "AnythingPDF"]) : [displayName];
+  const names = item.id === "vibepdf" ? new Set([displayName, "VibePDF", "AnythingPDF", "AnythingFile"]) : [displayName];
   for (const name of names) await rm(join(shortcut(item.id), "..", `${name} (${item.id}).lnk`), { force: true });
 }
 
 function registerCommands() {
+  ipcMain.handle("vibepdf:files", (event, action, value) => {
+    const workspace = pdfWorkspaces.get(event.sender.id);
+    if (!workspace || event.senderFrame?.parent || !event.senderFrame?.url.startsWith("kayax://vibepdf/")) {
+      throw new Error("FORBIDDEN");
+    }
+    const guide = join(app.getPath("userData"), "anythingpdf-guide-v1");
+    if (action === "guide-status") return readFile(guide, "utf8").then(value => value === "seen", error => {
+      if (error.code === "ENOENT") return false;
+      throw error;
+    });
+    if (action === "guide-complete") return atomicWrite(guide, "seen");
+    return workspace.invoke(action, value);
+  });
+  ipcMain.handle("vibepdf:account", (event, code) => {
+    const window = windows.get("vibepdf");
+    if (!pdfChat || !window || event.sender !== window.webContents || event.senderFrame?.parent ||
+        !event.senderFrame?.url.startsWith("kayax://vibepdf/")) throw new Error("FORBIDDEN");
+    showAccount(new URL(event.senderFrame.url).searchParams.get("lang"), window, {
+      id: "vibepdf", mode: code === "API_KEY_REQUIRED" ? "key" : "login",
+    });
+  });
   ipcMain.handle("vibepdf:save", async (event, name, bytes) => {
     const window = windows.get("vibepdf");
     if (!window || event.sender !== window.webContents || event.senderFrame?.parent ||
@@ -381,7 +575,17 @@ function registerCommands() {
     const defaultPath = name.slice(0, -4).replace(/[^\p{L}\p{N} ._-]/gu, "_").slice(0, 176) + ".pdf";
     const result = await dialog.showSaveDialog(window, { defaultPath, filters: [{ name: "PDF", extensions: ["pdf"] }] });
     if (result.canceled || !result.filePath) return false;
-    await writeFile(result.filePath, bytes);
+    const locale = new URL(event.senderFrame.url).searchParams.get("lang");
+    let usedTrialExport = false;
+    try {
+      await atomicWrite(result.filePath, bytes, undefined, async () => {
+        usedTrialExport = pdfTrialExports.delete(window);
+        if (!usedTrialExport) await authorizeLocalUse("vibepdf", "consume", locale, window);
+      });
+    } catch (error) {
+      if (usedTrialExport) pdfTrialExports.add(window);
+      throw error;
+    }
     return true;
   });
   ipcMain.handle("voiceme:invoke", (event, action, value) => {
@@ -393,6 +597,9 @@ function registerCommands() {
   });
   ipcMain.handle("store:action", async (event, action, id, locale, deleteVoice = false) => {
     if (event.sender !== storeWindow?.webContents || event.senderFrame?.parent || !event.senderFrame?.url.startsWith(storeOrigin + "/")) throw new Error("FORBIDDEN");
+    if (action === "update-status") return updater?.status() ?? { status: "idle" };
+    if (action === "update-install") return updater?.install() ?? "unavailable";
+    if (updater?.status().status === "installing") throw new Error("APP_BUSY");
     if (action === "catalog") return store.catalog();
     if (action === "cached-catalog") return store.cachedCatalog();
     if (action === "installed") return store.installed();
@@ -401,13 +608,14 @@ function registerCommands() {
       pendingVideoLaunchError = undefined;
       return code;
     }
-    if (action === "account") return showAccount(locale, storeWindow, id === "voiceme");
+    if (action === "account") return showAccount(locale, storeWindow, { mode: "settings" });
     if (action === "site") return shell.openExternal(`${site}/${locale === "en" ? "en" : "fr"}/desktop`);
     if (action === "project") {
       if (typeof id !== "string" || !Object.hasOwn(projectWebsites, id)) throw new Error("FORBIDDEN");
       return shell.openExternal(projectWebsites[id](locale === "en" ? "en" : "fr"));
     }
     if (typeof id !== "string" || !idPattern.test(id) || busy.has(id)) throw new Error("APP_BUSY");
+    if (!supportsApp(id)) throw new Error("UNSUPPORTED_PLATFORM");
     busy.add(id);
     let previousPercent = -1;
     const publishProgress = (value) => {
@@ -433,7 +641,11 @@ function registerCommands() {
             try {
               await installModel(voiceRoot(), locale === "en" ? "en" : "fr", voiceModelsFrom(bundle), feed,
                 AbortSignal.any([controller.signal, AbortSignal.timeout(900_000)]),
-                (stage, value) => publishProgress(stage === "weights" ? .05 + .88 * value : .93 + .06 * value));
+                (stage, value) => {
+                  if (stage === "weights") publishProgress(.05 + .69 * value);
+                  else if (stage === "runtime") publishProgress(.74 + .04 * value);
+                  else publishProgress(.78 + .21 * value);
+                });
             } catch (error) {
               if (error.message === "UNSUPPORTED_PLATFORM") throw error;
               throw new Error("VOICEME_INSTALL_FAILED");
@@ -464,22 +676,39 @@ function registerCommands() {
         return;
       }
       throw new Error("FORBIDDEN");
+    } catch (error) {
+      if (action === "open" && accountErrors.has(error.message)) notifyAccount(error.message, id, locale, storeWindow, true);
+      throw error;
     } finally { busy.delete(id); }
   });
-  ipcMain.handle("agent:account", (event, locale) => {
+  ipcMain.handle("agent:account", (event, locale, code) => {
     if (event.sender !== windows.get("vibetest")?.webContents || event.senderFrame?.parent) throw new Error("FORBIDDEN");
-    showAccount(locale, windows.get("vibetest"));
+    if (accountErrors.has(code)) return notifyAccount(code, "vibetest", locale, windows.get("vibetest"));
+    showAccount(locale, windows.get("vibetest"), {
+      id: "vibetest",
+    });
   });
 }
 
 async function openFromArguments(args) {
+  if (updater?.status().status === "installing") return;
+  const verified = parseAccountReturn(args);
+  if (verified) {
+    const context = accountContext;
+    if (verified.id && !supportsApp(verified.id)) return;
+    const id = context?.id || verified.id;
+    showAccount(context?.locale || verified.locale, context?.parent || windows.get(id) || storeWindow, {
+      id, verified: true, resumeOpen: context?.resumeOpen ?? Boolean(id && !windows.has(id)),
+    });
+    return;
+  }
   const id = args.find((arg) => arg.startsWith("--open-agent="))?.slice(13);
-  if (!id || !idPattern.test(id) || busy.has(id)) return;
+  if (!id || !idPattern.test(id) || !supportsApp(id) || busy.has(id)) return;
   const locale = app.getLocale().startsWith("fr") ? "fr" : "en";
   busy.add(id);
   try { await openAgent(id, locale); }
   catch (error) {
-    if (accountErrors.has(error.message)) showAccount(locale, storeWindow, id === "voiceme");
+    if (accountErrors.has(error.message)) notifyAccount(error.message, id, locale, storeWindow, true);
     else if (id === oneForAllVideoId) reportVideoLaunchError(error.message === "VIDEO_RUNTIME_INVALID" ? error.message : "VIDEO_START_FAILED");
   }
   finally { busy.delete(id); }
@@ -487,19 +716,40 @@ async function openFromArguments(args) {
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
+  if (macOS) {
+    app.on("open-url", (event, url) => {
+      event.preventDefault();
+      if (parseAccountReturn([url])) void dispatchArguments([url]);
+    });
+    app.on("activate", () => void ready.then(showStore));
+  }
   const ready = app.whenReady().then(async () => {
-    Menu.setApplicationMenu(null);
+    if (!macOS) Menu.setApplicationMenu(null);
     const publicKey = await readFile(join(root, "trust", "public.pem"), "utf8");
-    store = new PackageStore(join(app.getPath("userData"), "packages"), feed, publicKey, app.getVersion());
+    store = new PackageStore(join(app.getPath("userData"), "packages"), feed, publicKey, app.getVersion(), supportsApp);
+    if (app.isPackaged && windowsPlatform) {
+      if (!app.isDefaultProtocolClient(accountProtocol)) app.setAsDefaultProtocolClient(accountProtocol);
+      updater = createDesktopUpdater({
+        directory: join(app.getPath("userData"), "desktop-updates"),
+        feed, publicKey, currentVersion: app.getVersion(),
+        onStatus: (status) => {
+          if (storeWindow && !storeWindow.isDestroyed()) storeWindow.webContents.send("store:update-status", status);
+        },
+        canRestart: () => !busy.size && !accountPromptOpen && !oneForAllVideoProcess?.connected &&
+          BrowserWindow.getAllWindows().every(window => window === storeWindow),
+        quit: () => app.quit(),
+      });
+      setTimeout(() => void updater.check(), 8000).unref();
+      setInterval(() => void updater.check(), 4 * 60 * 60_000).unref();
+    }
     registerShell();
     registerCommands();
     showStore();
     await openFromArguments(process.argv);
   });
-  app.on("second-instance", (_event, args) => {
-    void ready.then(() => { showStore(); return openFromArguments(args); });
-  });
+  const dispatchArguments = (args) => ready.then(() => { showStore(); return openFromArguments(args); });
+  app.on("second-instance", (_event, args) => void dispatchArguments(args));
   app.on("window-all-closed", () => {
-    if (!oneForAllVideoProcess?.connected) app.quit();
+    if (!macOS && !oneForAllVideoProcess?.connected) app.quit();
   });
 }

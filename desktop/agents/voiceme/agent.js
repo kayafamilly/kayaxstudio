@@ -2,19 +2,26 @@ const $ = (id) => document.getElementById(id);
 const locale = new URLSearchParams(location.search).get("lang") === "en" ? "en" : "fr";
 const en = {
   language: "Voice language", yourVoice: "Your voice", script: "Script", spoken: "Text to read",
-  setupHint: "VoiceMe downloads about 219 MB for this language. You can then use your voice offline.",
+  setupHint: "VoiceMe downloads the language model and verification tools used on this PC.",
   downloadModel: "Download model",
   referenceHint: "Record or import 10 to 30 seconds of your own voice. Use clear speech without background music.",
   consent: "This is my own voice and I consent to replicating it on this computer.",
   record: "Record", stop: "Stop recording", import: "Import", delete: "Delete my voice",
+  recordAgain: "Record my voice again", replaceFile: "Replace from a file",
+  voiceLanguage: { fr: "French", en: "English" },
+  replaceConfirm: (language) => `Replace your ${language} voice? Your current voice is kept until the replacement succeeds.`,
+  voiceSaved: (language) => `${language} voice updated.`,
+  scriptLimit: "Up to 8,000 characters per generation.",
   prompt: "What should your voice say?", seconds: "Target length (seconds)", news: "Current events",
   sources: "Facts and excerpts from dated sources", draft: "Write script", tone: "Tone", neutral: "Natural",
-  calm: "Calm", energetic: "Energetic", toneHint: "Punctuation and phrasing shape how the text sounds.",
-  generate: "Generate audio", cancel: "Cancel", result: "Your audio", save: "Save WAV",
+  calm: "Calm", energetic: "Energetic", toneHint: "Tone controls speed and pauses. Punctuation guides the reading.",
+  generate: "Generate audio", cancel: "Cancel", result: "Your audio", save: "Download",
   needsModel: "Set up the local model", needsVoice: "Create a voice profile", ready: "Your voice is ready",
   microphone: "Requesting microphone access…", recording: "Recording", loading: "Loading…",
-  weights: "Downloading the voice model…", runtime: "Preparing the Windows runtime…",
-  enrolling: "Creating your voice profile…", generating: "Synthesizing on your PC…", drafting: "Writing your script…",
+  weights: "Downloading the voice model…", runtime: "Preparing the Windows runtime…", quality: "Downloading the verification tools…",
+  enrolling: "Creating your voice profile…", generating: "Generating…", drafting: "Writing your script…",
+  omitted: (passage) => `VoiceMe could not verify this passage. Generate again or review the wording. “${passage}”`,
+  VERIFICATION_FAILED: "VoiceMe could not finish checking the audio. Try generating it again.",
   saved: "WAV saved.", deleteConfirm: "Delete the saved voice profile for this language?",
   desktopOnly: "Open VoiceMe in kayaXstudio Desktop to continue.",
   DOWNLOAD_FAILED: "The download failed. Check your connection and try again.",
@@ -25,15 +32,25 @@ const en = {
   PROVIDER_QUOTA: "Gemini’s quota is exhausted. You can paste a script or try again later.",
   DRAFT_UNAVAILABLE: "Gemini drafting is unavailable. You can paste a script to continue.",
   CANCELLED: "Cancelled.", BUSY: "An operation is already in progress.",
+  ACCOUNT_REQUIRED: "Your trial is over. Sign in to your kayaXstudio account to generate more audio.",
+  SIGN_IN_REQUIRED: "Sign in to your kayaXstudio account to continue.",
+  EMAIL_NOT_VERIFIED: "Verify your email address to continue.",
+  ACCESS_UNAVAILABLE: "VoiceMe could not check your access. Check your internet connection and try again.",
   RUNTIME_INVALID: "Windows runtime integrity could not be verified. Download the model again.",
   UNSUPPORTED_PLATFORM: "The Pocket TTS runtime requires Windows x64 and an AVX2-capable processor.",
   SYNTHESIS_FAILED: "VoiceMe could not finish. Check the recording or script and try again.",
 };
 const fr = {
+  recordAgain: "Réenregistrer ma voix", replaceFile: "Remplacer depuis un fichier",
+  voiceLanguage: { fr: "française", en: "anglaise" },
+  replaceConfirm: (language) => `Remplacer votre voix ${language} ? Votre voix actuelle est conservée jusqu’à la réussite du remplacement.`,
+  voiceSaved: (language) => `Voix ${language} mise à jour.`,
   stop: "Arrêter l’enregistrement", needsModel: "Préparer le modèle local", needsVoice: "Créer un profil vocal",
   ready: "Votre voix est prête", microphone: "Autorisation du microphone…", recording: "Enregistrement", loading: "Chargement…",
-  weights: "Téléchargement du modèle vocal…", runtime: "Préparation du moteur Windows…",
-  enrolling: "Création de votre profil vocal…", generating: "Synthèse sur votre PC…", drafting: "Rédaction du script…",
+  weights: "Téléchargement du modèle vocal…", runtime: "Préparation du moteur Windows…", quality: "Téléchargement des outils de vérification…",
+  enrolling: "Création de votre profil vocal…", generating: "Génération…", drafting: "Rédaction du script…",
+  omitted: (passage) => `VoiceMe n’a pas pu vérifier ce passage. Relancez la génération ou revoyez la formulation. « ${passage} »`,
+  VERIFICATION_FAILED: "VoiceMe n’a pas pu terminer la vérification de l’audio. Relancez la génération.",
   saved: "WAV enregistré.", deleteConfirm: "Supprimer le profil vocal enregistré pour cette langue ?",
   desktopOnly: "Ouvrez VoiceMe dans kayaXstudio Desktop pour continuer.",
   DOWNLOAD_FAILED: "Le téléchargement a échoué. Vérifiez votre connexion, puis réessayez.",
@@ -44,6 +61,10 @@ const fr = {
   PROVIDER_QUOTA: "Quota Gemini épuisé. Vous pouvez coller un script ou réessayer plus tard.",
   DRAFT_UNAVAILABLE: "La rédaction Gemini est indisponible. Collez un script pour continuer.",
   CANCELLED: "Opération annulée.", BUSY: "Une opération est déjà en cours.",
+  ACCOUNT_REQUIRED: "Votre essai est terminé. Connectez-vous à votre compte kayaXstudio pour générer d’autres audios.",
+  SIGN_IN_REQUIRED: "Connectez-vous à votre compte kayaXstudio pour continuer.",
+  EMAIL_NOT_VERIFIED: "Validez votre adresse email pour continuer.",
+  ACCESS_UNAVAILABLE: "VoiceMe n’a pas pu vérifier votre accès. Vérifiez votre connexion Internet, puis réessayez.",
   RUNTIME_INVALID: "Impossible de vérifier le moteur Windows. Relancez le téléchargement du modèle.",
   UNSUPPORTED_PLATFORM: "Pocket TTS requiert Windows x64 et un processeur compatible AVX2.",
   SYNTHESIS_FAILED: "VoiceMe n’a pas pu terminer. Vérifiez l’enregistrement ou le script, puis réessayez.",
@@ -58,7 +79,9 @@ $("language").value = locale;
 
 let state = { ready: false, voice: false, drafting: false };
 let operation;
+let finalizing = false;
 let recorder;
+let cancelRecording;
 let playbackUrl;
 let referenceLoading = false;
 const bridge = window.voiceMe;
@@ -67,6 +90,7 @@ const language = () => $("language").value;
 function message(text, error = false) {
   $("status").textContent = text;
   $("status").toggleAttribute("data-error", error);
+  $("generation-animation").hidden = text !== t.generating;
 }
 
 function render() {
@@ -81,18 +105,19 @@ function render() {
   $("install").disabled = busy;
   $("consent").disabled = busy || Boolean(recorder) || referenceLoading;
   $("record").disabled = busy || referenceLoading || !$("consent").checked || Boolean(recorder && !recording);
-  $("record").textContent = recording ? t.stop : t.record;
+  $("record").textContent = recording ? t.stop : state.voice ? t.recordAgain : t.record;
+  $("import").textContent = state.voice ? t.replaceFile : t.import;
   $("import").disabled = $("record").disabled || Boolean(recorder);
   $("delete").disabled = busy || Boolean(recorder) || referenceLoading;
   $("save").disabled = busy;
   $("draft").disabled = busy || Boolean(recorder) || referenceLoading;
   $("generate").disabled = busy || Boolean(recorder) || referenceLoading || !state.ready || !state.voice || !$("text").value.trim();
-  $("cancel").hidden = !busy;
+  $("cancel").hidden = finalizing || (!busy && !recording);
 }
 
 async function call(action, args) {
   const result = await bridge.invoke(action, args);
-  if (result?.error) throw new Error(result.error);
+  if (result?.error) throw Object.assign(new Error(result.error), { passage: result.passage });
   return result;
 }
 
@@ -121,15 +146,17 @@ async function perform(progress, task) {
     await task(signal);
     if ($("status").textContent === progress || progress === t.weights) message("");
   } catch (error) {
-    const code = signal.aborted ? "CANCELLED" : error.message;
+    const code = signal.aborted && !finalizing ? "CANCELLED" : error.message;
     if (code === "MODEL_REQUIRED" || code === "RUNTIME_INVALID") await refresh().catch(() => {});
-    message(t[code] || t.SYNTHESIS_FAILED, true);
+    message(code === "SUSPECTED_OMISSION" && typeof error.passage === "string"
+      ? t.omitted(error.passage) : t[code] || t.SYNTHESIS_FAILED, true);
     if (code === "SOURCES_REQUIRED") {
       $("news").checked = true;
       $("sources-box").hidden = false;
       $("sources").focus();
     }
   } finally {
+    finalizing = false;
     operation = undefined;
     render();
   }
@@ -170,11 +197,13 @@ async function referenceWav(blob) {
 
 function enroll(blob) {
   return perform(t.enrolling, async (signal) => {
+    const selectedLanguage = language();
     const wav = await referenceWav(blob);
     signal.throwIfAborted();
-    const value = await call("enroll", { language: language(), consent: $("consent").checked, wav });
+    const value = await call("enroll", { language: selectedLanguage, consent: $("consent").checked, wav });
     state.voice = value.voice;
     clearAudio();
+    message(t.voiceSaved(t.voiceLanguage[selectedLanguage]));
   });
 }
 
@@ -184,6 +213,7 @@ async function record() {
     render();
     return;
   }
+  if (!confirmReplacement()) return;
   referenceLoading = true;
   message(t.microphone);
   render();
@@ -197,6 +227,11 @@ async function record() {
     recorder = current;
     current.addEventListener("dataavailable", (event) => { if (event.data.size) parts.push(event.data); });
     const indicator = $("recording");
+    let cancelled = false;
+    cancelRecording = () => {
+      cancelled = true;
+      if (current.state === "recording") current.stop();
+    };
     indicator.hidden = false;
     indicator.textContent = t.recording + " · 0 s";
     const timer = setInterval(() => {
@@ -213,6 +248,7 @@ async function record() {
       for (const track of stream.getTracks()) track.stop();
       indicator.hidden = true;
       recorder = undefined;
+      cancelRecording = undefined;
       render();
     };
     window.addEventListener("pagehide", cleanup, { once: true });
@@ -223,6 +259,7 @@ async function record() {
     current.addEventListener("stop", () => {
       if (recorder !== current) return;
       cleanup();
+      if (cancelled) { message(t.CANCELLED); return; }
       void enroll(new Blob(parts, { type: current.mimeType }));
     }, { once: true });
     message("");
@@ -251,7 +288,10 @@ $("install").onclick = () => void perform(t.weights, async () => {
 });
 $("consent").onchange = render;
 $("record").onclick = () => void record();
-$("import").onclick = () => $("file").click();
+function confirmReplacement() {
+  return !state.voice || window.confirm(t.replaceConfirm(t.voiceLanguage[language()]));
+}
+$("import").onclick = () => { if (confirmReplacement()) $("file").click(); };
 $("file").onchange = () => {
   const file = $("file").files[0];
   $("file").value = "";
@@ -292,14 +332,22 @@ $("save").onclick = () => void perform(t.loading, async () => {
   if (value.saved) message(t.saved);
 });
 $("cancel").onclick = () => {
+  if (finalizing) return;
+  if (cancelRecording) { cancelRecording(); return; }
   operation?.abort();
   void call("cancel").catch(() => {});
 };
+bridge?.finalizing?.(() => {
+  if (operation) {
+    finalizing = true;
+    render();
+  }
+});
 bridge?.progress(({ stage, percent }) => {
   $("download").hidden = false;
-  if (stage === "weights") $("download").value = percent;
+  if (stage === "weights" || stage === "quality") $("download").value = percent;
   else $("download").removeAttribute("value");
-  message(stage === "weights" ? t.weights + " " + percent + "%" : t.runtime);
+  message(stage === "runtime" ? t.runtime : t[stage] + " " + percent + "%");
 });
 
 if (bridge) void perform(t.loading, refresh);

@@ -7,7 +7,8 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { downloadVerified, fileDigest, localModelConfig, matchesAsset, modelAssetPath, modelFiles,
-  readModelCatalog, runtimeArchive, voiceModels, weightsSize } from "../engine/voiceme-assets.mjs";
+  qualityFiles, readModelCatalog, runtimeArchive, voiceModels, weightsSize } from "../engine/voiceme-assets.mjs";
+import { describeVoiceQuality, voiceQualitySource } from "./voiceme-quality-assets.mjs";
 
 const desktop = fileURLToPath(new URL("..", import.meta.url));
 const sourceDirectory = () => resolve(process.env.KAYAX_VOICEME_MODELS_DIR || join(desktop, ".local", "voiceme-models"));
@@ -54,8 +55,10 @@ export async function prepareModelAssets(destination) {
     }
     if (models[language]["model.safetensors"].sha256 !== provenance.sha256) throw new Error("Official cloning weights have changed for " + language + ".");
   }
+  models.quality = await describeVoiceQuality();
   const catalog = JSON.stringify(models);
-  await stageModelAssets(readModelCatalog(catalog), (language, name) => join(root, language, name), destination);
+  await stageModelAssets(readModelCatalog(catalog), (language, name) =>
+    language === "quality" ? join(voiceQualitySource(), name) : join(root, language, name), destination);
   const runtime = join(root, runtimeArchive.name);
   if (!(await matchesAsset(runtime, runtimeArchive))) {
     await downloadVerified(runtimeArchive.upstream, runtime, AbortSignal.timeout(180_000), runtimeArchive, undefined, "follow");
@@ -70,8 +73,10 @@ export async function stageRuntimeAsset(source, destination) {
 
 export async function stageModelAssets(models, getSource, destination) {
   const copied = new Set();
-  for (const language of Object.keys(voiceModels)) {
-    for (const name of Object.keys(modelFiles)) {
+  const groups = Object.keys(voiceModels).map((language) => [language, modelFiles]);
+  if (models.quality) groups.push(["quality", qualityFiles]);
+  for (const [language, files] of groups) {
+    for (const name of Object.keys(files)) {
       const descriptor = models[language][name];
       const relative = modelAssetPath(name, descriptor);
       if (copied.has(relative)) continue;

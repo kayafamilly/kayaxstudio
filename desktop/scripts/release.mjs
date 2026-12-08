@@ -4,10 +4,12 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stageTestMe } from "./testme.mjs";
 import { compareVersion, format, idPattern, readBundle, readSignedCatalog, versionPattern } from "../engine/packages.mjs";
-import { modelAssetPath, readModelCatalog, runtimeArchive } from "../engine/voiceme-assets.mjs";
+import { modelAssetPath, qualityFiles, readModelCatalog, runtimeArchive } from "../engine/voiceme-assets.mjs";
 import { prepareModelAssets, stageModelAssets, stageRuntimeAsset } from "./voiceme-models.mjs";
 import { oneForAllVideoAssetPath, oneForAllVideoFiles } from "../engine/oneforallvideo.mjs";
 import { stageOneForAllVideoFiles } from "./oneforallvideo.mjs";
+import { fileModulePath } from "../engine/anythingpdf/modules.mjs";
+import { stageFileModules } from "./anythingpdf-assets.mjs";
 
 const desktop = fileURLToPath(new URL("..", import.meta.url));
 const output = resolve(process.env.KAYAX_DESKTOP_RELEASE || join(desktop, "release"));
@@ -28,6 +30,7 @@ if (appsOnly && (!inherit || !args.includes("--no-default"))) {
 }
 const videoRuntimeArg = args.find((arg) => arg.startsWith("--oneforallvideo-runtime="));
 const videoRuntime = videoRuntimeArg && resolve(videoRuntimeArg.slice("--oneforallvideo-runtime=".length));
+const pdfRuntime = process.env.ANYTHINGPDF_RUNTIME_ARCHIVES && resolve(process.env.ANYTHINGPDF_RUNTIME_ARCHIVES);
 if (inherit === output) throw new Error("Use a separate output directory for an inherited release.");
 const previous = inherit ? readSignedCatalog(await readFile(join(inherit, "catalog.json")), publicKey) : [];
 const buildTestMe = args.includes("--testme") || (!args.includes("--no-default") && !previous.some((item) => item.id === "vibetest"));
@@ -35,7 +38,8 @@ if (buildTestMe) {
   sources.unshift(await stageTestMe());
 }
 
-if (!args.includes("--no-default") && !previous.some((item) => item.id === "voiceme")) {
+if (args.includes("--voiceme") || (!args.includes("--no-default") && !previous.some((item) => item.id === "voiceme"))) {
+  if (appsOnly) throw new Error("VoiceMe quality assets require full staging.");
   const voiceme = join(desktop, "agents", "voiceme");
   const voiceManifest = JSON.parse(await readFile(join(voiceme, "manifest.json"), "utf8"));
   const voiceStage = join(desktop, ".local", `voiceme-${voiceManifest.version}`);
@@ -63,6 +67,7 @@ async function collect(folder, relative = "") {
 await mkdir(join(output, "packages"), { recursive: true });
 const apps = [...previous];
 const packaged = new Set();
+let inheritedVoiceModels;
 
 function describeDownload(item, bundle) {
   if (bundle.permissions.includes("oneforallvideo-local")) {
@@ -70,18 +75,23 @@ function describeDownload(item, bundle) {
     item.downloadBytes = { fr: bytes, en: bytes };
   } else if (bundle.permissions.includes("voiceme-local")) {
     const models = readModelCatalog(Buffer.from(bundle.files["models.json"], "base64").toString("utf8"));
-    item.downloadBytes = Object.fromEntries(Object.entries(models).map(([lang, files]) => [
-      lang, Object.values(files).reduce((sum, file) => sum + file.size, item.bytes + runtimeArchive.size),
+    const verificationBytes = models.quality ? Object.keys(qualityFiles).reduce((sum, name) => sum + models.quality[name].size, 0) : 0;
+    item.downloadBytes = Object.fromEntries(["fr", "en"].map((lang) => [
+      lang, Object.values(models[lang]).reduce((sum, file) => sum + file.size, item.bytes + runtimeArchive.size + verificationBytes),
     ]));
   }
 }
 for (const item of previous) {
   const raw = await readFile(join(inherit, item.package));
   const bundle = readBundle(raw, item);
+  if (bundle.permissions.includes("voiceme-local")) inheritedVoiceModels = bundle.files["models.json"];
   if (!appsOnly) describeDownload(item, bundle);
   await writeFile(join(output, item.package), raw);
   if (!appsOnly && bundle.permissions.includes("oneforallvideo-local")) {
     await stageOneForAllVideoFiles(bundle, output, (name, file) => join(inherit, oneForAllVideoAssetPath(bundle, name, file)));
+  }
+  if (!appsOnly && bundle.permissions.includes("vibepdf-local")) {
+    await stageFileModules(bundle, output, (name, file) => join(inherit, fileModulePath(name, file)));
   }
   if (!appsOnly && bundle.permissions.includes("voiceme-local")) {
     const models = readModelCatalog(Buffer.from(bundle.files["models.json"], "base64").toString("utf8"));
@@ -107,12 +117,17 @@ for (const source of sources) {
     if (order === 0 && existing.sha256 === item.sha256) continue;
     if (order <= 0) throw new Error(`Increment the published version before replacing ${id} ${existing.version}.`);
   }
-  if (appsOnly && bundle.permissions.some(permission => permission === "voiceme-local" || permission === "oneforallvideo-local")) {
+  if (appsOnly && (bundle.permissions.includes("oneforallvideo-local") ||
+      (bundle.permissions.includes("voiceme-local") && bundle.files["models.json"] !== inheritedVoiceModels))) {
     throw new Error(`Use full staging when updating external runtime assets for ${id}.`);
   }
   if (bundle.permissions.includes("oneforallvideo-local")) {
     if (!videoRuntime) throw new Error("Provide --oneforallvideo-runtime=PORTABLE_WINDOWS_DIRECTORY.");
     await stageOneForAllVideoFiles(bundle, output, (name) => join(videoRuntime, name));
+  }
+  if (bundle.permissions.includes("vibepdf-local") && compareVersion(bundle.version, "1.1.0") >= 0) {
+    if (appsOnly || !pdfRuntime || !bundle.files["runtimes.json"]) throw new Error("Provide the complete AnythingPDF runtime archives for the release.");
+    await stageFileModules(bundle, output, (name) => join(pdfRuntime, name + ".zip"));
   }
   await writeFile(join(output, item.package), raw);
   if (prior >= 0) apps[prior] = item;

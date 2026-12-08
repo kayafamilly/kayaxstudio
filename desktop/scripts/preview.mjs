@@ -4,18 +4,24 @@ import { createReadStream } from "node:fs";
 import { access, mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { modelFiles, qualityFiles, runtimeArchive } from "../engine/voiceme-assets.mjs";
+import { moduleNames } from "../engine/anythingpdf/modules.mjs";
 
 const directory = resolve(fileURLToPath(new URL("../", import.meta.url)));
 const release = resolve(process.env.KAYAX_DESKTOP_RELEASE || join(directory, ".local", "design-release"));
 const profile = resolve(process.env.KAYAX_PREVIEW_PROFILE || join(directory, ".local", "store-react-preview-profile"));
 const electron = process.env.KAYAX_PREVIEW_ELECTRON || (await import("electron")).default;
 const publicCatalog = process.argv.includes("--public");
+const voiceAssets = new Set([...Object.keys(modelFiles), ...Object.keys(qualityFiles), runtimeArchive.name]);
 if (!publicCatalog) await access(join(release, "catalog.json"));
 await mkdir(profile, { recursive: true });
 
 const server = createServer((request, response) => {
   const path = request.url || "";
-  if (request.method !== "GET" || !/^\/(?:catalog\.json|packages\/[a-z0-9.-]+\.kaya|models\/voiceme\/[0-9a-f]{64}\/(?:model\.safetensors|tokenizer\.json|local\.yaml|pocket-tts\.zip))$/.test(path)) {
+  const voiceAsset = /^\/models\/voiceme\/[0-9a-f]{64}\/([a-z0-9._-]+)$/.exec(path)?.[1];
+  const pdfModule = /^\/runtimes\/anythingpdf\/([a-z]+)\/\d{1,5}\.\d{1,5}\.\d{1,5}\/[a-f0-9]{64}\.zip$/.exec(path)?.[1];
+  const packageAsset = /^\/(?:catalog\.json|packages\/[a-z0-9.-]+\.kaya)$/.test(path);
+  if (request.method !== "GET" || !(packageAsset || voiceAssets.has(voiceAsset) || moduleNames.includes(pdfModule))) {
     response.writeHead(404).end();
     return;
   }

@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
-import { lstat, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -22,6 +22,13 @@ export const voiceModels = {
   en: { model: "english_2026-10", weights: "db04f0e653473e5c7333c69686ac92b7460b0c1d", tokenizer: "english_2026-09", revision: "00eac05ed3d16bdc3f6b5d598874019c34a89214" },
 };
 export const modelFiles = { "model.safetensors": weightsSize, "tokenizer.json": 1_000_000, "local.yaml": 16_000 };
+export const qualityFiles = {
+  "ggml-base-q5_1.bin": 80_000_000,
+  "whisper-cli.exe": 16_000_000,
+  "voiceme-tempo.exe": 2_000_000,
+  "whisper-license.txt": 20_000,
+  "sonic-license.txt": 20_000,
+};
 
 const sha256 = (data) => createHash("sha256").update(data).digest("hex");
 const sizeOf = (path) => stat(path).then((info) => info.isFile() ? info.size : 0, () => 0);
@@ -40,6 +47,13 @@ export function readModelCatalog(raw) {
       if (!item || typeof item.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(item.sha256) ||
           !Number.isSafeInteger(item.size) || item.size < 1 || item.size > limit ||
           (name === "model.safetensors" && item.size !== weightsSize)) throw new Error("INVALID_PACKAGE");
+    }
+  }
+  if (models.quality !== undefined) {
+    for (const [name, limit] of Object.entries(qualityFiles)) {
+      const item = models.quality?.[name];
+      if (!/^[0-9a-f]{64}$/.test(item?.sha256 || "") || !Number.isSafeInteger(item?.size) ||
+          item.size < 1 || item.size > limit) throw new Error("INVALID_PACKAGE");
     }
   }
   return models;
@@ -102,6 +116,18 @@ export function modelPaths(root, language) {
   };
 }
 
+export function voiceQualityPaths(root, catalog) {
+  if (!catalog?.quality) return null;
+  const revision = sha256(Object.keys(qualityFiles).map((name) => catalog.quality[name].sha256).join(""));
+  const directory = join(root, "quality-" + revision);
+  return {
+    directory,
+    verifier: join(directory, "whisper-cli.exe"),
+    weights: join(directory, "ggml-base-q5_1.bin"),
+    tempo: join(directory, "voiceme-tempo.exe"),
+  };
+}
+
 export async function removeVoiceMeAssets(root, deleteVoice) {
   const dirs = [root, join(root, "models"), join(root, "runtime-v4.0.1")];
   for (const language of Object.keys(voiceModels)) dirs.push(modelPaths(root, language).directory);
@@ -118,6 +144,15 @@ export async function removeVoiceMeAssets(root, deleteVoice) {
     for (const name of ["executable", "weights", "tokenizer", "config"]) files.add(paths[name]);
     if (deleteVoice) files.add(paths.profile);
   }
+  const entries = await readdir(root, { withFileTypes: true }).catch(error => {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  });
+  for (const entry of entries) {
+    if (entry.isDirectory() && /^quality-[0-9a-f]{64}$/.test(entry.name)) {
+      for (const name of Object.keys(qualityFiles)) files.add(join(root, entry.name, name));
+    }
+  }
   await Promise.all([...files].map(file => rm(file, { force: true })));
 }
 
@@ -128,12 +163,14 @@ export async function matchesAsset(path, descriptor) {
 export async function modelStatus(root, language, catalog) {
   const { executable, directory, profile } = modelPaths(root, language);
   const assets = catalog?.[language];
-  const [bin, model, voice] = await Promise.all([
+  const quality = voiceQualityPaths(root, catalog);
+  const [bin, model, voice, verification] = await Promise.all([
     verifiedExecutable(executable).catch(() => null),
     assets ? Promise.all(Object.keys(modelFiles).map((name) => matchesAsset(join(directory, name), assets[name]))) : [],
     sizeOf(profile),
+    quality ? Promise.all(Object.keys(qualityFiles).map((name) => matchesAsset(join(quality.directory, name), catalog.quality[name]))) : [],
   ]);
-  return { ready: Boolean(bin && model.length && model.every(Boolean)), voice: voice > 0 };
+  return { ready: Boolean(bin && model.length && model.every(Boolean) && verification.every(Boolean)), voice: voice > 0 };
 }
 
 export async function verifiedExecutable(path) {
@@ -177,4 +214,21 @@ export async function installModel(root, language, catalog, feed, signal, report
   }
   report("runtime", 0);
   await installRuntime(paths.executable, feed, signal, (value) => report("runtime", value));
+  const quality = voiceQualityPaths(root, catalog);
+  if (!quality) return;
+  await mkdir(quality.directory, { recursive: true });
+  const names = Object.keys(qualityFiles);
+  const total = names.reduce((sum, name) => sum + catalog.quality[name].size, 0);
+  let downloaded = 0;
+  report("quality", 0);
+  for (const name of names) {
+    const descriptor = catalog.quality[name];
+    const target = join(quality.directory, name);
+    if (!(await matchesAsset(target, descriptor))) {
+      await downloadVerified(new URL(modelAssetPath(name, descriptor), feed), target, signal, descriptor,
+        (value) => report("quality", (downloaded + value * descriptor.size) / total));
+    }
+    downloaded += descriptor.size;
+    report("quality", downloaded / total);
+  }
 }

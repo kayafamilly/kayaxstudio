@@ -38,6 +38,9 @@ h3 { font-size: 13px; font-weight: 660; }
 .training-card { display: grid; align-content: end; gap: 8px; min-height: 170px; padding: 19px; text-align: left; border: 1px solid #466070; border-radius: 13px; background: linear-gradient(155deg, #254652, #13232e 68%); color: var(--ink); transition: transform .24s var(--ease), border-color .24s; }
 .training-card[data-category="business-pitch"] { background: linear-gradient(155deg, #3c3d6e, #1a253a 68%); }
 .training-card[data-category="social-me"] { background: linear-gradient(155deg, #385756, #1a292e 68%); }
+.social-examples { padding: 12px 14px; border-inline-start: 2px solid var(--accent); background: var(--raised); font-size: 13px; }
+.social-examples ul { margin: 7px 0 0; padding-inline-start: 18px; color: var(--muted); }
+.social-examples li + li { margin-top: 5px; }
 .training-card:hover { border-color: var(--accent); transform: translateY(-4px); }
 .training-card strong { font-size: 22px; letter-spacing: -.04em; }
 .training-card span { color: var(--muted); font-size: 13px; line-height: 1.4; }
@@ -139,7 +142,13 @@ textarea { resize: vertical; }
 #results:empty { display: none; }
 #results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 12px; }
 .results-group { padding: clamp(15px, 2.5vw, 25px); border: 1px solid #3a5269; border-top-color: #7ba3d4; border-radius: 12px; background: #192937; overflow-wrap: anywhere; }
-#results[data-single-analysis] .results-group, .results-group[data-group="nextSteps"] { grid-column: 1 / -1; }
+#results[data-single-analysis] :is([data-group="strengths"], [data-group="improvements"]),
+.results-group[data-group="nextSteps"], .results-group.jury-verdict { grid-column: 1 / -1; }
+.results-group.jury-verdict { border-color: #a49369; background: #2d2d32; }
+.results-group.jury-verdict[data-verdict="convinced"] { border-color: #559788; background: #1d373b; }
+.jury-verdict .verdict-label { font-size: 13px; font-weight: 650; color: #d9c699; }
+.jury-verdict[data-verdict="convinced"] .verdict-label { color: var(--cyan); }
+.jury-verdict h2 { margin: 4px 0 8px; font-size: clamp(23px, 4vw, 31px); }
 .results-group[data-group="nextSteps"] { border-color: #4a7974; background: linear-gradient(115deg, #214442, #1b353a); }
 .results-group[data-group="improvements"] { border-top-color: #a99cd3; }
 .results-group h3 { color: #e0eaf9; font-size: 17px; }

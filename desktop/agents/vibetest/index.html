@@ -40,9 +40,13 @@
           <label><span data-text="projectSummary"></span><textarea name="projectSummary" minlength="20" maxlength="6000" rows="5" required></textarea><small data-text="projectHint"></small></label>
         </fieldset>
         <fieldset id="social-fields" hidden disabled>
-          <label><span data-text="scenario"></span><select id="scenario" name="scenario"></select></label>
+          <label><span data-text="scenario"></span><textarea id="situation" name="situation" minlength="12" maxlength="1600" rows="4" required aria-describedby="social-hint"></textarea><small id="social-hint" data-text="socialHint"></small></label>
+          <div class="social-examples">
+            <strong data-text="socialExamples"></strong>
+            <ul><li data-text="socialExample1"></li><li data-text="socialExample2"></li><li data-text="socialExample3"></li></ul>
+          </div>
+          <label><span data-text="socialGoal"></span><input name="goal" maxlength="400"></label>
           <label><span data-text="difficulty"></span><select id="difficulty" name="difficulty"></select></label>
-          <label><span data-text="context"></span><textarea name="context" maxlength="1200" rows="3"></textarea></label>
         </fieldset>
         <div>
           <label><span data-text="language"></span><select id="language" name="locale"><option value="fr" lang="fr">Français</option><option value="en" lang="en">English</option></select></label>

@@ -1,15 +1,15 @@
 {
   "id": "vibepdf",
-  "version": "1.0.1",
-  "minEngineVersion": "1.6.0",
+  "version": "1.1.0",
+  "minEngineVersion": "1.8.0",
   "kind": "app",
   "entry": "index.html",
   "permissions": ["vibepdf-local"],
   "network": [],
-  "name": { "fr": "AnythingPDF", "en": "AnythingPDF" },
+  "name": { "fr": "AnythingFile", "en": "AnythingFile" },
   "category": { "fr": "Documents", "en": "Documents" },
   "description": {
-    "fr": "Modifiez vos PDF, reconnaissez le texte d’un scan et ajoutez une signature dessinée sur votre PC.",
-    "en": "Edit PDFs, recognize text in scans and add a drawn signature on your PC."
+    "fr": "Modifiez vos PDF et traitez des images, documents Office et vidéos depuis le chat d’AnythingFile.",
+    "en": "Edit PDFs and process images, Office documents, and videos from the AnythingFile chat."
   }
 }

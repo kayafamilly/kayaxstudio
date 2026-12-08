@@ -2,7 +2,11 @@ import { spawn } from "node:child_process";
 import { mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { atomicWrite } from "./packages.mjs";
-import { installModel, modelPaths, modelStatus } from "./voiceme-assets.mjs";
+import { installModel, modelPaths, modelStatus, voiceQualityPaths } from "./voiceme-assets.mjs";
+import { generateVerifiedVoice, voiceTones } from "./voiceme-quality.mjs";
+import { wavDuration } from "./voiceme-wav.mjs";
+
+export { wavDuration } from "./voiceme-wav.mjs";
 
 const providers = {
   model: "https://huggingface.co/kyutai/pocket-tts",
@@ -12,30 +16,10 @@ const publicErrors = new Set([
   "BUSY", "CANCELLED", "DOWNLOAD_FAILED",
   "INVALID_AUDIO", "INVALID_INPUT", "MODEL_REQUIRED", "NO_VOICE", "NO_AUDIO",
   "RUNTIME_INVALID", "SYNTHESIS_FAILED", "UNSUPPORTED_PLATFORM", "DRAFT_UNAVAILABLE",
+  "VERIFICATION_FAILED",
   "PROVIDER_QUOTA", "SOURCES_REQUIRED",
+  "ACCOUNT_REQUIRED", "SIGN_IN_REQUIRED", "EMAIL_NOT_VERIFIED", "ACCESS_UNAVAILABLE",
 ]);
-
-export function wavDuration(wav) {
-  if (wav.length < 44 || wav.toString("ascii", 0, 4) !== "RIFF" ||
-      wav.toString("ascii", 8, 12) !== "WAVE" || wav.readUInt32LE(4) !== wav.length - 8) throw new Error("INVALID_AUDIO");
-  let bytesPerSecond = 0;
-  for (let offset = 12; offset + 8 <= wav.length;) {
-    const name = wav.toString("ascii", offset, offset + 4);
-    const size = wav.readUInt32LE(offset + 4);
-    const start = offset + 8;
-    if (size > wav.length - start) break;
-    if (name === "fmt " && size >= 16) {
-      const format = wav.readUInt16LE(start);
-      const bits = wav.readUInt16LE(start + 14);
-      if (wav.readUInt16LE(start + 2) !== 1 || wav.readUInt32LE(start + 4) !== 24000 ||
-          !((format === 1 && bits === 16) || (format === 3 && bits === 32))) break;
-      bytesPerSecond = 24000 * bits / 8;
-    }
-    if (name === "data" && bytesPerSecond && size > 0 && size % (bytesPerSecond / 24000) === 0) return size / bytesPerSecond;
-    offset = start + size + size % 2;
-  }
-  throw new Error("INVALID_AUDIO");
-}
 
 function run(executable, args, cwd, signal, input) {
   return new Promise((resolve, reject) => {
@@ -63,8 +47,9 @@ export async function removeAbandonedVoiceMeJobs(root) {
     .map((entry) => rm(join(root, entry.name), { recursive: true, force: true, maxRetries: 2 })));
 }
 
-export function createVoiceMe({ root, window, dialog, openExternal, draft, models, feed }) {
+export function createVoiceMe({ root, window, dialog, openExternal, draft, models, feed, authorizeGeneration }) {
   let active;
+  let finalizing = false;
   let result;
   async function exclusive(operation, timeout, task) {
     if (active) throw new Error("BUSY");
@@ -78,12 +63,14 @@ export function createVoiceMe({ root, window, dialog, openExternal, draft, model
       if (signal.aborted) throw new Error(operation === "setup" ? "DOWNLOAD_FAILED" : "SYNTHESIS_FAILED");
       throw error;
     } finally {
+      finalizing = false;
       active = undefined;
     }
   }
   async function localJob(language, signal, task) {
     const paths = modelPaths(root, language);
     if (!(await modelStatus(root, language, models)).ready) throw new Error("MODEL_REQUIRED");
+    signal.throwIfAborted();
     const temporary = await mkdtemp(join(root, "job-"));
     try {
       return await task(paths, paths.executable, temporary, signal);
@@ -91,7 +78,7 @@ export function createVoiceMe({ root, window, dialog, openExternal, draft, model
       await rm(temporary, { recursive: true, force: true });
     }
   }
-  function cancel() { active?.abort(); }
+  function cancel() { if (!finalizing) active?.abort(); }
   return {
     cancel,
     async invoke(action, value = {}) {
@@ -143,14 +130,32 @@ export function createVoiceMe({ root, window, dialog, openExternal, draft, model
             return await exclusive(action, 600_000, (signal) => localJob(value.language, signal, async (paths, exe, temp) => {
               if (typeof value.text !== "string" || !value.text.trim() || value.text.length > 8_000) throw new Error("INVALID_INPUT");
               if (!(await stat(paths.profile).catch(() => null))?.size) throw new Error("NO_VOICE");
-              const output = join(temp, "speech.wav");
-              const temperatures = { neutral: "0.3", calm: "0.25", energetic: "0.45" };
-              if (!Object.hasOwn(temperatures, value.tone)) throw new Error("INVALID_INPUT");
-              await run(exe, ["generate", "--text", "-", "--voice", paths.profile, "--output-path", output,
-                "--config", paths.config, "--temperature", temperatures[value.tone], "--quiet"], paths.directory, signal, value.text.trim());
-              if ((await stat(output)).size > 32 * 1024 * 1024) throw new Error("SYNTHESIS_FAILED");
-              const wav = await readFile(output);
-              result = { wav, duration: wavDuration(wav) };
+              if (!Object.hasOwn(voiceTones, value.tone)) throw new Error("INVALID_INPUT");
+              await authorizeGeneration("check", signal);
+              signal.throwIfAborted();
+              const quality = voiceQualityPaths(root, models);
+              let wav;
+              if (quality) {
+                const verified = await generateVerifiedVoice({ ...value, paths, quality, temp, signal, run });
+                if (verified.suspect) return { error: "SUSPECTED_OMISSION", passage: verified.suspect };
+                wav = verified.wav;
+              } else {
+                const output = join(temp, "speech.wav");
+                const temperatures = { neutral: "0.3", calm: "0.25", energetic: "0.45" };
+                await run(exe, ["generate", "--text", "-", "--voice", paths.profile, "--output-path", output,
+                  "--config", paths.config, "--temperature", temperatures[value.tone], "--quiet"], paths.directory, signal, value.text.trim());
+                if ((await stat(output)).size > 32 * 1024 * 1024) throw new Error("SYNTHESIS_FAILED");
+                wav = await readFile(output);
+              }
+              const duration = wavDuration(wav);
+              signal.throwIfAborted();
+              // Once the debit starts, keep a successful result even if a late cancel arrives.
+              finalizing = true;
+              if (window && !window.isDestroyed()) {
+                window.webContents.send("voiceme:finalizing");
+              }
+              await authorizeGeneration("consume");
+              result = { wav, duration };
               return { wav: new Uint8Array(result.wav), duration: result.duration };
             }));
           case "delete":

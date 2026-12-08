@@ -1,13 +1,13 @@
-import { createHash, randomUUID, verify } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { readModelCatalog } from "./voiceme-assets.mjs";
 import { oneForAllVideoFiles } from "./oneforallvideo.mjs";
+import { readFileModules } from "./anythingpdf/modules.mjs";
 
-export const format = 1;
-export const maxPackageBytes = 32 * 1024 * 1024;
-export const versionPattern = /^\d{1,5}\.\d{1,5}\.\d{1,5}$/;
-export const idPattern = /^[a-z][a-z0-9-]{1,39}$/;
+import { format, idPattern, compareVersion, readSignedCatalog } from "./catalog.mjs";
+export { format, maxPackageBytes, idPattern, versionPattern, compareVersion, readSignedCatalog } from "./catalog.mjs";
+
 const filePattern = /^(?:[a-z0-9_-]+\/)*[a-z0-9_.-]+$/;
 const actionOwners = { "vibetest-api": "vibetest", "voiceme-local": "voiceme", "vibepdf-local": "vibepdf", "oneforallvideo-local": "oneforallvideo" };
 const httpsOrigin = /^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
@@ -29,34 +29,6 @@ const digest = (data) => createHash("sha256").update(data).digest("hex");
 const extension = (name) => name.split(".").at(-1);
 const relativeAsset = (name) => typeof name === "string" && filePattern.test(name) && Object.hasOwn(fileTypes, extension(name));
 const need = (condition) => { if (!condition) throw new Error("INVALID_PACKAGE"); };
-const localized = (value, max) => ["fr", "en"].every((language) =>
-  typeof value?.[language] === "string" && value[language].trim().length && value[language].length <= max);
-
-export function compareVersion(a, b) {
-  const left = a.split(".").map(Number);
-  const right = b.split(".").map(Number);
-  return left[0] - right[0] || left[1] - right[1] || left[2] - right[2];
-}
-
-export function readSignedCatalog(raw, publicKey) {
-  const envelope = JSON.parse(raw);
-  const payload = Buffer.from(envelope.payload, "base64");
-  need(verify(null, payload, publicKey, Buffer.from(envelope.signature, "base64")));
-  const catalog = JSON.parse(payload);
-  need(catalog.format === format && Array.isArray(catalog.apps) && catalog.apps.length <= 100);
-  need(new Set(catalog.apps.map((item) => item.id)).size === catalog.apps.length);
-  for (const item of catalog.apps) {
-    need(idPattern.test(item.id) && versionPattern.test(item.version) && versionPattern.test(item.minEngineVersion));
-    need(item.kind === "agent" || item.kind === "app");
-    need(localized(item.name, 100) && localized(item.description, 480) && localized(item.category, 80));
-    need(item.package === `packages/${item.id}-${item.version}.kaya` && /^[a-f0-9]{64}$/.test(item.sha256));
-    need(Number.isSafeInteger(item.bytes) && item.bytes > 0 && item.bytes <= maxPackageBytes);
-    if (item.downloadBytes !== undefined) need(["fr", "en"].every(lang =>
-      Number.isSafeInteger(item.downloadBytes?.[lang]) && item.downloadBytes[lang] >= item.bytes && item.downloadBytes[lang] <= 3_000_000_000));
-  }
-  return catalog.apps;
-}
-
 export function readBundle(raw, item) {
   need(raw.length === item.bytes && digest(raw) === item.sha256);
   const bundle = JSON.parse(raw);
@@ -76,10 +48,14 @@ export function readBundle(raw, item) {
     need((relativeAsset(name) || (bundle.permissions.includes("vibepdf-local") && filePattern.test(name) && packageFileType(name, true))) && typeof contents === "string" && contents.length % 4 === 0 && /^[A-Za-z0-9+/]*={0,2}$/.test(contents));
   }
   if (bundle.permissions.includes("voiceme-local")) {
-    try { readModelCatalog(Buffer.from(bundle.files["models.json"] || "", "base64").toString("utf8")); }
+    try {
+      const models = readModelCatalog(Buffer.from(bundle.files["models.json"] || "", "base64").toString("utf8"));
+      if (compareVersion(bundle.version, "1.0.2") >= 0) need(Boolean(models.quality));
+    }
     catch { throw new Error("INVALID_PACKAGE"); }
   }
   if (bundle.permissions.includes("oneforallvideo-local")) oneForAllVideoFiles(bundle);
+  if (bundle.permissions.includes("vibepdf-local")) readFileModules(bundle);
   return bundle;
 }
 
@@ -104,11 +80,12 @@ export async function limitedDownload(url, maxBytes, onProgress = () => {}, time
   return Buffer.concat(chunks);
 }
 
-export async function atomicWrite(filename, data, signal) {
+export async function atomicWrite(filename, data, signal, beforeCommit) {
   const temporary = `${filename}.${randomUUID()}.tmp`;
   try {
     await writeFile(temporary, data, { flag: "wx", signal });
     signal?.throwIfAborted();
+    if (beforeCommit) await beforeCommit();
     await rename(temporary, filename);
   } finally {
     await rm(temporary, { force: true });
@@ -116,16 +93,17 @@ export async function atomicWrite(filename, data, signal) {
 }
 
 export class PackageStore {
-  constructor(directory, feed, publicKey, engineVersion) {
+  constructor(directory, feed, publicKey, engineVersion, supports = () => true) {
     this.directory = directory;
     this.feed = new URL(feed);
     this.publicKey = publicKey;
     this.engineVersion = engineVersion;
+    this.supports = supports;
   }
 
   cachedCatalog() {
     return readFile(join(this.directory, "catalog.json"))
-      .then((raw) => readSignedCatalog(raw, this.publicKey)).catch(() => []);
+      .then((raw) => readSignedCatalog(raw, this.publicKey).filter(({ id }) => this.supports(id))).catch(() => []);
   }
 
   async catalog() {
@@ -133,7 +111,7 @@ export class PackageStore {
     const cache = join(this.directory, "catalog.json");
     try {
       const raw = await limitedDownload(new URL("catalog.json", this.feed), 512 * 1024);
-      const apps = readSignedCatalog(raw, this.publicKey);
+      const apps = readSignedCatalog(raw, this.publicKey).filter(({ id }) => this.supports(id));
       await atomicWrite(cache, raw);
       return { apps, offline: false };
     } catch {
@@ -150,6 +128,7 @@ export class PackageStore {
 
   async load(id) {
     need(idPattern.test(id));
+    if (!this.supports(id)) throw new Error("UNSUPPORTED_PLATFORM");
     const packed = JSON.parse(await readFile(join(this.directory, `${id}.installed`), "utf8"));
     const item = readSignedCatalog(Buffer.from(packed.catalog, "base64"), this.publicKey).find((candidate) => candidate.id === id);
     need(item && compareVersion(this.engineVersion, item.minEngineVersion) >= 0);
@@ -158,6 +137,7 @@ export class PackageStore {
 
   async install(id, onProgress, authorize = async () => {}) {
     need(idPattern.test(id));
+    if (!this.supports(id)) throw new Error("UNSUPPORTED_PLATFORM");
     await mkdir(this.directory, { recursive: true });
     const rawCatalog = await readFile(join(this.directory, "catalog.json"));
     const item = readSignedCatalog(rawCatalog, this.publicKey).find((candidate) => candidate.id === id);
