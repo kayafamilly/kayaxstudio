@@ -33,7 +33,22 @@ export function accountDb(): Database.Database {
     created_at INTEGER NOT NULL,
     PRIMARY KEY(app, identity_kind, identity_id)
   );
-  CREATE INDEX IF NOT EXISTS labs_like_app ON labs_like(app);`);
+  CREATE INDEX IF NOT EXISTS labs_like_app ON labs_like(app);
+  CREATE TABLE IF NOT EXISTS store_trial (
+    device_hash TEXT PRIMARY KEY,
+    user_id TEXT,
+    started_at INTEGER NOT NULL,
+    ends_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS store_subscription (
+    user_id TEXT PRIMARY KEY,
+    plan TEXT NOT NULL CHECK(plan IN ('monthly', 'yearly')),
+    status TEXT NOT NULL,
+    current_period_end INTEGER NOT NULL,
+    stripe_customer_id TEXT,
+    stripe_subscription_id TEXT,
+    updated_at INTEGER NOT NULL
+  );`);
   globalState.__kayaxAccountDb = db;
   return db;
 }

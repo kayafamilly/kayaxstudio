@@ -76,7 +76,7 @@ export function errorResponse(error: unknown): Response {
   if (message === "INVALID_SESSION") {
     return Response.json({ error: message }, { status: 409 });
   }
-  if (message === "SIGN_IN_REQUIRED" || message === "EMAIL_NOT_VERIFIED" || message === "ACCOUNT_REQUIRED" || message === "API_KEY_REQUIRED") {
+  if (message === "SIGN_IN_REQUIRED" || message === "EMAIL_NOT_VERIFIED" || message === "ACCOUNT_REQUIRED" || message === "API_KEY_REQUIRED" || message === "SUBSCRIPTION_REQUIRED") {
     return Response.json({ error: message }, { status: 403 });
   }
   if (/429|RESOURCE_EXHAUSTED|quota/i.test(message)) {

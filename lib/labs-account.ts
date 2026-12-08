@@ -90,6 +90,8 @@ export function rememberDesktopTrial(device: string, visitorId: string): void {
 export function trialAvailable(request: NextRequest, visitorId: string, userId: string | null): boolean {
   const db = accountDb();
   const device = desktopTrialDevice(request);
+  // Desktop users bring their own Google key: the studio-key guest trial is web only.
+  if (device) return false;
   if (db.prepare("SELECT 1 FROM labs_guest_trial WHERE visitor_id = ?").get(visitorId)) {
     if (device) rememberDesktopTrial(device, visitorId);
     return false;

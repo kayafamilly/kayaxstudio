@@ -1,7 +1,8 @@
 import "server-only";
 import type { NextRequest } from "next/server";
-import { getGeminiKey, mergeGuest, trialAvailable } from "./labs-account";
+import { desktopTrialDevice, getGeminiKey, mergeGuest, trialAvailable } from "./labs-account";
 import { auth } from "./auth";
+import { assertStoreAccess } from "./store-access";
 
 function studioCredentials(report = false) {
   const studioKey = process.env.GEMINI_API_KEY?.trim();
@@ -16,6 +17,7 @@ export async function preparationAccess(request: NextRequest, visitorId: string)
   const session = await auth.api.getSession({ headers: request.headers });
   if (session?.user && !session.user.emailVerified) throw new Error("EMAIL_NOT_VERIFIED");
   const user = session?.user || null;
+  assertStoreAccess(desktopTrialDevice(request), user?.id ?? null);
   if (user) {
     mergeGuest(visitorId, user.id);
     const personalKey = getGeminiKey(user.id);

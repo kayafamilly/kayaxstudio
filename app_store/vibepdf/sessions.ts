@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { accountDb } from "@/lib/account-db";
 import { consumeTrial, desktopTrialDevice, trialAvailable } from "@/lib/labs-account";
+import { assertStoreAccess } from "@/lib/store-access";
 
 export const SESSION_MS = 24 * 60 * 60 * 1000;
 const MAX_REQUESTS = 20;
@@ -29,6 +30,7 @@ export function createPdfSession(request: NextRequest, visitorId: string, userId
   const database = db();
   return database.transaction(() => {
     database.prepare("DELETE FROM vibepdf_session WHERE expires < ?").run(Date.now());
+    assertStoreAccess(device, userId);
     if (device && !userId && !trialAvailable(request, visitorId, null)) throw new Error("ACCOUNT_REQUIRED");
     const session = { id: randomUUID(), expires: localMode ? Number.MAX_SAFE_INTEGER : Date.now() + SESSION_MS };
     database.prepare("INSERT INTO vibepdf_session (id,visitor_id,user_id,document_id,expires,local_mode,desktop_device) VALUES (?,?,?,?,?,?,?)")
