@@ -16,7 +16,8 @@ const server = createServer(async (req, res) => {
   if (req.url === "/api/desktop/access") {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
-    accessActions.push(JSON.parse(Buffer.concat(chunks).toString()).action);
+    const request = JSON.parse(Buffer.concat(chunks).toString());
+    if (request.appId !== "store") accessActions.push(request.action);
     assert.match(req.headers["x-kayax-desktop-device"], /^[a-f0-9]{64}$/);
     return res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ allowed: true, policy: 2 }));
   }
@@ -36,6 +37,10 @@ try {
     env: { ...process.env, KAYAX_DESKTOP_PROFILE: profile, KAYAX_DESKTOP_SOURCE: privateSource || publicSource || origin, KAYAX_VIBEPDF_PRIVATE_CHAT: privateSource ? "1" : "0", KAYAX_DESKTOP_FEED: publicSource ? publicSource + "/downloads/desktop/" : origin + "/" },
   });
   const store = await desktop.firstWindow();
+  const tour = store.getByRole("dialog", { name: /^(Présentation de kayaXstudio Desktop|kayaXstudio Desktop introduction)$/ });
+  await tour.waitFor();
+  await tour.getByRole("button", { name: /^(Passer|Skip)$/ }).click();
+  await tour.waitFor({ state: "hidden" });
   await store.getByRole("button", { name: "FR", exact: true }).click();
   await store.waitForFunction(async () => (await window.kaya.action("catalog")).apps.some(app => app.id === "vibepdf"));
   const product = store.locator('[data-app="vibepdf"]');
@@ -153,7 +158,7 @@ try {
   const englishWindow = desktop.waitForEvent("window");
   await store.evaluate(() => window.kaya.action("open", "vibepdf", "en"));
   const english = await englishWindow;
-  await english.getByText("Windows PDF editor", { exact: true }).waitFor();
+  await english.getByText("Windows file agent", { exact: true }).waitFor();
   await english.locator('input[type="file"]').first().setInputFiles({
     name: "scan.pdf", mimeType: "application/pdf", buffer: Buffer.from(await scanned.save()),
   });
@@ -161,6 +166,8 @@ try {
   await english.getByRole("button", { name: "Local OCR" }).click();
   await english.getByRole("button", { name: "Apply", exact: true }).waitFor({ timeout: 30_000 });
 
+  assert.match(await store.evaluate(() => window.kaya.action("remove", "vibepdf", "fr").then(() => "", error => String(error.message))), /APP_CLOSE_FIRST/);
+  await english.close();
   await store.evaluate(() => window.kaya.action("remove", "vibepdf", "fr"));
   assert.deepEqual(await store.evaluate(() => window.kaya.action("installed")), []);
   console.log("PASS: signed install, open, native PDF rotation, Save As, reimport, French and English OCR, drawn signature and uninstall");
