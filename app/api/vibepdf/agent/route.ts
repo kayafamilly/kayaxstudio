@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
     if (desktopTrial && (authorization.desktopJob
       ? authorization.desktopJob !== jobId : !trialAvailable(request, guest, null))) throw new Error("ACCOUNT_REQUIRED");
     // Personal sessions always re-read the key: removing it revokes subsequent calls.
-    const [key, fallbackKey] = authorization.userId ? [getGeminiKey(authorization.userId), undefined] as const : vibepdfStudioKeys();
+    const [key, fallbackKey] = authorization.userId ? [getGeminiKey(authorization.userId, "vibepdf"), undefined] as const : vibepdfStudioKeys();
     if (!key) throw new Error(authorization.userId ? "API_KEY_REQUIRED" : "SERVICE_UNAVAILABLE");
     const free = !localMode && !authorization.userId;
     if (free) startFreeJob(request, guest, input.sessionId, jobId);

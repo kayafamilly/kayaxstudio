@@ -10,12 +10,13 @@ import { Theme } from "@astryxdesign/core/theme";
 import { kayaStudioTheme } from "../.local/renderer-theme/kaya-studio.js";
 import { changeScene } from "../ui/motion.js";
 import { Artwork } from "./Artwork";
-import { catalogMatches, downloadSize, isDevelopment, isNewer, storeBranding, type CatalogItem, type Command, type DesktopUpdate, type Filter, type Locale, type StoreAccess, type StoreListing, type View } from "./catalog";
+import { aiKind, catalogMatches, downloadSize, isDevelopment, isNewer, storeBranding, type CatalogItem, type Command, type DesktopUpdate, type Filter, type Locale, type StoreAccess, type StoreListing, type View } from "./catalog";
 import { developmentProjects } from "./development-projects";
 import { dictionary } from "./copy";
 import { Settings, accessLabel, type SettingsTab } from "./Settings";
 import { Onboarding, onboardingSeen } from "./Onboarding";
 import { Help } from "./Help";
+import { ProvidersPanel, UsagePanel, aiBadges, budgetAlert, useGoogleUsage, usePaidProvider } from "./AiPanels";
 import "./store.css";
 
 const labels = {
@@ -95,6 +96,9 @@ function App() {
   const [access, setAccess] = useState<StoreAccess | null>();
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("subscription");
   const [tour, setTour] = useState(() => !onboardingSeen());
+  const [usage, reloadUsage] = useGoogleUsage();
+  const [provider, setProvider] = usePaidProvider();
+  const budgetWarned = useRef(false);
   const active = useRef(new Set<string>());
   const refreshing = useRef(false);
   const main = useRef<HTMLElement>(null);
@@ -115,6 +119,14 @@ function App() {
       openSettings("subscription");
     });
   }, []);
+
+  useEffect(() => {
+    const alert = budgetAlert(provider, locale);
+    if (alert && !budgetWarned.current) {
+      budgetWarned.current = true;
+      setNotice({ message: alert, error: true });
+    }
+  }, [provider, locale]);
 
   function openSettings(tab: SettingsTab) {
     setSettingsTab(tab);
@@ -256,7 +268,7 @@ function App() {
     return () => document.removeEventListener("keydown", keydown);
   });
 
-  function openExternal(action: "site" | "account" | "legal" | "key", id = "") {
+  function openExternal(action: "site" | "account" | "legal" | "key" | "provider-site", id = "") {
     return kaya.action(action, id, locale).catch(() => setNotice({ message: t.accessUnavailable, error: true }));
   }
 
@@ -351,6 +363,10 @@ function App() {
     ? <Button size="sm" variant="secondary" label={ui.openWeb}
         onClick={() => void kaya.action("project", item.id, locale).catch(() => setNotice({ message: t.failed, error: true }))} />
     : null;
+  const badge = (item: StoreListing) => {
+    const kind = isDevelopment(item) ? null : aiKind(item);
+    return kind && <span className="ai-badge" data-kind={kind}>{aiBadges[locale][kind]}</span>;
+  };
   const card = (item: StoreListing): ReactNode => {
     const anchor = `card-${item.id}`;
     const development = isDevelopment(item);
@@ -358,7 +374,7 @@ function App() {
     return <article id={anchor} className="app-card" data-app={item.id} data-development={development || undefined} key={item.id}>
       <Artwork item={item} locale={locale} />
       <div className="card-body">
-        <div className="card-category">{item.category[locale]}</div>
+        <div className="card-category">{item.category[locale]}{badge(item)}</div>
         <h3><button type="button" className="card-title" data-control="title" onClick={() => showDetail(item, anchor)}>{item.name[locale]}<Icon name="arrow" /></button></h3>
         <p className="card-description">{item.description[locale]}</p>
         {inStore && !development && downloadSize(item, locale) >= 1_000_000_000 &&
@@ -407,14 +423,18 @@ function App() {
               {notice && <p id="notice" role={notice.error ? "alert" : "status"} className="notice" data-error={Boolean(notice.error)}>{notice.message}</p>}
               {view === "settings" ? <Settings locale={locale} tab={settingsTab} access={access} onTab={setSettingsTab}
                 onLanguage={setLanguage} onRefresh={loadAccess} onTour={() => setTour(true)} onAccount={() => void openExternal("account")}
-                onTerms={() => void openExternal("legal")} />
+                onTerms={() => void openExternal("legal")} panels={{
+                  providers: <ProvidersPanel locale={locale} usage={usage} reloadUsage={reloadUsage} provider={provider} setProvider={setProvider}
+                    onAccount={() => void openExternal("account")} onKey={() => void openExternal("key")} onProviderSite={() => void openExternal("provider-site")} />,
+                  usage: <UsagePanel locale={locale} usage={usage} reloadUsage={reloadUsage} provider={provider} setProvider={setProvider} />,
+                }} />
               : view === "help" ? <Help locale={locale} onTour={() => setTour(true)} onKey={() => void openExternal("key")} onSite={() => void openExternal("site")} />
               : detail ? <section id="detail" className="detail" aria-labelledby="detail-title">
                 <Button variant="ghost" size="sm" className="back" label={ui.back} onClick={() => closeDetail()}><span className="button-content"><Icon name="back" />{ui.back}</span></Button>
                 <div className="detail-grid">
                   <Artwork item={detail} locale={locale} />
                   <div className="detail-copy">
-                    <div className="card-category">{detail.category[locale]}</div>
+                    <div className="card-category">{detail.category[locale]}{badge(detail)}</div>
                     <h1 id="detail-title" tabIndex={-1}>{detail.name[locale]}</h1>
                     <p>{detail.description[locale]}</p>
                     {isDevelopment(detail) ? <>

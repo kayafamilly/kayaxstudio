@@ -20,7 +20,7 @@ export async function preparationAccess(request: NextRequest, visitorId: string)
   assertStoreAccess(desktopTrialDevice(request), user?.id ?? null);
   if (user) {
     mergeGuest(visitorId, user.id);
-    const personalKey = getGeminiKey(user.id);
+    const personalKey = getGeminiKey(user.id, "vibetest");
     if (!personalKey) throw new Error("API_KEY_REQUIRED");
     return { key: personalKey, backupKey: undefined, providerUserId: user.id, trial: false, userId: user.id };
   }
@@ -34,7 +34,7 @@ async function preparedCredentials(request: NextRequest, prepared: { providerUse
   const user = session?.user || null;
   if (user) {
     if (prepared.providerUserId && prepared.providerUserId !== user.id) throw new Error("SIGN_IN_REQUIRED");
-    const key = getGeminiKey(user.id);
+    const key = getGeminiKey(user.id, "vibetest");
     if (!key) throw new Error("API_KEY_REQUIRED");
     return { key, backupKey: undefined };
   }

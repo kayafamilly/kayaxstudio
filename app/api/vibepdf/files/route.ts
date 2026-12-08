@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
     const desktopTrial = Boolean(device && !authorization.userId);
     if (desktopTrial && (authorization.desktopJob
       ? authorization.desktopJob !== input.jobId : !trialAvailable(request, guest, null))) throw new Error("ACCOUNT_REQUIRED");
-    const keys = authorization.userId ? [getGeminiKey(authorization.userId)].filter((key): key is string => Boolean(key)) : vibepdfStudioKeys();
+    const keys = authorization.userId ? [getGeminiKey(authorization.userId, "vibepdf")].filter((key): key is string => Boolean(key)) : vibepdfStudioKeys();
     if (!keys.length) throw new Error(authorization.userId ? "API_KEY_REQUIRED" : "SERVICE_UNAVAILABLE");
     if (desktopTrial) startFreeJob(request, guest, input.sessionId, input.jobId);
     let granted = false;

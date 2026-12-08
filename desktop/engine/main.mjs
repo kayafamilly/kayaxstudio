@@ -7,6 +7,7 @@ import { supportsDesktopApp } from "./catalog.mjs";
 import { createDesktopUpdater } from "./desktop-update.mjs";
 import { accountPrompt, accountProtocol, geminiOpenPrompt, hasGeminiFeatures, parseAccountReturn } from "./account-flow.mjs";
 import { trialDeviceId } from "./trial-device.mjs";
+import { createProviders } from "./providers.mjs";
 import { createVoiceMe, removeAbandonedVoiceMeJobs } from "./voiceme.mjs";
 import { installModel, readModelCatalog, removeVoiceMeAssets } from "./voiceme-assets.mjs";
 import { installOneForAllVideo, launchOneForAllVideo, oneForAllVideoId, removeOneForAllVideoRuntime } from "./oneforallvideo.mjs";
@@ -39,6 +40,8 @@ const pdfWorkspaces = new Map();
 let oneForAllVideoProcess;
 let pendingVideoLaunchError;
 let pendingStoreScreen;
+let providers;
+const storeProviders = () => providers ??= createProviders(join(app.getPath("userData"), "providers"));
 const oneForAllVideoRuntime = () => join(app.getPath("userData"), "runtimes", oneForAllVideoId);
 const storeLocaleFile = () => join(app.getPath("userData"), "store-locale");
 let storeLocale;
@@ -221,6 +224,13 @@ async function authorizeApp(appId, action, signal) {
   });
   accessQueue = check.catch(() => {});
   return check;
+}
+
+async function storeUsage() {
+  const data = await getAccountSession().fetch(`${source}/api/desktop/usage`, {
+    credentials: "include", useSessionCookies: true, redirect: "error", signal: AbortSignal.timeout(12000),
+  }).then((response) => response.ok ? response.json() : null).catch(() => null);
+  return data && typeof data.signedIn === "boolean" ? data : null;
 }
 
 async function authorizeLocalUse(id, action, locale, parent, signal) {
@@ -641,6 +651,15 @@ function registerCommands() {
       return screen;
     }
     if (action === "access") return (await authorizeApp("store", "check").catch(() => null))?.access ?? null;
+    if (action === "usage") return storeUsage();
+    if (action === "openrouter") {
+      // id carries the sub-action; the key or budget travels in deleteVoice, the generic value slot.
+      if (id === "status") return storeProviders().status();
+      if (id === "save") return storeProviders().save(deleteVoice);
+      if (id === "remove") return storeProviders().remove();
+      if (id === "budget") return storeProviders().setBudget(deleteVoice);
+      throw new Error("FORBIDDEN");
+    }
     if (action === "video-launch-error") {
       const code = pendingVideoLaunchError;
       pendingVideoLaunchError = undefined;
@@ -648,6 +667,7 @@ function registerCommands() {
     }
     if (action === "account") return showAccount(locale, storeWindow, { mode: "settings" });
     if (action === "key") return showAccount(locale, storeWindow, { mode: "key" });
+    if (action === "provider-site") return shell.openExternal("https://openrouter.ai/settings/keys");
     if (action === "site") return shell.openExternal(`${site}/${locale === "en" ? "en" : "fr"}/desktop`);
     if (action === "legal") return shell.openExternal(`${site}/${locale === "en" ? "en" : "fr"}/legal`);
     if (action === "project") {

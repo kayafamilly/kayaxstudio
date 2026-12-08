@@ -74,7 +74,7 @@ export async function POST(request: NextRequest) {
   const user = (await auth.api.getSession({ headers: request.headers }))?.user;
   if (!user) return response({ error: "VIDEO_ACCOUNT_REQUIRED" }, 401);
   if (!user.emailVerified) return response({ error: "EMAIL_NOT_VERIFIED" }, 403);
-  const key = getGeminiKey(user.id);
+  const key = getGeminiKey(user.id, "oneforallvideo");
   if (!key) return response({ error: "API_KEY_REQUIRED" }, 403);
   const parsed = route.safeParse(await readBody(request).catch(() => null));
   if (!parsed.success) return response({}, 400);

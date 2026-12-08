@@ -257,6 +257,26 @@ h1, .hero h2, .section-heading h2, .empty h3 { margin: 0; font-family: var(--dis
 .trial-chip[data-state="expired"] { color: #ffb3bd; border-color: #7a3a43; }
 @media (max-width: 730px) { .plans { grid-template-columns: minmax(0, 1fr); } .settings-row { flex-direction: column; align-items: start; } }
 
+/* AI providers and usage */
+.ai-badge { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; letter-spacing: 0; text-transform: none; vertical-align: middle; }
+.provider-card { padding: 18px 20px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); display: grid; gap: 10px; }
+.provider-card header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.provider-card h3 small { font-weight: 500; color: var(--muted); font-size: 13px; margin-left: 4px; }
+.provider-state { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.provider-state p { margin: 0 !important; color: var(--ink) !important; }
+.provider-form { display: grid; gap: 8px; max-width: 420px; }
+.form-error { color: #ffb3bd !important; }
+.meters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.meters div { padding: 12px 14px; border-radius: 8px; background: #14131b; display: grid; gap: 4px; }
+.meters span { font-size: 12px; color: var(--muted); }
+.meters strong { font-size: 18px; }
+.usage-apps { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 14px; }
+.usage-apps li { display: flex; justify-content: space-between; border-bottom: 1px solid #2a2633; padding: 6px 0; }
+.budget-alert { padding: 8px 12px; border-radius: 8px; color: #17121b !important; font-weight: 650; }
+.budget-alert[data-level="half"] { background: #ffe073; }
+.budget-alert[data-level="high"] { background: #ffb67e; }
+.budget-alert[data-level="full"] { background: #ff8f9c; }
+
 /* Help */
 .faq { display: grid; gap: 8px; margin-bottom: 16px; }
 .faq details { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); padding: 0 18px; }

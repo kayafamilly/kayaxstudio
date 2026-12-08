@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
     const claim = claimPdfSession(input.sessionId,visitor(request).id,session?.user.emailVerified?session.user.id:null,input.documentId,local,device);
     id=input.sessionId; lease=claim.lease;
     if (device && !claim.userId && claim.desktopJob !== input.jobId) throw new Error("ACCOUNT_REQUIRED");
-    const [key, fallbackKey] = claim.userId ? [getGeminiKey(claim.userId)] : vibepdfStudioKeys();
+    const [key, fallbackKey] = claim.userId ? [getGeminiKey(claim.userId, "vibepdf")] : vibepdfStudioKeys();
     if (!key) throw new Error(claim.userId?"API_KEY_REQUIRED":"SERVICE_UNAVAILABLE");
     const free = !local && !claim.userId;
     if (free) startFreeJob(request,visitor(request).id,input.sessionId,input.jobId,true);

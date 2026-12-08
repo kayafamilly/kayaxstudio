@@ -10,13 +10,28 @@ export type ListingCopy = {
   description: Record<Locale, string>;
   category: Record<Locale, string>;
 };
-export type CatalogItem = ListingCopy & { version: string; bytes: number; downloadBytes?: Record<Locale, number> };
+export type CatalogItem = ListingCopy & { version: string; bytes: number; downloadBytes?: Record<Locale, number>; ai?: AiKind };
 export type ProjectPreview = ListingCopy & { status: "development" };
 export type StoreListing = CatalogItem | ProjectPreview;
 export type StoreAccess =
   | { status: "subscribed"; plan: "monthly" | "yearly"; endsAt: number }
   | { status: "trial"; endsAt: number; daysLeft: number }
   | { status: "expired"; endsAt: number | null };
+export type GoogleUsage = { signedIn: false } | {
+  signedIn: true; google: { keyHint: string | null; today: number; month: number; byApp: Record<string, number> };
+};
+export type PaidProvider = {
+  connected: boolean; monthlyBudget: number | null; hint?: string; error?: string;
+  usageDaily?: number | null; usageMonthly?: number | null; usageTotal?: number | null; limit?: number | null; limitRemaining?: number | null;
+};
+export type AiKind = "free" | "usage" | "local";
+/** How each app gets its AI: free Google key, a pay-as-you-go provider, or fully on this computer. */
+export function aiKind(item: { id: string; ai?: AiKind }): AiKind | null {
+  if (item.ai === "free" || item.ai === "usage" || item.ai === "local") return item.ai;
+  if (item.id === "voiceme") return "local";
+  if (item.id === "vibetest" || item.id === "vibepdf" || item.id === "oneforallvideo") return "free";
+  return null;
+}
 export type DesktopUpdate = { status: "idle" } | { status: "downloading" | "ready" | "installing"; version: string };
 
 /** True when version `a` is strictly newer than `b` (both x.y.z). */
@@ -43,8 +58,12 @@ interface DesktopBridge {
   action(action: "cached-catalog"): Promise<CatalogItem[]>;
   action(action: "installed"): Promise<CatalogItem[]>;
   action(action: "install", id: string, locale: Locale): Promise<CatalogItem>;
-  action(action: "open" | "account" | "site" | "project" | "legal" | "key", id: string, locale: Locale): Promise<void>;
+  action(action: "open" | "account" | "site" | "project" | "legal" | "key" | "provider-site", id: string, locale: Locale): Promise<void>;
   action(action: "access"): Promise<StoreAccess | null>;
+  action(action: "usage"): Promise<GoogleUsage | null>;
+  action(action: "openrouter", id: "status" | "remove"): Promise<PaidProvider>;
+  action(action: "openrouter", id: "save", locale: Locale, key: string): Promise<PaidProvider>;
+  action(action: "openrouter", id: "budget", locale: Locale, monthly: number | null): Promise<PaidProvider>;
   action(action: "remove", id: string, locale: Locale, deleteVoice?: boolean): Promise<void>;
   action(action: "update-install"): Promise<"started" | "invalid" | "busy" | "unavailable">;
   updateStatus(listener: (status: DesktopUpdate) => void): () => void;

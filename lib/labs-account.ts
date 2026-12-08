@@ -3,6 +3,7 @@ import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:
 import type { NextRequest } from "next/server";
 import { auth } from "./auth";
 import { accountDb } from "./account-db";
+import { recordAiUsage, type UsageApp } from "./ai-usage";
 import { quotaRemaining, consumeQuota } from "@/app_store/vibetest/quota";
 import { claimGuestReviews } from "@/app_store/reviews/server";
 
@@ -39,9 +40,10 @@ export function storeGeminiKey(userId: string, key: string): void {
     .run(packed, key.slice(-4), userId);
 }
 
-export function getGeminiKey(userId: string): string | null {
+export function getGeminiKey(userId: string, usage?: UsageApp): string | null {
   const packed = ensureAccount(userId).gemini_key;
   if (!packed) return null;
+  if (usage) recordAiUsage(userId, usage);
   const bytes = Buffer.from(packed, "base64url");
   const decipher = createDecipheriv("aes-256-gcm", encryptionKey(), bytes.subarray(0, 12));
   decipher.setAAD(Buffer.from(userId));
