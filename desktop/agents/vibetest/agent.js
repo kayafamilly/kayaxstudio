@@ -85,7 +85,7 @@ Object.assign(t, fr ? {
   socialInvalid: "Décrivez la situation en au moins 12 caractères et vérifiez les champs.",
   socialGuide: "Décrivez votre propre situation. Votre interlocuteur improvisera en fonction de vos réponses.",
   socialPrivacy: "Votre description est envoyée à Gemini pour préparer la scène. Le micro s’active au démarrage de la simulation.",
-  otherCategory: "Choisir un autre agent", replay: "Rejouer la situation", prepareExercise: "Préparer la simulation",
+  otherCategory: "Choisir un autre entraînement", replay: "Rejouer la situation", prepareExercise: "Préparer la simulation",
   startExercise: "Démarrer la simulation", editExercise: "Modifier la préparation", liveExercise: "Simulation en direct",
   practice: "Passer la simulation", investor: "Jury d’investisseurs", partner: "Interlocuteur IA",
   pitchReady: "Présentez votre projet et répondez aux objections. Le jury vous dira s’il souhaite un deuxième rendez-vous et pourquoi.",
@@ -112,7 +112,7 @@ Object.assign(t, fr ? {
   socialInvalid: "Describe the situation in at least 12 characters and check the fields.",
   socialGuide: "Describe your own situation. Your conversation partner will improvise based on your replies.",
   socialPrivacy: "Your description is sent to Gemini to prepare the scene. The microphone turns on when you start the simulation.",
-  otherCategory: "Choose another agent", replay: "Practise again", prepareExercise: "Prepare the simulation",
+  otherCategory: "Choose another practice", replay: "Practise again", prepareExercise: "Prepare the simulation",
   startExercise: "Start simulation", editExercise: "Edit preparation", liveExercise: "Live simulation",
   practice: "Run the simulation", investor: "Investor panel", partner: "AI conversation partner",
   pitchReady: "Present your project and respond to objections. The panel will tell you whether they want a second meeting and why.",
@@ -252,7 +252,7 @@ for (const [id, info] of Object.entries(categories)) {
       "interview-title": job ? t.interviewTitle : t.liveExercise,
       start: job ? t.start : t.startExercise,
       edit: job ? t.edit : t.editExercise,
-      restart: t.replay,
+      restart: job ? t.restart : t.replay,
     };
     for (const [element, value] of Object.entries(strings)) $(element).textContent = value;
     for (const [key, value] of Object.entries({

@@ -10,7 +10,7 @@ import { Theme } from "@astryxdesign/core/theme";
 import { kayaStudioTheme } from "../.local/renderer-theme/kaya-studio.js";
 import { changeScene } from "../ui/motion.js";
 import { Artwork } from "./Artwork";
-import { catalogMatches, downloadSize, isDevelopment, storeBranding, type CatalogItem, type Command, type DesktopUpdate, type Filter, type Locale, type StoreListing, type View } from "./catalog";
+import { catalogMatches, downloadSize, isDevelopment, isNewer, storeBranding, type CatalogItem, type Command, type DesktopUpdate, type Filter, type Locale, type StoreListing, type View } from "./catalog";
 import { developmentProjects } from "./development-projects";
 import { dictionary } from "./copy";
 import "./store.css";
@@ -256,13 +256,13 @@ function App() {
         }
       }
     } catch (error) {
-      const code = String(error).match(/\b(ACCOUNT_REQUIRED|VIDEO_ACCOUNT_REQUIRED|API_KEY_REQUIRED|SIGN_IN_REQUIRED|EMAIL_NOT_VERIFIED|TRIAL_RESERVED|ACCESS_UNAVAILABLE|ENGINE_UPDATE_REQUIRED|VOICEME_INSTALL_FAILED|VOICEME_CLOSE_FIRST|VIDEO_DOWNLOAD_FAILED|VIDEO_RUNTIME_INVALID|VIDEO_START_FAILED|UNSUPPORTED_PLATFORM|APP_BUSY)\b/)?.[0];
+      const code = String(error).match(/\b(ACCOUNT_REQUIRED|VIDEO_ACCOUNT_REQUIRED|API_KEY_REQUIRED|SIGN_IN_REQUIRED|EMAIL_NOT_VERIFIED|TRIAL_RESERVED|ACCESS_UNAVAILABLE|ENGINE_UPDATE_REQUIRED|VOICEME_INSTALL_FAILED|VOICEME_CLOSE_FIRST|APP_CLOSE_FIRST|VIDEO_DOWNLOAD_FAILED|VIDEO_RUNTIME_INVALID|VIDEO_START_FAILED|UNSUPPORTED_PLATFORM|APP_BUSY)\b/)?.[0];
       const errors: Record<string, string> = {
         ACCOUNT_REQUIRED: item.id === "vibetest" ? t.testMeTrialEnded : t.trialEnded,
         VIDEO_ACCOUNT_REQUIRED: t.videoAccountRequired,
         API_KEY_REQUIRED: t.keyRequired, SIGN_IN_REQUIRED: t.verifyEmail, EMAIL_NOT_VERIFIED: t.verifyEmail, TRIAL_RESERVED: t.trialReserved,
         ACCESS_UNAVAILABLE: t.accessUnavailable, ENGINE_UPDATE_REQUIRED: t.incompatible,
-        VOICEME_INSTALL_FAILED: t.voiceMeInstallFailed, VOICEME_CLOSE_FIRST: t.voiceMeCloseFirst,
+        VOICEME_INSTALL_FAILED: t.voiceMeInstallFailed, VOICEME_CLOSE_FIRST: t.voiceMeCloseFirst, APP_CLOSE_FIRST: t.appCloseFirst(item.name[locale]),
         VIDEO_DOWNLOAD_FAILED: t.videoRetry, VIDEO_RUNTIME_INVALID: t.videoRuntimeInvalid, VIDEO_START_FAILED: t.videoStartFailed,
         UNSUPPORTED_PLATFORM: item.id === "voiceme" ? t.voiceMeUnsupported : t.windowsRequired, APP_BUSY: ui.actionBusy,
       };
@@ -283,7 +283,7 @@ function App() {
   function action(item: CatalogItem, id?: string, updating = false) {
     const installed = library.find((entry) => entry.id === item.id);
     const operation = operations[item.id];
-    const open = installed && !updating && (view === "library" || installed.version === item.version || offline);
+    const open = installed && !updating && (view === "library" || !isNewer(item.version, installed.version) || offline);
     const label = open ? t.open : installed ? t.update : t.install;
     const verifying = operation?.command === "open" && operation.progress !== undefined && operation.progress < 100;
     const shown = verifying ? `${t.videoVerifying} · ${operation.progress} %`
@@ -313,7 +313,7 @@ function App() {
   const featured = !query && filter === "all" && inStore && (catalog.find((item) => item.id === "vibetest") || catalog[0]);
   const detail = selected && ((inStore ? catalog : library).find((item) => item.id === selected.id) || selected);
   const detailInstalled = detail && library.find((item) => item.id === detail.id);
-  const detailUpdate = detail && !isDevelopment(detail) && !inStore && catalog.find((item) => item.id === detail.id && item.version !== detail.version);
+  const detailUpdate = detail && !isDevelopment(detail) && !inStore && catalog.find((item) => item.id === detail.id && isNewer(item.version, detail.version));
   const emptyKey = query || (inStore && filter !== "all") ? "emptySearch" : !inStore ? "emptyLibrary" : offline ? "emptyStore" : "noPublication";
   const navButton = (key: View, icon: "shop" | "library", name: string) => (
     <Button id={key + "-tab"} variant="ghost" className="nav-button" aria-current={view === key && !detail ? "page" : undefined}
@@ -331,7 +331,7 @@ function App() {
   const card = (item: StoreListing): ReactNode => {
     const anchor = `card-${item.id}`;
     const development = isDevelopment(item);
-    const update = !development && !inStore && catalog.find((entry) => entry.id === item.id && entry.version !== item.version);
+    const update = !development && !inStore && catalog.find((entry) => entry.id === item.id && isNewer(entry.version, item.version));
     return <article id={anchor} className="app-card" data-app={item.id} data-development={development || undefined} key={item.id}>
       <Artwork item={item} locale={locale} />
       <div className="card-body">
@@ -446,7 +446,7 @@ function App() {
       </div>
       <Dialog isOpen={Boolean(remove)} onOpenChange={(open) => { if (!open) setRemove(undefined); }} width={420}>
         {remove && <><DialogHeader title={t.confirm(remove.name[locale])} />
-          <div className="confirm-copy"><p>{remove.id === "voiceme" ? t.voiceRemoveInfo : t.confirmInfo}</p>
+          <div className="confirm-copy"><p>{remove.id === "voiceme" ? t.voiceRemoveInfo : remove.id === "vibepdf" ? t.fileRemoveInfo : t.confirmInfo}</p>
             {remove.id === "voiceme" && <label><input type="checkbox" checked={deleteVoice} onChange={event => setDeleteVoice(event.target.checked)} /> {t.deleteVoice}</label>}
             <div className="card-actions">
             <Button variant="secondary" label={t.cancel} onClick={() => setRemove(undefined)} />

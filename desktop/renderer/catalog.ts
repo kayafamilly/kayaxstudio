@@ -15,6 +15,14 @@ export type ProjectPreview = ListingCopy & { status: "development" };
 export type StoreListing = CatalogItem | ProjectPreview;
 export type DesktopUpdate = { status: "idle" } | { status: "downloading" | "ready" | "installing"; version: string };
 
+/** True when version `a` is strictly newer than `b` (both x.y.z). */
+export function isNewer(a: string, b: string) {
+  const left = a.split(".").map(Number);
+  const right = b.split(".").map(Number);
+  for (let index = 0; index < 3; index++) if (left[index] !== right[index]) return left[index] > right[index];
+  return false;
+}
+
 export function isDevelopment(item: StoreListing): item is ProjectPreview {
   return "status" in item && item.status === "development";
 }

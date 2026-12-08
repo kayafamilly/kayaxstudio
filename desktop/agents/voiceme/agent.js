@@ -15,7 +15,7 @@ const en = {
   prompt: "What should your voice say?", seconds: "Target length (seconds)", news: "Current events",
   sources: "Facts and excerpts from dated sources", draft: "Write script", tone: "Tone", neutral: "Natural",
   calm: "Calm", energetic: "Energetic", toneHint: "Tone controls speed and pauses. Punctuation guides the reading.",
-  generate: "Generate audio", cancel: "Cancel", result: "Your audio", save: "Download",
+  generate: "Generate audio", cancel: "Cancel", result: "Your audio", save: "Save WAV",
   needsModel: "Set up the local model", needsVoice: "Create a voice profile", ready: "Your voice is ready",
   microphone: "Requesting microphone access…", recording: "Recording", loading: "Loading…",
   weights: "Downloading the voice model…", runtime: "Preparing the Windows runtime…", quality: "Downloading the verification tools…",

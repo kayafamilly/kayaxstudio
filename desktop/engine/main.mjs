@@ -39,6 +39,18 @@ const pdfWorkspaces = new Map();
 let oneForAllVideoProcess;
 let pendingVideoLaunchError;
 const oneForAllVideoRuntime = () => join(app.getPath("userData"), "runtimes", oneForAllVideoId);
+const storeLocaleFile = () => join(app.getPath("userData"), "store-locale");
+let storeLocale;
+function rememberStoreLocale(locale) {
+  if ((locale !== "fr" && locale !== "en") || locale === storeLocale) return;
+  storeLocale = locale;
+  void atomicWrite(storeLocaleFile(), locale).catch(() => {});
+}
+async function savedStoreLocale() {
+  if (storeLocale) return storeLocale;
+  const saved = await readFile(storeLocaleFile(), "utf8").catch(() => "");
+  return saved === "fr" || saved === "en" ? saved : app.getLocale().startsWith("fr") ? "fr" : "en";
+}
 
 async function relayOneForAllVideo(child, message, locale) {
   if (message?.channel !== "oneforallvideo:gemini" ||
@@ -597,6 +609,7 @@ function registerCommands() {
   });
   ipcMain.handle("store:action", async (event, action, id, locale, deleteVoice = false) => {
     if (event.sender !== storeWindow?.webContents || event.senderFrame?.parent || !event.senderFrame?.url.startsWith(storeOrigin + "/")) throw new Error("FORBIDDEN");
+    rememberStoreLocale(locale);
     if (action === "update-status") return updater?.status() ?? { status: "idle" };
     if (action === "update-install") return updater?.install() ?? "unavailable";
     if (updater?.status().status === "installing") throw new Error("APP_BUSY");
@@ -616,6 +629,10 @@ function registerCommands() {
     }
     if (typeof id !== "string" || !idPattern.test(id) || busy.has(id)) throw new Error("APP_BUSY");
     if (!supportsApp(id)) throw new Error("UNSUPPORTED_PLATFORM");
+    if ((action === "install" || action === "remove") && windows.get(id) && !windows.get(id).isDestroyed()) {
+      // Closing an open app here would discard unsaved work, such as an unexported AnythingFile document.
+      throw new Error(id === "voiceme" ? "VOICEME_CLOSE_FIRST" : "APP_CLOSE_FIRST");
+    }
     busy.add(id);
     let previousPercent = -1;
     const publishProgress = (value) => {
@@ -669,8 +686,8 @@ function registerCommands() {
           if (windows.has(id)) throw new Error("VOICEME_CLOSE_FIRST");
           await removeVoiceMeAssets(voiceRoot(), deleteVoice === true);
         }
+        if (id === "vibepdf") await rm(join(app.getPath("userData"), "runtimes", "anythingpdf"), { recursive: true, force: true });
         const previous = await store.load(id).catch(() => null);
-        windows.get(id)?.destroy();
         await store.remove(id);
         await removeShortcut(previous?.item).catch(() => {});
         return;
@@ -704,7 +721,7 @@ async function openFromArguments(args) {
   }
   const id = args.find((arg) => arg.startsWith("--open-agent="))?.slice(13);
   if (!id || !idPattern.test(id) || !supportsApp(id) || busy.has(id)) return;
-  const locale = app.getLocale().startsWith("fr") ? "fr" : "en";
+  const locale = await savedStoreLocale();
   busy.add(id);
   try { await openAgent(id, locale); }
   catch (error) {

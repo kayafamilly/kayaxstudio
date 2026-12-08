@@ -55,9 +55,9 @@ function errorText(code: string, fr: boolean) {
     SIGN_IN_REQUIRED: ["Connectez-vous avec une adresse email validée pour continuer.", "Sign in with a verified email to continue."],
     EMAIL_NOT_VERIFIED: ["Validez votre adresse email pour continuer.", "Verify your email address to continue."],
     API_KEY_REQUIRED: ["Configurez votre clé Google AI Studio pour utiliser l’agent.", "Set up your Google AI Studio key to use the agent."],
-    PROVIDER_QUOTA: ["Le quota Gemini est atteint. Réessayez plus tard ; votre document est conservé dans cet onglet.", "Gemini quota reached. Try later; your document is kept in this tab."],
+    PROVIDER_QUOTA: ["Le quota Gemini est atteint. Réessayez plus tard ; votre document est conservé.", "Gemini quota reached. Try later; your document is kept."],
     AGENT_UNAVAILABLE: ["Gemini est momentanément indisponible. Vous pouvez réessayer dans cette session.", "Gemini is temporarily unavailable. You can retry in this session."],
-    INVALID_SESSION: ["Cette session a expiré. Démarrez une nouvelle session agent.", "This session expired. Start a new agent session."],
+    INVALID_SESSION: ["Cette session a expiré. Relancez votre demande pour en ouvrir une nouvelle.", "This session expired. Send your request again to start a new one."],
     SESSION_LIMIT: ["La limite de 20 demandes de cette session est atteinte. Démarrez une nouvelle session.", "This session's 20-request limit is reached. Start a new session."],
     SESSION_BUSY: ["Une demande est déjà en cours dans cette session.", "A request is already running in this session."],
     WORKER_FAILED: ["Le moteur PDF a été interrompu. Votre document est conservé ; réessayez l’opération.", "The PDF engine stopped. Your document is preserved; retry the operation."],
@@ -673,7 +673,7 @@ export function VibePdfApp({ locale, desktop }: { locale: Locale; desktop?: Desk
   }
   function closeDocument() {
     if (!current || mutex.current) return;
-    if (cursor > 0 && !window.confirm(fr ? "Fermer ce document ? Exportez vos modifications avant de fermer : elles seront supprimées de cet onglet." : "Close this document? Export your changes before closing: they will be removed from this tab.")) return;
+    if (cursor > 0 && !window.confirm(fr ? "Fermer ce document ? Exportez vos modifications avant de fermer : elles seront supprimées de cette fenêtre." : "Close this document? Export your changes before closing: they will be removed from this window.")) return;
     designSource.current=undefined;setCompareBefore(false);setDesignPreview(undefined);
     if (session) void request("/api/vibepdf/session", { sessionId: session.sessionId }, "DELETE").catch(() => {}).finally(refreshAccess);
     setSession(null);
