@@ -83,5 +83,5 @@ const css = await postcss([tailwind({
   content: [join(source, "**/*.{ts,tsx}")],
   theme: { extend: { fontFamily: { display: ["Segoe UI", "sans-serif"], sans: ["Segoe UI", "sans-serif"] } } },
 })]).process("@tailwind base;\n@tailwind components;\n@tailwind utilities;", { from: undefined });
-await writeFile(join(output, "app.css"), css.css);
+await writeFile(join(output, "app.css"), css.css + "\n" + await readFile(join(agent, "dark.css"), "utf8"));
 console.log(`VibePDF staged at ${output}`);

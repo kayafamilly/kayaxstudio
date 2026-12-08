@@ -1,6 +1,6 @@
 {
   "id": "voiceme",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "minEngineVersion": "1.7.9",
   "kind": "agent",
   "entry": "index.html",

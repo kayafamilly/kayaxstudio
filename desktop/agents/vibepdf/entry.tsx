@@ -15,6 +15,9 @@ declare global {
 
 const locale = new URLSearchParams(location.search).get("lang") === "en" ? "en" : "fr";
 document.documentElement.lang = locale;
+// Desktop uses the Store's dark shell; the PDF page itself stays white.
+document.documentElement.dataset.app = "anythingfile";
+document.documentElement.classList.add("af-dark");
 createRoot(document.getElementById("root")!).render(
   <VibePdfApp locale={locale} desktop={{ ...window.vibePdf, chatEnabled: new URLSearchParams(location.search).get("private-chat") === "1" }} />,
 );

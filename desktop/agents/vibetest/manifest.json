@@ -1,6 +1,6 @@
 {
   "id": "vibetest",
-  "version": "1.5.6",
+  "version": "1.6.0",
   "minEngineVersion": "1.7.7",
   "kind": "agent",
   "entry": "index.html",

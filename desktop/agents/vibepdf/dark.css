@@ -1,0 +1,50 @@
+/* AnythingFile in Desktop: dark shell like the Store, mint accent from its cover. The PDF page itself stays white. */
+html.af-dark { color-scheme: dark; background: #0e0e14; }
+html.af-dark body { background: #0e0e14; color: #f9f5ef; }
+
+/* Surfaces */
+html.af-dark .bg-\[\#f5f3ef\] { background-color: #0e0e14; }
+html.af-dark .bg-\[\#fbfaf8\], html.af-dark .bg-\[\#fcfbff\] { background-color: #191921; }
+html.af-dark .bg-white:not(canvas), html.af-dark .bg-white\/60 { background-color: #211f2b; }
+html.af-dark .bg-\[\#eae8e4\] { background-color: #14131b; }
+html.af-dark .bg-\[\#ece8fc\], html.af-dark .bg-\[\#ece8fc\]\/60, html.af-dark .bg-\[\#f3efff\],
+html.af-dark .bg-\[\#6457db\]\/5, html.af-dark .bg-\[\#6457db\]\/10, html.af-dark .bg-violet-500\/15 { background-color: #15302a; }
+html.af-dark .from-\[\#ece5ff\] { --tw-gradient-from: #15302a var(--tw-gradient-from-position); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
+html.af-dark .to-\[\#f6ecfa\] { --tw-gradient-to: #191921 var(--tw-gradient-to-position); }
+html.af-dark .bg-amber-50 { background-color: #2e2412; }
+html.af-dark .bg-emerald-50 { background-color: #132a20; }
+html.af-dark .bg-\[\#171820\] { background-color: #f9f5ef; color: #17121b; }
+
+/* Text */
+html.af-dark .text-\[\#171820\], html.af-dark .text-\[\#211b39\], html.af-dark .text-\[\#302865\],
+html.af-dark .text-\[\#312766\], html.af-dark .text-\[\#443b5d\] { color: #f9f5ef; }
+html.af-dark .text-black\/75, html.af-dark .text-black\/70, html.af-dark .text-black\/65 { color: #ddd9e4; }
+html.af-dark .text-black\/60, html.af-dark .text-black\/55, html.af-dark .text-black\/50 { color: #bcb8c7; }
+html.af-dark .text-black\/45, html.af-dark .text-black\/40, html.af-dark .text-black\/35 { color: #9a96a6; }
+html.af-dark .text-amber-900, html.af-dark .text-amber-800 { color: #ffd38a; }
+html.af-dark .text-emerald-900 { color: #8ff0c1; }
+
+/* Lines */
+html.af-dark .border-black\/5, html.af-dark .border-black\/\[0\.06\], html.af-dark .border-black\/\[0\.07\],
+html.af-dark .border-black\/10, html.af-dark .border-black\/15, html.af-dark .border-black\/20,
+html.af-dark .border-\[\#e8e3f8\], html.af-dark .border-\[\#e3ddfa\], html.af-dark .border-\[\#dedaf4\], html.af-dark .border-\[\#d8d0ef\] { border-color: #36313e; }
+html.af-dark .border-emerald-200 { border-color: #2f6a52; }
+
+/* Mint accent instead of violet */
+html.af-dark .text-\[\#6457db\], html.af-dark .text-\[\#5142bb\], html.af-dark .text-\[\#5044ae\] { color: #85e7bc; }
+html.af-dark .bg-\[\#6457db\], html.af-dark .bg-\[\#5142bb\], html.af-dark .bg-\[\#5243cd\], html.af-dark .bg-\[\#44349e\] { background-color: #85e7bc; color: #10241c; }
+html.af-dark .border-\[\#6457db\], html.af-dark .border-\[\#6457db\]\/40, html.af-dark .border-violet-700 { border-color: #85e7bc; }
+html.af-dark .border-\[\#6457db\]\/25, html.af-dark .border-\[\#6457db\]\/20 { border-color: #2f6a52; }
+html.af-dark .outline-\[\#6457db\] { outline-color: #85e7bc; }
+html.af-dark .ring-\[\#6457db\], html.af-dark .ring-\[\#5142bb\] { --tw-ring-color: #85e7bc; }
+html.af-dark .accent-\[\#6457db\] { accent-color: #85e7bc; }
+html.af-dark [class*="hover:text-[#6457db]"]:hover { color: #85e7bc; }
+html.af-dark [class*="hover:border-[#6457db]"]:hover { border-color: #85e7bc; }
+
+/* Form fields */
+html.af-dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), html.af-dark textarea, html.af-dark select {
+  background-color: #14131b; color: #f9f5ef; border-color: #36313e;
+}
+html.af-dark ::placeholder { color: #8f8a9c; }
+html.af-dark dialog { background-color: #191921; color: #f9f5ef; }
+html.af-dark [class*="hover:bg-[#5243cd]"]:hover { background-color: #a6f0cf; }
