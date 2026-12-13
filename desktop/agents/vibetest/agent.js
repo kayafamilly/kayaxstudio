@@ -1,6 +1,7 @@
 import { VibeTestLive, liveMicrophoneConstraints } from "../../../app_store/vibetest/live.ts";
 import { prepareFeedbackTranscript } from "../../../app_store/vibetest/feedback-transcript.ts";
 import { categories, pitchStages } from "../../../app_store/vibetest/practice.ts";
+import { levelNames, practiceLanguages } from "../../../app_store/vibetest/languages.ts";
 import { changeScene } from "../../ui/motion.js";
 
 const language = new URLSearchParams(location.search).get("lang") === "en" ? "en" : "fr";
@@ -109,6 +110,37 @@ Object.assign(t, fr ? {
   exerciseTranscript: "The transcript appears as the simulation progresses.",
   trial: "Your first practice is free. Later sessions use your Google AI Studio key.",
 });
+Object.assign(t, fr ? {
+  targetLanguage: "Langue à pratiquer", level: "Votre niveau", supportLanguage: "Langue des corrections",
+  levelHint: "Niveaux du Cadre européen commun de référence (CECRL).",
+  teacher: "Professeur IA", languagePrivacy: "Le micro s’active au démarrage. La conversation utilise Google Gemini en ligne. Avec un compte, TestMe garde un résumé de vos progrès (jamais la transcription).",
+  languageGuide: "Choisissez une langue et votre niveau. Le professeur tire 3 sujets du quotidien et corrige vos fautes dans votre langue.",
+  languageReady: "3 sujets surprises · 5 minutes maximum. Le professeur vous parle dans la langue choisie et corrige dans la vôtre.",
+  prepareLanguage: "Préparer la conversation", startLanguage: "Démarrer la conversation", liveLanguage: "Conversation en direct",
+  editLanguage: "Changer de langue", replayLanguage: "Nouvelle conversation", languageTranscript: "La conversation s’affiche ici.",
+  connectingLanguage: "Connexion du micro et du professeur…", topicsTitle: "Sujets du jour", focusTitle: "À travailler depuis la dernière fois",
+  progress: (name, level, sessions) => `${name} · ${level ? `${level} observé · ` : ""}${sessions} session${sessions > 1 ? "s" : ""}`,
+  clearProgress: "Effacer ma progression", progressCleared: "Votre progression a été effacée.",
+  observedLevel: "Niveau observé", observedNote: "Niveau observé sur 5 minutes, indicatif, pas une certification.",
+  confidence: { low: "confiance faible", medium: "confiance moyenne", high: "confiance forte" },
+  corrections: "Corrections", vocabulary: "Vocabulaire", noCorrections: "Aucune correction relevée.",
+  categoryUnavailable: "Cet entraînement n’est pas encore disponible.",
+} : {
+  targetLanguage: "Language to practise", level: "Your level", supportLanguage: "Corrections in",
+  levelHint: "Common European Framework of Reference levels (CEFR).",
+  teacher: "AI teacher", languagePrivacy: "The microphone turns on when you start. The conversation uses Google Gemini online. With an account, TestMe keeps a summary of your progress (never the transcript).",
+  languageGuide: "Choose a language and your level. The teacher picks 3 everyday topics and corrects you in your own language.",
+  languageReady: "3 surprise topics · 5 minutes maximum. The teacher speaks the language you chose and corrects you in yours.",
+  prepareLanguage: "Prepare the conversation", startLanguage: "Start the conversation", liveLanguage: "Live conversation",
+  editLanguage: "Change language", replayLanguage: "New conversation", languageTranscript: "The conversation appears here.",
+  connectingLanguage: "Connecting the microphone and the teacher…", topicsTitle: "Today’s topics", focusTitle: "To work on since last time",
+  progress: (name, level, sessions) => `${name} · ${level ? `${level} observed · ` : ""}${sessions} session${sessions > 1 ? "s" : ""}`,
+  clearProgress: "Clear my progress", progressCleared: "Your progress has been cleared.",
+  observedLevel: "Observed level", observedNote: "Level observed over 5 minutes, indicative, not a certification.",
+  confidence: { low: "low confidence", medium: "medium confidence", high: "high confidence" },
+  corrections: "Corrections", vocabulary: "Vocabulary", noCorrections: "No corrections noted.",
+  categoryUnavailable: "This practice isn’t available yet.",
+});
 const $ = (id) => document.getElementById(id);
 const audioDisplay = document.querySelector(".audio-display");
 document.documentElement.lang = language;
@@ -122,6 +154,7 @@ let recovery;
 let liveModel;
 let sessionDeadline = 0;
 let turns = [];
+let mistakes = [];
 let stream;
 let finishing = false;
 let reportBusy = false;
@@ -185,6 +218,7 @@ function errorMessage(code) {
   if (code === "NETWORK_ERROR") return t.network;
   if (code === "MIC_DENIED") return t.microphone;
   if (code === "APP_UPDATE_REQUIRED") return t.updateRequired;
+  if (code === "CATEGORY_UNAVAILABLE") return t.categoryUnavailable;
   return t.generic;
 }
 
@@ -198,6 +232,11 @@ async function access() {
   try {
     const state = await call("access");
     if (request !== accessRequest) return;
+    for (const card of document.querySelectorAll(".training-card")) {
+      if (card.dataset.category in (state.categories || {})) card.hidden = !state.categories[card.dataset.category];
+    }
+    languageProgress = Array.isArray(state.languageProgress) ? state.languageProgress : [];
+    if (languageMode()) showLanguageProgress();
     requireAccount(state.verificationRequired ? "EMAIL_NOT_VERIFIED" :
       state.signedIn && !state.keyConnected ? "API_KEY_REQUIRED" :
       !state.signedIn && !state.trialAvailable ? "ACCOUNT_REQUIRED" : "");
@@ -211,15 +250,62 @@ async function access() {
   }
 }
 
-const fields = { "job-interview": "job-fields", "business-pitch": "pitch-fields" };
+const fields = { "job-interview": "job-fields", "business-pitch": "pitch-fields", "test-my-language": "language-fields" };
 const jobMode = () => category === "job-interview";
-const partner = () => jobMode() ? t.recruiter : category === "business-pitch" ? t.investor : t.partner;
+const languageMode = () => category === "test-my-language";
+const partner = () => jobMode() ? t.recruiter : category === "business-pitch" ? t.investor : languageMode() ? t.teacher : t.partner;
+let languageProgress = [];
 for (const [key, value] of Object.entries(pitchStages)) $("project-stage").add(new Option(value[language], key));
+for (const [code, names] of Object.entries(practiceLanguages)) {
+  $("target-language").add(new Option(names[language] === names.native ? names.native : `${names[language]} · ${names.native}`, code));
+}
+for (const [key, names] of Object.entries(levelNames)) $("level").add(new Option(names[language], key));
+$("target-language").value = fr ? "en" : "es";
+$("level").value = "B1";
+$("support-language").value = language;
+
+/** Interface copy for each practice; Job Interview keeps its own wording. */
+function copy(id, info) {
+  if (id === "job-interview") return {
+    title: t.setupTitle, prepare: t.prepareAction, live: t.interviewTitle, start: t.start, edit: t.edit, restart: t.restart,
+    lead: t.setupLead, privacy: t.privacy, guide: t.guideRoleCopy, ready: t.readyLead, step: t.interview, transcript: t.transcriptEmpty, connecting: t.connecting,
+  };
+  const base = {
+    title: info.name, prepare: t.prepareExercise, live: t.liveExercise, start: t.startExercise, edit: t.editExercise, restart: t.replay,
+    lead: info[language], privacy: t.exercisePrivacy, guide: t.exerciseGuide, ready: t.pitchReady, step: t.practice, transcript: t.exerciseTranscript, connecting: t.connectingExercise,
+  };
+  if (id === "test-my-language") return { ...base, prepare: t.prepareLanguage, live: t.liveLanguage, start: t.startLanguage, edit: t.editLanguage,
+    restart: t.replayLanguage, privacy: t.languagePrivacy, guide: t.languageGuide, ready: t.languageReady, transcript: t.languageTranscript, connecting: t.connectingLanguage };
+  return base;
+}
+
+function showLanguageProgress() {
+  const entry = languageProgress.find((item) => item.language === $("target-language").value);
+  $("language-progress").hidden = !entry;
+  if (entry) $("language-progress-text").textContent = t.progress(practiceLanguages[entry.language]?.[language] || entry.language, entry.observedLevel, entry.sessions);
+}
+$("target-language").onchange = showLanguageProgress;
+$("clear-progress").onclick = async () => {
+  const form = new FormData();
+  form.set("category", "test-my-language");
+  form.set("action", "clear-progress");
+  form.set("targetLanguage", $("target-language").value);
+  form.set("locale", language);
+  try {
+    await call("prepare", form);
+    languageProgress = languageProgress.filter((item) => item.language !== $("target-language").value);
+    showLanguageProgress();
+    banner(t.progressCleared, true);
+  } catch (error) { banner(errorMessage(error.message)); }
+};
+
 for (const [id, info] of Object.entries(categories)) {
   const card = document.createElement("button");
   card.type = "button";
   card.className = "training-card";
   card.dataset.category = id;
+  // New practices stay hidden until the server enables them (TESTME_*_ENABLED or the allowlist).
+  card.hidden = id === "test-my-language" || id === "test-on-my-subject";
   const title = document.createElement("strong");
   title.textContent = info.name;
   const description = document.createElement("span");
@@ -228,24 +314,14 @@ for (const [id, info] of Object.entries(categories)) {
   card.onclick = () => {
     category = id;
     for (const [key, field] of Object.entries(fields)) $(field).disabled = $(field).hidden = key !== category;
-    const job = jobMode();
-    const strings = {
-      "setup-title": job ? t.setupTitle : info.name,
-      "prepare-action": job ? t.prepareAction : t.prepareExercise,
-      "interview-title": job ? t.interviewTitle : t.liveExercise,
-      start: job ? t.start : t.startExercise,
-      edit: job ? t.edit : t.editExercise,
-      restart: job ? t.restart : t.replay,
-    };
+    const text = copy(id, info);
+    const strings = { "setup-title": text.title, "prepare-action": text.prepare, "interview-title": text.live, start: text.start, edit: text.edit, restart: text.restart };
     for (const [element, value] of Object.entries(strings)) $(element).textContent = value;
     for (const [key, value] of Object.entries({
-      setupLead: job ? t.setupLead : info[language],
-      privacy: job ? t.privacy : t.exercisePrivacy,
-      guideRoleCopy: job ? t.guideRoleCopy : t.exerciseGuide,
-      readyLead: job ? t.readyLead : category === "business-pitch" ? t.pitchReady : t.exercisePrivacy,
-      interview: job ? t.interview : t.practice, guideTalk: job ? t.guideTalk : t.practice,
-      transcriptEmpty: job ? t.transcriptEmpty : t.exerciseTranscript,
+      setupLead: text.lead, privacy: text.privacy, guideRoleCopy: text.guide, readyLead: text.ready,
+      interview: text.step, guideTalk: text.step, transcriptEmpty: text.transcript,
     })) document.querySelector(`[data-text="${key}"]`).textContent = value;
+    if (languageMode()) showLanguageProgress();
     banner();
     show("setup");
     void access();
@@ -292,6 +368,7 @@ $("prepare-form").onsubmit = async (event) => {
     sessionDeadline = 0;
     const context = category === "business-pitch" ? pitchStages[form.get("projectStage")][language] : "";
     $("prepared-role").textContent = context ? `${preparation.role} · ${context}` : preparation.role;
+    readyDetails(preparation);
     show("ready");
   } catch (error) {
     if (["UNREADABLE_JOB", "JOB_SOURCE_BLOCKED"].includes(error.message)) {
@@ -303,9 +380,32 @@ $("prepare-form").onsubmit = async (event) => {
   } finally {
     $("prepare-action").disabled = false;
     $("back-to-categories").disabled = false;
-    $("prepare-action").textContent = jobMode() ? t.prepareAction : t.prepareExercise;
+    $("prepare-action").textContent = copy(category, categories[category]).prepare;
   }
 };
+
+function list(title, items) {
+  const section = document.createElement("section");
+  const heading = document.createElement("h3");
+  heading.textContent = title;
+  const entries = document.createElement("ul");
+  for (const item of items) {
+    const entry = document.createElement("li");
+    entry.textContent = item;
+    entries.append(entry);
+  }
+  section.append(heading, entries);
+  return section;
+}
+
+/** TestMyLanguage: the three topics and the points to work on from the last session. */
+function readyDetails(result) {
+  const parts = [];
+  if (Array.isArray(result.topics) && result.topics.length) parts.push(list(t.topicsTitle, result.topics));
+  if (result.memory?.focus?.length) parts.push(list(t.focusTitle, result.memory.focus));
+  $("ready-details").replaceChildren(...parts);
+  $("ready-details").hidden = !parts.length;
+}
 
 function appendTurn(turn) {
   const transcript = $("transcript");
@@ -325,7 +425,7 @@ $("start").onclick = async () => {
   $("finish").disabled = true;
   $("transcript").replaceChildren();
   audioDisplay.style.removeProperty("--volume");
-  $("status").textContent = jobMode() ? t.connecting : t.connectingExercise;
+  $("status").textContent = copy(category, categories[category]).connecting;
   $("interview").dataset.connection = "connecting";
   banner();
   show("interview");
@@ -342,14 +442,14 @@ $("start").onclick = async () => {
     startTimer();
     live = new VibeTestLive(session.token, session.model, preparation.id, recovery, stream, {
       onStatus: (status) => {
-        $("status").textContent = status === "connecting" && !jobMode() ? t.connectingExercise : t[status];
+        $("status").textContent = status === "connecting" ? copy(category, categories[category]).connecting : t[status];
         $("interview").dataset.connection = status;
       },
       onTurn: appendTurn,
       onLevel: (level) => audioDisplay.style.setProperty("--volume", level),
       onFailure: (reason) => void finish(reason || "NETWORK_ERROR"),
       onComplete: () => void finish(),
-    }, !jobMode(), { lifecycle: session.lifecycle, fallbacks: session.fallbacks, opening: session.opening, resumePrompt: session.resumePrompt });
+    }, !jobMode(), { lifecycle: session.lifecycle, fallbacks: session.fallbacks, opening: session.opening, resumePrompt: session.resumePrompt, notice: session.notice });
     await live.start();
     if (activeStage !== "interview") return;
     $("finish").disabled = false;
@@ -368,6 +468,7 @@ async function stop() {
   clearTimeout(closeAt);
   const current = live;
   live = null;
+  if (current) mistakes = current.getMistakes();
   try { await current?.close(); }
   finally {
     stream?.getTracks().forEach((track) => track.stop());
@@ -444,6 +545,49 @@ function pitchVerdict({ verdict, rationale }) {
   return section;
 }
 
+/** TestMyLanguage review: observed level, corrections and vocabulary. */
+function languageGroups({ observedLevel, confidence, corrections, vocabulary }) {
+  const level = document.createElement("section");
+  level.className = "results-group";
+  level.dataset.group = "level";
+  const label = document.createElement("p");
+  label.className = "verdict-label";
+  label.textContent = t.observedLevel;
+  const badge = document.createElement("p");
+  badge.className = "level-badge";
+  const value = document.createElement("strong");
+  value.textContent = observedLevel;
+  badge.append(value, document.createTextNode(t.confidence[confidence] || ""));
+  const note = document.createElement("small");
+  note.textContent = t.observedNote;
+  level.append(label, badge, note);
+  const fixes = document.createElement("section");
+  fixes.className = "results-group";
+  fixes.dataset.group = "corrections";
+  const heading = document.createElement("h3");
+  heading.textContent = t.corrections;
+  fixes.append(heading);
+  if (!corrections.length) {
+    const empty = document.createElement("p");
+    empty.textContent = t.noCorrections;
+    fixes.append(empty);
+  }
+  for (const item of corrections) {
+    const point = document.createElement("article");
+    const said = document.createElement("blockquote");
+    said.textContent = item.said;
+    const better = document.createElement("strong");
+    better.textContent = item.better;
+    const why = document.createElement("p");
+    why.textContent = item.explanation;
+    point.append(said, better, why);
+    fixes.append(point);
+  }
+  const groups = [level, fixes];
+  if (vocabulary.length) groups.push(Object.assign(list(t.vocabulary, vocabulary.map((item) => `${item.term} — ${item.translation}`)), { className: "results-group" }));
+  return groups;
+}
+
 async function getReport() {
   if (reportBusy) return;
   $("retry").hidden = true;
@@ -456,10 +600,11 @@ async function getReport() {
   $("other-category").disabled = true;
   $("report-status").textContent = t.generating;
   try {
-    const report = await call("feedback", { id: preparation.id, recovery, transcript: turns });
+    const report = await call("feedback", { id: preparation.id, recovery, transcript: turns, ...(mistakes.length ? { mistakes } : {}) });
     $("report-status").textContent = report.summary;
     const groups = ["nextSteps", "strengths", "improvements"]
       .filter((key) => report[key].length).map((key) => reportGroup(key, report[key]));
+    if (report.language) groups.unshift(...languageGroups(report.language));
     if (category === "business-pitch" && report.pitch) {
       const { completed, planned } = report.pitch;
       groups.unshift(pitchVerdict(report.pitch),
@@ -483,12 +628,14 @@ let timer = 0;
 function startTimer() {
   clearInterval(timer);
   const tick = () => {
-    const left = Math.max(0, sessionDeadline - Date.now());
+    // TestMyLanguage shows 5:00; the 20 extra seconds let the teacher finish the goodbye.
+    const grace = languageMode() ? 20_000 : 0;
+    const left = Math.max(0, sessionDeadline - grace - Date.now());
     if (!sessionDeadline || activeStage !== "interview") { clearInterval(timer); $("timer").textContent = ""; return; }
     const minutes = Math.floor(left / 60000);
     const seconds = String(Math.floor(left / 1000) % 60).padStart(2, "0");
     $("timer").textContent = `${t.timeLeft} · ${minutes}:${seconds}`;
-    $("timer").dataset.low = String(left < 3 * 60000);
+    $("timer").dataset.low = String(left < (grace ? 60_000 : 3 * 60000));
   };
   tick();
   timer = setInterval(tick, 1000);
@@ -508,6 +655,7 @@ function reset(stage) {
   preparation = recovery = liveModel = null;
   sessionDeadline = 0;
   turns = [];
+  mistakes = [];
   $("results").replaceChildren();
   banner();
   show(stage);

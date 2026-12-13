@@ -1,6 +1,9 @@
 import "server-only";
 import { z } from "zod";
 import { pitchStages, type Practice } from "./practice";
+import { languageLevels, practiceLanguageCodes } from "./languages";
+import { languagePrompt } from "./language-server";
+import { languageTopics } from "./topics";
 import type { InterviewLocale, TranscriptTurn } from "./types";
 
 export const practiceSchema = z.union([
@@ -9,6 +12,20 @@ export const practiceSchema = z.union([
     projectName: z.string().trim().min(3).max(120),
     projectStage: z.enum(Object.keys(pitchStages) as Array<keyof typeof pitchStages>),
     projectSummary: z.string().trim().min(20).max(6000),
+  }),
+  z.object({
+    category: z.literal("test-my-language"),
+    targetLanguage: z.enum(practiceLanguageCodes),
+    level: z.enum(languageLevels),
+    supportLanguage: z.enum(["fr", "en"]),
+    // Drawn and loaded by the server at preparation; kept here so recovery tokens carry them.
+    topics: z.array(z.enum(languageTopics.map((topic) => topic.id) as [string, ...string[]])).max(3).default([]),
+    memory: z.object({
+      sessions: z.number().int().min(1).max(1000),
+      observedLevel: z.string().max(2).nullable(),
+      focus: z.array(z.string().max(300)).max(3),
+      recurring: z.array(z.string().max(300)).max(5),
+    }).optional(),
   }),
 ]);
 
@@ -20,7 +37,7 @@ At the end, ask for one final comment and wait. Then give the panel's decision a
 const pitchCriteria = `Assess the case for the project and the founder's answers to objections against the evidence appropriate to its stage. Give a clear binary jury verdict under pitch.verdict: "convinced" if the case merits a next meeting, otherwise "not_convinced". If the investor gave an explicit final decision, carry that same decision and its reasoning into the review. If the session ended earlier, decide based on what the founder actually presented. Use pitch.rationale for the decisive reason in the review language. Keep the summary focused on the project and the evidence presented. If the case is unconvincing, make the first next step the specific evidence that could change the jury's mind.
 Separate the founder's reported completed work or observed results into pitch.completed and future actions, intended features or untested assumptions into pitch.planned. Every entry has a concise title in the review language and exact evidence from a single candidate turn. Use evidence that preserves the status of each claim, such as "we tested" or "we plan to test". Leave an array empty if no claim supports it. Treat the setup as context only. Keep plans and projections conditional everywhere in the review, including the summary, strengths, and verdict. Distinguish self-reported intentions from observed actions and missing measurements from confirmed zero results. Never estimate funding odds or give investment recommendations.`;
 
-export function practiceDetails(practice: Practice) {
+export function practiceDetails(practice: Extract<Practice, { category: "business-pitch" }>) {
   return {
     role: pitchRole,
     context: JSON.stringify({ project: practice.projectName, stage: practice.projectStage, description: practice.projectSummary }),
@@ -28,7 +45,8 @@ export function practiceDetails(practice: Practice) {
   };
 }
 
-export function practicePrompt(practice: Practice, locale: InterviewLocale, transcript: TranscriptTurn[]) {
+export function practicePrompt(practice: Practice, locale: InterviewLocale, transcript: TranscriptTurn[], options: { recordMistakes?: boolean } = {}) {
+  if (practice.category === "test-my-language") return languagePrompt(practice, transcript, Boolean(options.recordMistakes));
   const details = practiceDetails(practice);
   return `Conduct a voice role-play in ${locale === "fr" ? "French" : "English"}.
 ${details.role}

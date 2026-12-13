@@ -41,6 +41,12 @@
           <label><span data-text="projectStage"></span><select name="projectStage" id="project-stage"></select></label>
           <label><span data-text="projectSummary"></span><textarea name="projectSummary" minlength="20" maxlength="6000" rows="5" required></textarea><small data-text="projectHint"></small></label>
         </fieldset>
+        <fieldset id="language-fields" hidden disabled>
+          <label><span data-text="targetLanguage"></span><select id="target-language" name="targetLanguage" required></select></label>
+          <label><span data-text="level"></span><select id="level" name="level" required aria-describedby="level-hint"></select><small id="level-hint" data-text="levelHint"></small></label>
+          <label><span data-text="supportLanguage"></span><select id="support-language" name="supportLanguage"><option value="fr" lang="fr">Français</option><option value="en" lang="en">English</option></select></label>
+          <div id="language-progress" class="progress-note" hidden><span id="language-progress-text"></span><button id="clear-progress" class="quiet" type="button" data-text="clearProgress"></button></div>
+        </fieldset>
         <div>
           <label><span data-text="language"></span><select id="language" name="locale"><option value="fr" lang="fr">Français</option><option value="en" lang="en">English</option></select></label>
         </div>
@@ -61,6 +67,7 @@
         <h1 id="ready-title" tabindex="-1" data-text="ready"></h1>
         <h2 id="prepared-role"></h2>
         <p data-text="readyLead"></p>
+        <div id="ready-details" class="ready-details" hidden></div>
         <div class="actions"><button class="primary" id="start" data-text="start"></button><button class="quiet" id="edit" data-text="edit"></button></div>
       </div>
       <div class="ready-signal" aria-hidden="true"><svg viewBox="0 0 110 110"><circle cx="55" cy="55" r="49"/><circle cx="55" cy="55" r="39"/><path d="M27 55h12l6-12 9 25 10-28 7 15h12"/></svg></div>

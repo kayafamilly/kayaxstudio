@@ -1,6 +1,9 @@
 import { trackedRoute } from "@/lib/management/route-tracking";
 import type { NextRequest } from "next/server";
-import { appVersion, versionGuard } from "@/app_store/vibetest/flags";
+import { appVersion, versionGuard, visibleCategories } from "@/app_store/vibetest/flags";
+import { drawTopics } from "@/app_store/vibetest/language-server";
+import { clearLanguageProgress, languageMemory } from "@/app_store/vibetest/language-progress";
+import { practiceLanguageCodes, type PracticeLanguage } from "@/app_store/vibetest/languages";
 import { recordTestMe } from "@/app_store/vibetest/telemetry";
 import { boundedFormData, sameOrigin, errorResponse } from "@/app_store/vibetest/http";
 import { setVisitorCookie, visitor } from "@/app_store/vibetest/quota";
@@ -24,11 +27,29 @@ async function handlePOST(request: NextRequest) {
     const category = form.get("category");
     const locale = form.get("locale");
     if (locale !== "fr" && locale !== "en") throw new Error("INVALID_INPUT");
+    if ((category === "test-my-language" || category === "test-on-my-subject") && !visibleCategories(access.userId)[category]) {
+      return Response.json({ error: "CATEGORY_UNAVAILABLE" }, { status: 403 });
+    }
+    // « Effacer ma progression » goes through this existing operation, so the Desktop relay needs no new route.
+    if (category === "test-my-language" && form.get("action") === "clear-progress") {
+      const target = String(form.get("targetLanguage") || "");
+      if (target && !(practiceLanguageCodes as string[]).includes(target)) throw new Error("INVALID_INPUT");
+      const cleared = access.userId ? clearLanguageProgress(access.userId, (target || undefined) as PracticeLanguage | undefined) : 0;
+      return Response.json({ cleared }, { headers: { "Cache-Control": "no-store" } });
+    }
     if (category !== null && category !== "job-interview") {
-      const input = practiceSchema.safeParse({ ...Object.fromEntries(form), category });
+      const fields = Object.fromEntries([...form.entries()].filter(([name]) => name !== "topics" && name !== "memory"));
+      const input = practiceSchema.safeParse({ ...fields, category });
       if (!input.success || ["cv", "role", "jobUrl", "jobDescription", "companyName"].some((field) => form.has(field))) throw new Error("INVALID_INPUT");
-      const result = preparePractice(identity.id, locale, input.data, access.providerUserId);
-      recordTestMe("preparation_ready", { category: input.data.category, appVersion: appVersion(request.headers) });
+      const practice = input.data;
+      if (practice.category === "test-my-language") {
+        // Topics and memory come from the server only; guests practise without memory.
+        const history = access.providerUserId ? languageMemory(access.providerUserId, practice.targetLanguage) : { memory: undefined, recentTopics: new Set<string>() };
+        practice.topics = drawTopics(practice.level, history.recentTopics);
+        practice.memory = history.memory;
+      }
+      const result = preparePractice(identity.id, locale, practice, access.providerUserId);
+      recordTestMe("preparation_ready", { category: practice.category, appVersion: appVersion(request.headers) });
       const response = Response.json(result, { headers: { "Cache-Control": "no-store" } });
       setVisitorCookie(response, identity.cookie);
       return response;
