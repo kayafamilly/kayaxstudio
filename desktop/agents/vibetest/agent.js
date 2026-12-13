@@ -1,6 +1,6 @@
 import { VibeTestLive, liveMicrophoneConstraints } from "../../../app_store/vibetest/live.ts";
 import { prepareFeedbackTranscript } from "../../../app_store/vibetest/feedback-transcript.ts";
-import { categories, pitchStages } from "../../../app_store/vibetest/practice.ts";
+import { categories, examDurations, examStyles, pitchStages } from "../../../app_store/vibetest/practice.ts";
 import { levelNames, practiceLanguages } from "../../../app_store/vibetest/languages.ts";
 import { changeScene } from "../../ui/motion.js";
 
@@ -141,6 +141,33 @@ Object.assign(t, fr ? {
   corrections: "Corrections", vocabulary: "Vocabulary", noCorrections: "No corrections noted.",
   categoryUnavailable: "This practice isn’t available yet.",
 });
+Object.assign(t, fr ? {
+  documents: "Vos documents (1 à 3)", documentsFormat: "PDF, Word (DOCX), PowerPoint (PPTX), TXT ou MD · 5 Mo au total · pas de ZIP. Les schémas sans texte ne sont pas lus : exportez en PDF si les visuels comptent.",
+  subjectTitle: "Intitulé (facultatif)", examStyle: "Style de l’examinateur", examMinutes: "Durée", minutesLabel: (value) => `${value} minutes`,
+  examiner: "Examinateur IA", subjectPrivacy: "Le micro s’active au démarrage. Vos documents sont lus par Google Gemini en ligne, gardés en mémoire le temps de la session (35 minutes au plus), puis oubliés.",
+  subjectGuide: "Ajoutez vos cours ou vos notes. Gemini les analyse puis vous interroge comme à un oral.",
+  subjectReady: "Vérifiez qu’il s’agit du bon document. L’examinateur posera une question à la fois, uniquement sur son contenu.",
+  prepareSubject: "Analyser mes documents", analysing: "Gemini lit vos documents…", startSubject: "Démarrer l’oral", liveSubject: "Oral en direct",
+  editSubject: "Changer de documents", replaySubject: "Nouvel oral", subjectTranscript: "L’oral s’affiche ici.", connectingSubject: "Connexion du micro et de l’examinateur…",
+  sectionsTitle: "Grandes parties détectées", unverified: "Document scanné : les notions n’ont pas pu être vérifiées mot pour mot.",
+  mastered: "Notions maîtrisées", toReview: "À revoir", questionsAsked: "Questions posées", notAddressed: "Non abordé", reread: "À relire",
+  assessment: { solid: "Solide", partial: "Partiel", incorrect: "Incorrect", unanswered: "Sans réponse" },
+  documentError: "Ce document ne peut pas être lu. Choisissez un PDF, DOCX, PPTX, TXT ou MD.", documentsTooLarge: "Les documents dépassent 5 Mo au total.",
+  pptLegacy: "Enregistrez la présentation en PPTX ou en PDF.", subjectNotFound: "Aucun contenu exploitable n’a été trouvé dans ces documents.",
+} : {
+  documents: "Your documents (1 to 3)", documentsFormat: "PDF, Word (DOCX), PowerPoint (PPTX), TXT or MD · 5 MB in total · no ZIP. Diagrams without text are not read: export to PDF if the visuals matter.",
+  subjectTitle: "Title (optional)", examStyle: "Examiner style", examMinutes: "Length", minutesLabel: (value) => `${value} minutes`,
+  examiner: "AI examiner", subjectPrivacy: "The microphone turns on when you start. Your documents are read by Google Gemini online, kept in memory for the session (35 minutes at most), then forgotten.",
+  subjectGuide: "Add your course material or notes. Gemini analyses them, then questions you as in an oral exam.",
+  subjectReady: "Check that this is the right document. The examiner asks one question at a time, only about its content.",
+  prepareSubject: "Analyse my documents", analysing: "Gemini is reading your documents…", startSubject: "Start the oral exam", liveSubject: "Live oral exam",
+  editSubject: "Change documents", replaySubject: "New oral exam", subjectTranscript: "The oral exam appears here.", connectingSubject: "Connecting the microphone and the examiner…",
+  sectionsTitle: "Main parts found", unverified: "Scanned document: the notions could not be checked word for word.",
+  mastered: "Mastered", toReview: "To review", questionsAsked: "Questions asked", notAddressed: "Not addressed", reread: "Reread",
+  assessment: { solid: "Solid", partial: "Partial", incorrect: "Incorrect", unanswered: "Unanswered" },
+  documentError: "This document can’t be read. Choose a PDF, DOCX, PPTX, TXT or MD file.", documentsTooLarge: "The documents exceed 5 MB in total.",
+  pptLegacy: "Save the presentation as PPTX or PDF.", subjectNotFound: "No usable content was found in these documents.",
+});
 const $ = (id) => document.getElementById(id);
 const audioDisplay = document.querySelector(".audio-display");
 document.documentElement.lang = language;
@@ -219,6 +246,10 @@ function errorMessage(code) {
   if (code === "MIC_DENIED") return t.microphone;
   if (code === "APP_UPDATE_REQUIRED") return t.updateRequired;
   if (code === "CATEGORY_UNAVAILABLE") return t.categoryUnavailable;
+  if (["INVALID_DOCUMENT", "UNREADABLE_DOCUMENT"].includes(code)) return t.documentError;
+  if (code === "DOCUMENTS_TOO_LARGE") return t.documentsTooLarge;
+  if (code === "PPT_NOT_SUPPORTED") return t.pptLegacy;
+  if (code === "SUBJECT_NOT_FOUND") return t.subjectNotFound;
   return t.generic;
 }
 
@@ -250,10 +281,11 @@ async function access() {
   }
 }
 
-const fields = { "job-interview": "job-fields", "business-pitch": "pitch-fields", "test-my-language": "language-fields" };
+const fields = { "job-interview": "job-fields", "business-pitch": "pitch-fields", "test-my-language": "language-fields", "test-on-my-subject": "subject-fields" };
+const subjectMode = () => category === "test-on-my-subject";
 const jobMode = () => category === "job-interview";
 const languageMode = () => category === "test-my-language";
-const partner = () => jobMode() ? t.recruiter : category === "business-pitch" ? t.investor : languageMode() ? t.teacher : t.partner;
+const partner = () => jobMode() ? t.recruiter : category === "business-pitch" ? t.investor : languageMode() ? t.teacher : subjectMode() ? t.examiner : t.partner;
 let languageProgress = [];
 for (const [key, value] of Object.entries(pitchStages)) $("project-stage").add(new Option(value[language], key));
 for (const [code, names] of Object.entries(practiceLanguages)) {
@@ -262,6 +294,10 @@ for (const [code, names] of Object.entries(practiceLanguages)) {
 for (const [key, names] of Object.entries(levelNames)) $("level").add(new Option(names[language], key));
 $("target-language").value = fr ? "en" : "es";
 $("level").value = "B1";
+for (const [key, value] of Object.entries(examStyles)) $("exam-style").add(new Option(value[language], key));
+for (const value of examDurations) $("exam-minutes").add(new Option(t.minutesLabel(value), String(value)));
+$("exam-style").value = "standard";
+$("exam-minutes").value = "5";
 $("support-language").value = language;
 
 /** Interface copy for each practice; Job Interview keeps its own wording. */
@@ -276,6 +312,8 @@ function copy(id, info) {
   };
   if (id === "test-my-language") return { ...base, prepare: t.prepareLanguage, live: t.liveLanguage, start: t.startLanguage, edit: t.editLanguage,
     restart: t.replayLanguage, privacy: t.languagePrivacy, guide: t.languageGuide, ready: t.languageReady, transcript: t.languageTranscript, connecting: t.connectingLanguage };
+  if (id === "test-on-my-subject") return { ...base, prepare: t.prepareSubject, live: t.liveSubject, start: t.startSubject, edit: t.editSubject,
+    restart: t.replaySubject, privacy: t.subjectPrivacy, guide: t.subjectGuide, ready: t.subjectReady, transcript: t.subjectTranscript, connecting: t.connectingSubject };
   return base;
 }
 
@@ -354,14 +392,20 @@ $("prepare-form").onsubmit = async (event) => {
   form.set("category", category);
   const cv = jobMode() ? $("cv").files[0] : null;
   if (!cv) form.delete("cv");
+  const documents = subjectMode() ? [...$("documents").files] : [];
+  form.delete("documents");
   $("prepare-action").disabled = true;
   $("back-to-categories").disabled = true;
-  $("prepare-action").textContent = t.preparing;
+  $("prepare-action").textContent = subjectMode() ? t.analysing : t.preparing;
   banner();
   try {
     if (cv) {
       const { prepareCv } = await import("/cv.js");
       form.set("cv", await prepareCv(cv));
+    }
+    if (documents.length) {
+      const { prepareDocuments } = await import("/documents.js");
+      for (const file of await prepareDocuments(documents, fr ? "Diapositive" : "Slide")) form.append("documents", file);
     }
     preparation = await call("prepare", form);
     recovery = liveModel = null;
@@ -403,6 +447,12 @@ function readyDetails(result) {
   const parts = [];
   if (Array.isArray(result.topics) && result.topics.length) parts.push(list(t.topicsTitle, result.topics));
   if (result.memory?.focus?.length) parts.push(list(t.focusTitle, result.memory.focus));
+  if (Array.isArray(result.sections) && result.sections.length) parts.push(list(t.sectionsTitle, result.sections));
+  if (result.unverified) {
+    const note = document.createElement("small");
+    note.textContent = t.unverified;
+    parts.push(note);
+  }
   $("ready-details").replaceChildren(...parts);
   $("ready-details").hidden = !parts.length;
 }
@@ -545,6 +595,58 @@ function pitchVerdict({ verdict, rationale }) {
   return section;
 }
 
+function section(group, title) {
+  const element = document.createElement("section");
+  element.className = "results-group";
+  element.dataset.group = group;
+  const heading = document.createElement("h3");
+  heading.textContent = title;
+  element.append(heading);
+  return element;
+}
+
+function point(title, ...lines) {
+  const article = document.createElement("article");
+  const heading = document.createElement("strong");
+  heading.textContent = title;
+  article.append(heading);
+  for (const [kind, text] of lines) {
+    if (!text) continue;
+    const line = document.createElement(kind === "quote" ? "blockquote" : "p");
+    line.textContent = text;
+    article.append(line);
+  }
+  return article;
+}
+
+/** TestOnMySubject review: qualitative, without a grade. */
+function subjectGroups({ mastered, toReview, questions }) {
+  const groups = [];
+  if (mastered.length) {
+    const element = section("mastered", t.mastered);
+    for (const item of mastered) element.append(point(item.notion, ["quote", item.evidence]));
+    groups.push(element);
+  }
+  if (toReview.length) {
+    const element = section("to-review", t.toReview);
+    for (const item of toReview) element.append(point(item.notion, ["quote", item.evidence || t.notAddressed], ["text", item.missing], ["text", `${t.reread} : ${item.reread}`]));
+    groups.push(element);
+  }
+  if (questions.length) {
+    const element = section("questions", t.questionsAsked);
+    for (const item of questions) {
+      const article = point(item.question, ["quote", item.evidence]);
+      const label = document.createElement("span");
+      label.className = "assessment";
+      label.textContent = t.assessment[item.assessment] || "";
+      article.append(label);
+      element.append(article);
+    }
+    groups.push(element);
+  }
+  return groups;
+}
+
 /** TestMyLanguage review: observed level, corrections and vocabulary. */
 function languageGroups({ observedLevel, confidence, corrections, vocabulary }) {
   const level = document.createElement("section");
@@ -605,6 +707,7 @@ async function getReport() {
     const groups = ["nextSteps", "strengths", "improvements"]
       .filter((key) => report[key].length).map((key) => reportGroup(key, report[key]));
     if (report.language) groups.unshift(...languageGroups(report.language));
+    if (report.subject) groups.unshift(...subjectGroups(report.subject));
     if (category === "business-pitch" && report.pitch) {
       const { completed, planned } = report.pitch;
       groups.unshift(pitchVerdict(report.pitch),
@@ -628,8 +731,8 @@ let timer = 0;
 function startTimer() {
   clearInterval(timer);
   const tick = () => {
-    // TestMyLanguage shows 5:00; the 20 extra seconds let the teacher finish the goodbye.
-    const grace = languageMode() ? 20_000 : 0;
+    // TestMyLanguage and TestOnMySubject show the announced length; 20 extra seconds let the model finish its goodbye.
+    const grace = languageMode() || subjectMode() ? 20_000 : 0;
     const left = Math.max(0, sessionDeadline - grace - Date.now());
     if (!sessionDeadline || activeStage !== "interview") { clearInterval(timer); $("timer").textContent = ""; return; }
     const minutes = Math.floor(left / 60000);

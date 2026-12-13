@@ -18,13 +18,13 @@ export async function stageTestMe(stage) {
     [join(desktop, "..", "node_modules", "pdfjs-dist", "build", "pdf.worker.min.mjs"), "pdf.worker.js"],
   ];
   await Promise.all(assets.map(([from, to]) => copyFile(from, join(stage, to))));
-  const cvLicenses = Object.fromEntries(await Promise.all(["pdfjs-dist", "mammoth"].map(async (name) => [
-    name, await readFile(join(desktop, "..", "node_modules", name, "LICENSE"), "utf8"),
+  const cvLicenses = Object.fromEntries(await Promise.all(["pdfjs-dist", "mammoth", "jszip"].map(async (name) => [
+    name, await readFile(join(desktop, "..", "node_modules", name, name === "jszip" ? "LICENSE.markdown" : "LICENSE"), "utf8"),
   ])));
   await writeFile(join(stage, "cv-licenses.json"), JSON.stringify(cvLicenses));
   await build({
-    entryPoints: [join(vibetest, "agent.js"), join(vibetest, "cv.js")], outdir: stage,
-    bundle: true, minify: true, format: "esm", platform: "browser", external: ["/cv.js"],
+    entryPoints: [join(vibetest, "agent.js"), join(vibetest, "cv.js"), join(vibetest, "documents.js")], outdir: stage,
+    bundle: true, minify: true, format: "esm", platform: "browser", external: ["/cv.js", "/documents.js"],
   });
   return stage;
 }

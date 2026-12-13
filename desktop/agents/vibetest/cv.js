@@ -4,7 +4,8 @@ import mammoth from "mammoth/mammoth.browser.js";
 const textLimit = 25_000;
 const legacyPdfUploadLimit = 5 * 1024 * 1024;
 
-async function extractPdf(file) {
+/** Text of a PDF read on the device; also used by TestOnMySubject with a larger budget. */
+export async function extractPdfText(file, limit = textLimit) {
   const port = new Worker("/pdf.worker.js", { type: "module" });
   const worker = PDFWorker.create({ port });
   let task;
@@ -22,7 +23,7 @@ async function extractPdf(file) {
     });
     const pdf = await task.promise;
     let text = "";
-    for (let pageNumber = 1; pageNumber <= pdf.numPages && text.length < textLimit; pageNumber++) {
+    for (let pageNumber = 1; pageNumber <= pdf.numPages && text.length < limit; pageNumber++) {
       const page = await pdf.getPage(pageNumber);
       const content = await page.getTextContent();
       for (const item of content.items) {
@@ -43,7 +44,7 @@ export async function prepareCv(file) {
   if (!file.size || !["pdf", "docx", "txt"].includes(extension)) throw new Error("INVALID_CV");
   let text;
   try {
-    if (extension === "pdf") text = await extractPdf(file);
+    if (extension === "pdf") text = await extractPdfText(file);
     if (extension === "docx") text = (await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })).value;
     if (extension === "txt") {
       const decoder = new TextDecoder("utf-8", { fatal: true });

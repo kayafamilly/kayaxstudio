@@ -7,13 +7,22 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron } from "playwright-core";
 import { PDFDocument } from "pdf-lib";
+import JSZip from "jszip";
 
 const project = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const shell = process.env.KAYAX_TEST_SHELL || project;
 const release = process.env.KAYAX_DESKTOP_RELEASE || join(project, "release");
 const category = process.env.KAYAX_TEST_CATEGORY || "job-interview";
-const categoryNames = { "job-interview": "Job Interview", "business-pitch": "Business Pitch" };
+const categoryNames = { "job-interview": "Job Interview", "business-pitch": "Business Pitch", "test-my-language": "TestMyLanguage", "test-on-my-subject": "TestOnMySubject" };
 const isJob = category === "job-interview";
+const isLanguage = category === "test-my-language";
+const isSubject = category === "test-on-my-subject";
+const labels = {
+  "job-interview": { prepare: "Préparer les questions", start: "Démarrer l’entretien", restart: "Nouvel entretien" },
+  "business-pitch": { prepare: "Préparer la simulation", start: "Démarrer la simulation", restart: "Rejouer la situation" },
+  "test-my-language": { prepare: "Préparer la conversation", start: "Démarrer la conversation", restart: "Nouvelle conversation" },
+  "test-on-my-subject": { prepare: "Analyser mes documents", start: "Démarrer l’oral", restart: "Nouvel oral" },
+}[category];
 const profile = await mkdtemp(join(tmpdir(), "kayax-windows-"));
 let sentInterviewAudio = false;
 let authenticatedRequests = 0;
@@ -37,7 +46,8 @@ const server = createServer(async (req, res) => {
   if (req.url === "/api/vibetest/access") {
     res.setHeader("Set-Cookie", "vibetest_visitor=known-cookie; Path=/; HttpOnly; SameSite=Lax");
     const connected = !!req.headers.cookie?.includes("test_account=verified");
-    json({ signedIn: connected, keyConnected: connected, trialAvailable: !trialUsed && !connected });
+    json({ signedIn: connected, keyConnected: connected, trialAvailable: !trialUsed && !connected,
+      categories: { "test-my-language": true, "test-on-my-subject": true }, languageProgress: [] });
     return;
   }
   if (req.url === "/api/desktop/access") {
@@ -67,6 +77,19 @@ const server = createServer(async (req, res) => {
         assert.match(request, /filename="cv\.txt"/);
         assert.match(request, /CV de test.*experience en gestion de projet/);
         assert.ok(request.length < 30_000);
+      } else if (isLanguage) {
+        assert.doesNotMatch(request, /filename=|name="topics"|name="memory"/);
+        assert.match(request, /name="targetLanguage"\r\n\r\nes\r\n/);
+        assert.match(request, /name="level"\r\n\r\nA2\r\n/);
+        assert.match(request, /name="supportLanguage"\r\n\r\nfr\r\n/);
+        return json({ id: "preparation", role: "Espagnol · A2", category, topics: ["La cuisine", "Les vacances", "Le sport"], memory: null });
+      } else if (isSubject) {
+        // Text is extracted on the device: the server receives .txt files, the slides in order with their notes.
+        assert.match(request, /filename="notes\.txt"/);
+        assert.match(request, /filename="cours\.txt"[\s\S]*Diapositive 1\r?\nLa chlorophylle capte la lumière\.\r?\nNotes : Insister sur les chloroplastes/);
+        assert.doesNotMatch(request, /filename="cours\.pptx"/);
+        assert.match(request, /name="minutes"\r\n\r\n10\r\n/);
+        return json({ id: "preparation", role: "La photosynthèse", category, title: "La photosynthèse", sections: ["Définition", "Phase claire"], unverified: false });
       } else {
         assert.doesNotMatch(request, /filename=|name="jobUrl"/);
         assert.match(request, /Atelier solaire/);
@@ -94,7 +117,9 @@ const server = createServer(async (req, res) => {
         res.statusCode = 503;
         return json({ error: "PROVIDER_BUSY" });
       }
-      return json({ summary: "Bilan de votre entretien.", strengths: [{ title: "Exemple concret", evidence: "J’ai guidé une équipe.", advice: "Précisez le résultat." }], improvements: [], nextSteps: ["Préparer un autre exemple."] });
+      return json({ summary: "Bilan de votre entretien.", strengths: [{ title: "Exemple concret", evidence: "J’ai guidé une équipe.", advice: "Précisez le résultat." }], improvements: [], nextSteps: ["Préparer un autre exemple."],
+        ...(isLanguage ? { language: { observedLevel: "A2", confidence: "medium", corrections: [{ said: "J’ai guidé une équipe.", better: "He guiado a un equipo.", explanation: "Répondez en espagnol." }], vocabulary: [{ term: "el equipo", translation: "l’équipe" }] } } : {}),
+        ...(isSubject ? { subject: { mastered: [{ notion: "Chloroplaste", evidence: "J’ai guidé une équipe." }], toReview: [{ notion: "Cycle de Calvin", evidence: "", missing: "Non abordé.", reread: "Phase claire" }], questions: [] } } : {}) });
     }
   }
   try {
@@ -282,12 +307,28 @@ try {
     const cvBytes = Buffer.from(await cv.save());
     assert.ok(cvBytes.length > 5 * 1024 * 1024);
     await agent.locator("#cv").setInputFiles({ name: "cv-volume.pdf", mimeType: "application/pdf", buffer: cvBytes });
+  } else if (isLanguage) {
+    await agent.getByLabel("Langue à pratiquer").selectOption("es");
+    await agent.getByLabel("Votre niveau").selectOption("A2");
+    assert.equal(await agent.getByLabel("Langue des corrections").inputValue(), "fr");
+  } else if (isSubject) {
+    const zip = new JSZip();
+    zip.file("ppt/slides/slide1.xml", "<p:sld><a:p><a:r><a:t>La chlorophylle capte la lumière.</a:t></a:r></a:p></p:sld>");
+    zip.file("ppt/slides/_rels/slide1.xml.rels", '<Relationships><Relationship Target="../notesSlides/notesSlide1.xml"/></Relationships>');
+    zip.file("ppt/notesSlides/notesSlide1.xml", '<p:notes><p:sp><p:ph type="body"/><a:p><a:r><a:t>Insister sur les chloroplastes</a:t></a:r></a:p></p:sp></p:notes>');
+    await agent.locator("#documents").setInputFiles([
+      { name: "notes.md", mimeType: "text/markdown", buffer: Buffer.from("# Photosynthèse\nLa photosynthèse convertit l’énergie lumineuse en énergie chimique.") },
+      { name: "cours.pptx", mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation", buffer: await zip.generateAsync({ type: "nodebuffer" }) },
+    ]);
+    await agent.getByLabel("Durée").selectOption("10");
   } else {
     await agent.getByLabel("Nom du projet").fill("Atelier solaire");
     await agent.getByLabel("Décrivez votre projet").fill("Un atelier solaire pour les copropriétés avec un prototype déjà testé.");
   }
-  await agent.getByRole("button", { name: isJob ? "Préparer les questions" : "Préparer la simulation" }).click();
+  await agent.getByRole("button", { name: labels.prepare }).click();
   await agent.getByRole("heading", { name: "Prêt à vous entraîner ?" }).waitFor();
+  if (isLanguage) await agent.locator("#ready-details").getByText("Les vacances").waitFor();
+  if (isSubject) await agent.locator("#ready-details").getByText("Phase claire").waitFor();
   await agent.locator("html[data-scene-moving]").waitFor({ state: "detached" });
   if (process.env.KAYAX_TEST_SCENES) await agent.screenshot({ path: join(process.env.KAYAX_TEST_SCENES, "pret.png"), animations: "disabled" });
 
@@ -295,7 +336,7 @@ try {
     window.actualMicrophone = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("Denied", "NotAllowedError"));
   });
-  const start = agent.getByRole("button", { name: isJob ? "Démarrer l’entretien" : "Démarrer la simulation" });
+  const start = agent.getByRole("button", { name: labels.start });
   await start.click();
   await agent.getByRole("alert").filter({ hasText: "Le micro est inaccessible" }).waitFor();
   await agent.evaluate(() => { navigator.mediaDevices.getUserMedia = window.actualMicrophone; });
@@ -333,6 +374,8 @@ try {
   await agent.getByText("Gemini met trop de temps à répondre.", { exact: false }).waitFor();
   await agent.getByRole("button", { name: "Réessayer le bilan" }).click();
   await agent.getByText("Bilan de votre entretien.", { exact: true }).waitFor();
+  if (isLanguage) await agent.getByText("He guiado a un equipo.", { exact: true }).waitFor();
+  if (isSubject) await agent.getByText("Non abordé", { exact: true }).waitFor();
   await agent.locator("html[data-scene-moving]").waitFor({ state: "detached" });
   if (process.env.KAYAX_TEST_SCENES) await agent.screenshot({ path: join(process.env.KAYAX_TEST_SCENES, "bilan.png"), animations: "disabled" });
   assert.equal(authenticatedRequests, 6);
@@ -340,7 +383,7 @@ try {
   assert.equal(reportAttempts, 2);
   assert.equal(sentInterviewAudio, true);
 
-  await agent.getByRole("button", { name: isJob ? "Nouvel entretien" : "Rejouer la situation" }).click();
+  await agent.getByRole("button", { name: labels.restart }).click();
   await agent.getByRole("alert").filter({ hasText: "connectez-vous ou créez un compte gratuit" }).waitFor();
   await agent.locator("#back-to-categories").click();
   await agent.getByRole("button", { name: isJob ? /Business Pitch/ : /Job Interview/ }).click();

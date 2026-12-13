@@ -187,3 +187,5 @@ html:not([data-scene-moving]) .results-group { animation: lift-in .37s var(--rev
 .level-badge { display: inline-flex; align-items: baseline; gap: 8px; }
 .level-badge strong { font-size: 28px; }
 .training-card[data-category="test-my-language"] { background: linear-gradient(155deg, #2f4a46, #1b2422 68%); }
+.training-card[data-category="test-on-my-subject"] { background: linear-gradient(155deg, #4a3d2f, #24201b 68%); }
+.assessment { font-size: 12px; color: var(--muted); }

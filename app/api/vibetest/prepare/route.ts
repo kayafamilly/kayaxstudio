@@ -8,7 +8,7 @@ import { recordTestMe } from "@/app_store/vibetest/telemetry";
 import { boundedFormData, sameOrigin, errorResponse } from "@/app_store/vibetest/http";
 import { setVisitorCookie, visitor } from "@/app_store/vibetest/quota";
 import { preparationAccess } from "@/lib/vibetest-access";
-import { MAX_CV_BYTES, prepareInterview, preparePractice } from "@/app_store/vibetest/server";
+import { MAX_CV_BYTES, prepareInterview, preparePractice, prepareSubject } from "@/app_store/vibetest/server";
 import { practiceSchema } from "@/app_store/vibetest/practice-server";
 import { MAX_COMPANY_NAME, MAX_JOB_TEXT, publicHttpsUrl } from "@/app_store/vibetest/research";
 
@@ -37,7 +37,20 @@ async function handlePOST(request: NextRequest) {
       const cleared = access.userId ? clearLanguageProgress(access.userId, (target || undefined) as PracticeLanguage | undefined) : 0;
       return Response.json({ cleared }, { headers: { "Cache-Control": "no-store" } });
     }
+    // TestOnMySubject accepts documents, which the generic branch below refuses.
+    if (category === "test-on-my-subject") {
+      const input = practiceSchema.safeParse({ category, title: form.get("title") ?? undefined, style: form.get("style") ?? undefined, minutes: form.get("minutes") ?? undefined });
+      const documents = form.getAll("documents");
+      if (!input.success || input.data.category !== "test-on-my-subject" || documents.some((file) => !(file instanceof File)) ||
+        ["cv", "role", "jobUrl", "jobDescription", "companyName", "brief"].some((field) => form.has(field))) throw new Error("INVALID_INPUT");
+      const result = await prepareSubject(identity.id, locale, input.data, documents as File[], access.key, access.backupKey, access.providerUserId);
+      recordTestMe("preparation_ready", { category, appVersion: appVersion(request.headers) });
+      const response = Response.json(result, { headers: { "Cache-Control": "no-store" } });
+      setVisitorCookie(response, identity.cookie);
+      return response;
+    }
     if (category !== null && category !== "job-interview") {
+      if (form.has("documents")) throw new Error("INVALID_INPUT");
       const fields = Object.fromEntries([...form.entries()].filter(([name]) => name !== "topics" && name !== "memory"));
       const input = practiceSchema.safeParse({ ...fields, category });
       if (!input.success || ["cv", "role", "jobUrl", "jobDescription", "companyName"].some((field) => form.has(field))) throw new Error("INVALID_INPUT");

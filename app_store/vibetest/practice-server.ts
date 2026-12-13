@@ -1,8 +1,9 @@
 import "server-only";
 import { z } from "zod";
-import { pitchStages, type Practice } from "./practice";
+import { examDurations, examStyles, pitchStages, type Practice } from "./practice";
 import { languageLevels, practiceLanguageCodes } from "./languages";
 import { languagePrompt } from "./language-server";
+import { examinerPrompt, subjectBriefSchema } from "./subject-server";
 import { languageTopics } from "./topics";
 import type { InterviewLocale, TranscriptTurn } from "./types";
 
@@ -27,6 +28,16 @@ export const practiceSchema = z.union([
       recurring: z.array(z.string().max(300)).max(5),
     }).optional(),
   }),
+  z.object({
+    category: z.literal("test-on-my-subject"),
+    title: z.string().trim().max(120).default(""),
+    style: z.enum(Object.keys(examStyles) as [keyof typeof examStyles, ...Array<keyof typeof examStyles>]).default("standard"),
+    minutes: z.coerce.number().pipe(z.union(examDurations.map((value) => z.literal(value)) as unknown as [z.ZodLiteral<5>, z.ZodLiteral<10>, z.ZodLiteral<15>])).default(5),
+    // Written by the server after the Flash analysis; kept here so recovery tokens carry it.
+    brief: subjectBriefSchema.extend({
+      concepts: z.array(subjectBriefSchema.shape.concepts.element.extend({ verified: z.boolean() })).min(1).max(25),
+    }).optional(),
+  }),
 ]);
 
 const pitchRole = `Speak as the investor panel's lead. The founder's goal is to convince your panel that the opportunity is worth taking to a next meeting. Invite the founder to pitch and let them finish their opening.
@@ -45,8 +56,9 @@ export function practiceDetails(practice: Extract<Practice, { category: "busines
   };
 }
 
-export function practicePrompt(practice: Practice, locale: InterviewLocale, transcript: TranscriptTurn[], options: { recordMistakes?: boolean } = {}) {
+export function practicePrompt(practice: Practice, locale: InterviewLocale, transcript: TranscriptTurn[], options: { recordMistakes?: boolean; documentExcerpt?: string } = {}) {
   if (practice.category === "test-my-language") return languagePrompt(practice, transcript, Boolean(options.recordMistakes));
+  if (practice.category === "test-on-my-subject") return examinerPrompt(practice, locale, options.documentExcerpt, transcript);
   const details = practiceDetails(practice);
   return `Conduct a voice role-play in ${locale === "fr" ? "French" : "English"}.
 ${details.role}

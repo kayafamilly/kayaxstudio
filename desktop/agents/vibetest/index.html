@@ -41,6 +41,12 @@
           <label><span data-text="projectStage"></span><select name="projectStage" id="project-stage"></select></label>
           <label><span data-text="projectSummary"></span><textarea name="projectSummary" minlength="20" maxlength="6000" rows="5" required></textarea><small data-text="projectHint"></small></label>
         </fieldset>
+        <fieldset id="subject-fields" hidden disabled>
+          <label><span data-text="documents"></span><input id="documents" name="documents" type="file" accept=".pdf,.docx,.pptx,.txt,.md" multiple required><small data-text="documentsFormat"></small></label>
+          <label><span data-text="subjectTitle"></span><input name="title" maxlength="120"></label>
+          <label><span data-text="examStyle"></span><select id="exam-style" name="style"></select></label>
+          <label><span data-text="examMinutes"></span><select id="exam-minutes" name="minutes"></select></label>
+        </fieldset>
         <fieldset id="language-fields" hidden disabled>
           <label><span data-text="targetLanguage"></span><select id="target-language" name="targetLanguage" required></select></label>
           <label><span data-text="level"></span><select id="level" name="level" required aria-describedby="level-hint"></select><small id="level-hint" data-text="levelHint"></small></label>

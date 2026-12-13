@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { createFixture, sampleApp } from "./local-fixture.mjs";
 
-const categories = process.argv.slice(2).length ? process.argv.slice(2) : ["job-interview", "business-pitch"];
+const categories = process.argv.slice(2).length ? process.argv.slice(2) : ["job-interview", "business-pitch", "test-my-language", "test-on-my-subject"];
 const smoke = fileURLToPath(new URL("./windows-smoke.mjs", import.meta.url));
 const fixture = await createFixture();
 let failed = false;
