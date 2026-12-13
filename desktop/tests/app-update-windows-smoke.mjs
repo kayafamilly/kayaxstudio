@@ -152,7 +152,11 @@ try {
   assert.equal(await requiredTestMe.getByRole("button", { name: "Plus tard" }).count(), 0);
   await requiredTestMe.getByText("Mise à jour obligatoire.").waitFor();
   await requiredTestMe.getByRole("button", { name: "Mettre à jour" }).click();
-  await store.waitForFunction(async () => (await window.kaya.action("installed")).find((item) => item.id === "vibetest")?.version === "1.7.1");
+  // Polled from Node: waitForFunction does not wait for an async predicate's result.
+  for (let waited = 0; await installed("vibetest") !== "1.7.1"; waited += 200) {
+    assert.ok(waited < 20_000, "TestMe 1.7.1 was not installed");
+    await store.waitForTimeout(200);
+  }
   await refresh();
   await noDialogFor(1200);
 

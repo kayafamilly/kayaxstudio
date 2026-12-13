@@ -174,3 +174,17 @@ test("installs an independently produced agent, preserves it on failure, and rem
   await writeFile(join(directory, "catalog.json"), "{}");
   assert.deepEqual(await store.cachedCatalog(), []);
 });
+
+test("atomic writes retry a rename the system holds for a moment, and only that", async () => {
+  const { renameWithRetry } = await import("../engine/packages.mjs");
+  const busy = (code) => Object.assign(new Error(code), { code });
+  let calls = 0;
+  await renameWithRetry("a", "b", 8, async () => { if (++calls < 3) throw busy("EPERM"); });
+  assert.equal(calls, 3);
+  calls = 0;
+  await assert.rejects(renameWithRetry("a", "b", 8, async () => { calls++; throw busy("ENOENT"); }), /ENOENT/);
+  assert.equal(calls, 1);
+  calls = 0;
+  await assert.rejects(renameWithRetry("a", "b", 3, async () => { calls++; throw busy("EBUSY"); }), /EBUSY/);
+  assert.equal(calls, 3);
+});

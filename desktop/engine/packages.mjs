@@ -80,13 +80,25 @@ export async function limitedDownload(url, maxBytes, onProgress = () => {}, time
   return Buffer.concat(chunks);
 }
 
+// On Windows, an antivirus or a reader can hold the target for a moment: the rename is retried for about two seconds.
+export async function renameWithRetry(from, to, attempts = 8, renameFile = rename) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await renameFile(from, to);
+    } catch (error) {
+      if (attempt >= attempts || !["EPERM", "EACCES", "EBUSY"].includes(error?.code)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 60 * attempt));
+    }
+  }
+}
+
 export async function atomicWrite(filename, data, signal, beforeCommit) {
   const temporary = `${filename}.${randomUUID()}.tmp`;
   try {
     await writeFile(temporary, data, { flag: "wx", signal });
     signal?.throwIfAborted();
     if (beforeCommit) await beforeCommit();
-    await rename(temporary, filename);
+    await renameWithRetry(temporary, filename);
   } finally {
     await rm(temporary, { force: true });
   }
