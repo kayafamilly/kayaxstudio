@@ -75,7 +75,7 @@ const server = createServer(async (req, res) => {
     }
     if (req.url.endsWith("/session")) {
       trialUsed = true;
-      return json({ token: "auth_tokens/smoke", recovery: "recovery", model: "gemini-3.8-live" });
+      return json({ token: "auth_tokens/smoke", recovery: "recovery", model: "gemini-3.8-live-extended-thinking" });
     }
     if (req.url.endsWith("/reconnect")) {
       const retry = JSON.parse(request);
