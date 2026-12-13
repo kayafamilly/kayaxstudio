@@ -10,7 +10,7 @@ import { Theme } from "@astryxdesign/core/theme";
 import { kayaStudioTheme } from "../.local/renderer-theme/kaya-studio.js";
 import { changeScene } from "../ui/motion.js";
 import { Artwork } from "./Artwork";
-import { aiKind, catalogMatches, downloadSize, isDevelopment, isNewer, storeBranding, type CatalogItem, type Command, type DesktopUpdate, type Filter, type Locale, type RatingSummary, type StoreAccess, type StoreListing, type View } from "./catalog";
+import { aiKind, catalogMatches, downloadSize, isDevelopment, isNewer, storeBranding, type AppUpdate, type CatalogItem, type Command, type DesktopUpdate, type Filter, type Locale, type RatingSummary, type StoreAccess, type StoreListing, type View } from "./catalog";
 import { developmentProjects } from "./development-projects";
 import { dictionary } from "./copy";
 import { Settings, accessLabel, type SettingsTab } from "./Settings";
@@ -18,6 +18,7 @@ import { Onboarding, onboardingSeen } from "./Onboarding";
 import { Help } from "./Help";
 import { OwnRatingsPanel, RatingLine, RatingsSection, ratingCopy } from "./Ratings";
 import { ProvidersPanel, UsagePanel, aiBadges, budgetAlert, useGoogleUsage, usePaidProvider } from "./AiPanels";
+import { UpdateDialog, updateCopy } from "./UpdateDialog";
 import "./store.css";
 
 const labels = {
@@ -73,6 +74,8 @@ function Icon({ name }: { name: keyof typeof paths }) {
 }
 
 type Operation = { command: Command; progress?: number };
+type OfferedUpdate = AppUpdate & { open?: boolean };
+const updateCheckMs = 4 * 60 * 60_000;
 const webProjects = new Set(["nomadrent", "gmailvibe"]);
 type Notice = { message: string; error?: boolean; action?: { label: string; run: () => void } };
 const { kaya } = window;
@@ -105,6 +108,8 @@ function App() {
   const [provider, setProvider] = usePaidProvider();
   const budgetWarned = useRef(false);
   const [summaries, setSummaries] = useState<Record<string, RatingSummary>>({});
+  const [appUpdate, setAppUpdate] = useState<OfferedUpdate>();
+  const updateQueue = useRef<OfferedUpdate[]>([]);
   const loadSummaries = () => void kaya.action("ratings", "summaries").then((value) => setSummaries(value.summaries)).catch(() => {});
   useEffect(loadSummaries, []);
   const active = useRef(new Set<string>());
@@ -168,6 +173,9 @@ function App() {
       const response = await kaya.action("catalog");
       setCatalog(response.apps.map(storeBranding));
       setOffline(response.offline);
+      void kaya.action("app-updates").then((updates) => {
+        for (const update of updates) queueUpdate(update);
+      }).catch(() => {});
     } catch {
       setOffline(true);
     } finally {
@@ -180,10 +188,51 @@ function App() {
   useEffect(() => {
     void refresh(true);
     void kaya.action("installed").then((items) => setLibrary(items.map(storeBranding))).catch(() => {});
-    return kaya.progress(({ id, value }) => setOperations((state) => state[id]
+    // Installed apps are checked again every four hours while the Store stays open.
+    const timer = window.setInterval(() => void refresh(), updateCheckMs);
+    const removeProgress = kaya.progress(({ id, value }) => setOperations((state) => state[id]
       ? { ...state, [id]: { ...state[id], progress: Math.round(Math.max(0, Math.min(1, value)) * 100) } }
       : state));
+    const removeUpdates = kaya.appUpdate(({ id, open }) => void offerUpdate(id, open));
+    return () => { window.clearInterval(timer); removeProgress(); removeUpdates(); };
   }, []);
+
+  function queueUpdate(update: OfferedUpdate) {
+    setAppUpdate((current) => {
+      if (!current) {
+        if (!update.required) void kaya.action("app-update-seen", update.id, locale, update.version).catch(() => {});
+        return update;
+      }
+      if (current.id !== update.id && !updateQueue.current.some((item) => item.id === update.id)) updateQueue.current.push(update);
+      else if (current.id === update.id && update.open) return { ...current, open: true };
+      return current;
+    });
+  }
+
+  async function offerUpdate(id: string, open = false) {
+    const update = await kaya.action("app-update", id).catch(() => null);
+    if (update) queueUpdate({ ...update, open });
+  }
+
+  function nextUpdate() {
+    const next = updateQueue.current.shift();
+    setAppUpdate(undefined);
+    if (next) window.setTimeout(() => queueUpdate(next), 0);
+  }
+
+  async function acceptUpdate(update: OfferedUpdate) {
+    nextUpdate();
+    const item = catalog.find((entry) => entry.id === update.id) ?? library.find((entry) => entry.id === update.id);
+    if (!item) return;
+    if (await run("install", { ...item, version: update.version }) && update.open) await run("open", item);
+  }
+
+  async function postponeUpdate(update: OfferedUpdate) {
+    nextUpdate();
+    await kaya.action("app-update-seen", update.id, locale, update.version).catch(() => {});
+    const item = library.find((entry) => entry.id === update.id) ?? catalog.find((entry) => entry.id === update.id);
+    if (item && update.open) await run("open", item, undefined, true);
+  }
 
   useEffect(() => kaya.videoLaunchError(code => {
     setNotice({ message: code === "VIDEO_RUNTIME_INVALID" ? t.videoRuntimeInvalid : t.videoStartFailed, error: true });
@@ -294,7 +343,7 @@ function App() {
   }
 
   async function run(command: Command, item: CatalogItem, trigger?: HTMLElement, deleteVoice = false) {
-    if (active.current.has(item.id)) return;
+    if (active.current.has(item.id)) return false;
     active.current.add(item.id);
     setOperations((state) => ({ ...state, [item.id]: { command, progress: command === "install" ? 0 : undefined } }));
     setNotice(undefined);
@@ -305,14 +354,20 @@ function App() {
         setNotice({ message: t.added(item.name[locale]) });
       } else {
         if (command === "remove") await kaya.action(command, item.id, locale, deleteVoice);
-        else await kaya.action(command, item.id, locale);
+        else await kaya.action("open", item.id, locale, deleteVoice);
         if (command === "open") askForReview(item);
         if (command === "remove") {
           setLibrary((state) => state.filter((entry) => entry.id !== item.id));
           setNotice({ message: t.removed(item.name[locale]) });
         }
       }
+      return true;
     } catch (error) {
+      const update = command === "open" && String(error).match(/\bAPP_UPDATE_(?:REQUIRED|AVAILABLE)\b/);
+      if (update) {
+        void offerUpdate(item.id, true);
+        return false;
+      }
       const code = String(error).match(/\b(ACCOUNT_REQUIRED|SUBSCRIPTION_REQUIRED|VIDEO_ACCOUNT_REQUIRED|API_KEY_REQUIRED|SIGN_IN_REQUIRED|EMAIL_NOT_VERIFIED|TRIAL_RESERVED|ACCESS_UNAVAILABLE|ENGINE_UPDATE_REQUIRED|VOICEME_INSTALL_FAILED|VOICEME_CLOSE_FIRST|APP_CLOSE_FIRST|VIDEO_DOWNLOAD_FAILED|VIDEO_RUNTIME_INVALID|VIDEO_START_FAILED|UNSUPPORTED_PLATFORM|APP_BUSY)\b/)?.[0];
       const errors: Record<string, string> = {
         ACCOUNT_REQUIRED: t.accountRequired, SUBSCRIPTION_REQUIRED: t.subscriptionRequired,
@@ -324,6 +379,7 @@ function App() {
         UNSUPPORTED_PLATFORM: item.id === "voiceme" ? t.voiceMeUnsupported : t.windowsRequired, APP_BUSY: ui.actionBusy,
       };
       setNotice({ message: code ? errors[code] : t.failed, error: true });
+      return false;
     } finally {
       active.current.delete(item.id);
       setOperations((state) => {
@@ -396,10 +452,12 @@ function App() {
     const anchor = `card-${item.id}`;
     const development = isDevelopment(item);
     const update = !development && !inStore && catalog.find((entry) => entry.id === item.id && isNewer(entry.version, item.version));
+    const installedCopy = !development && library.find((entry) => entry.id === item.id);
+    const newVersion = installedCopy && catalog.some((entry) => entry.id === item.id && isNewer(entry.version, installedCopy.version));
     return <article id={anchor} className="app-card" data-app={item.id} data-development={development || undefined} key={item.id}>
       <Artwork item={item} locale={locale} />
       <div className="card-body">
-        <div className="card-category">{item.category[locale]}{badge(item)}</div>
+        <div className="card-category">{item.category[locale]}{badge(item)}{newVersion && <span className="update-badge">{updateCopy[locale].badge}</span>}</div>
         <h3><button type="button" className="card-title" data-control="title" onClick={() => showDetail(item, anchor)}>{item.name[locale]}<Icon name="arrow" /></button></h3>
         <p className="card-description">{item.description[locale]}</p>
         {!development && <RatingLine summary={summaries[item.id]} locale={locale} />}
@@ -525,6 +583,8 @@ function App() {
         </div>
       </div>
       <Onboarding locale={locale} open={tour} onClose={() => setTour(false)} />
+      <UpdateDialog update={appUpdate} locale={locale} onClose={nextUpdate}
+        onUpdate={(update) => void acceptUpdate(update)} onLater={(update) => void postponeUpdate(update)} />
       <Dialog isOpen={Boolean(remove)} onOpenChange={(open) => { if (!open) setRemove(undefined); }} width={420}>
         {remove && <><DialogHeader title={t.confirm(remove.name[locale])} />
           <div className="confirm-copy"><p>{remove.id === "voiceme" ? t.voiceRemoveInfo : remove.id === "vibepdf" ? t.fileRemoveInfo : t.confirmInfo}</p>

@@ -31,6 +31,12 @@ if (appsOnly && (!inherit || !args.includes("--no-default"))) {
 const videoRuntimeArg = args.find((arg) => arg.startsWith("--oneforallvideo-runtime="));
 const videoRuntime = videoRuntimeArg && resolve(videoRuntimeArg.slice("--oneforallvideo-runtime=".length));
 const pdfRuntime = process.env.ANYTHINGPDF_RUNTIME_ARCHIVES && resolve(process.env.ANYTHINGPDF_RUNTIME_ARCHIVES);
+// --min-version=id:x.y.z forces installed copies of that application under x.y.z to update before opening.
+const minVersions = new Map(args.filter((arg) => arg.startsWith("--min-version=")).map((arg) => {
+  const [id, version] = arg.slice("--min-version=".length).split(":");
+  if (!idPattern.test(id || "") || !versionPattern.test(version || "")) throw new Error(`Invalid ${arg}; expected --min-version=id:1.2.3`);
+  return [id, version];
+}));
 if (inherit === output) throw new Error("Use a separate output directory for an inherited release.");
 const previous = inherit ? readSignedCatalog(await readFile(join(inherit, "catalog.json")), publicKey) : [];
 const buildTestMe = args.includes("--testme") || (!args.includes("--no-default") && !previous.some((item) => item.id === "vibetest"));
@@ -101,13 +107,13 @@ for (const item of previous) {
   }
 }
 for (const source of sources) {
-  const { id, version, entry, permissions, network, minEngineVersion, kind, name, description, category } = JSON.parse(await readFile(join(source, "manifest.json"), "utf8"));
+  const { id, version, entry, permissions, network, minEngineVersion, kind, name, description, category, releaseNotes } = JSON.parse(await readFile(join(source, "manifest.json"), "utf8"));
   if (!idPattern.test(id) || !versionPattern.test(version) || packaged.has(id)) throw new Error(`Invalid or duplicate application ${id}`);
   packaged.add(id);
   const raw = Buffer.from(JSON.stringify({ format, id, version, entry, permissions, network, files: await collect(source) }));
   const item = {
     id, version, minEngineVersion, kind, name, description, category, package: `packages/${id}-${version}.kaya`,
-    bytes: raw.length, sha256: createHash("sha256").update(raw).digest("hex"),
+    bytes: raw.length, sha256: createHash("sha256").update(raw).digest("hex"), ...(releaseNotes ? { releaseNotes } : {}),
   };
   const bundle = readBundle(raw, item);
   describeDownload(item, bundle);
@@ -133,6 +139,12 @@ for (const source of sources) {
   await writeFile(join(output, item.package), raw);
   if (prior >= 0) apps[prior] = item;
   else apps.push(item);
+}
+for (const [id, minVersion] of minVersions) {
+  const item = apps.find((candidate) => candidate.id === id);
+  if (!item) throw new Error(`--min-version names ${id}, which is not in this release.`);
+  if (compareVersion(minVersion, item.version) > 0) throw new Error(`--min-version for ${id} is above its published version ${item.version}.`);
+  item.minVersion = minVersion;
 }
 const payload = Buffer.from(JSON.stringify({ format, apps }));
 const signed = JSON.stringify({ payload: payload.toString("base64"), signature: sign(null, payload, privateKey).toString("base64") });

@@ -38,6 +38,8 @@ const t = fr ? {
   quota:"Le quota Google Gemini est atteint. Réessayez plus tard ou vérifiez votre clé.",
   expired:"La session a expiré. Démarrez un nouvel entretien.",
   generic:"TestMe est temporairement indisponible. Réessayez dans un instant.",
+  updateReady:"Une nouvelle version est prête. Terminez votre session, puis mettez à jour.",
+  updateRequired:"Cette version de TestMe n’est plus prise en charge. Fermez TestMe pour la mettre à jour depuis le Store.",
 } : {
   account:"Account", prepare:"Prepare", interview:"Take the interview", report:"Read your review",
   readyStep:"Ready", transcript:"Transcript", transcriptEmpty:"The conversation will appear here as the interview progresses.",
@@ -71,6 +73,8 @@ const t = fr ? {
   quota:"The Google Gemini quota has been reached. Try again later or check your key.",
   expired:"This session expired. Start a new interview.",
   generic:"TestMe is temporarily unavailable. Try again in a moment.",
+  updateReady:"A new version is ready. Finish your session, then update.",
+  updateRequired:"This version of TestMe is no longer supported. Close TestMe to update it from the Store.",
 };
 Object.assign(t, fr ? {
   chooseStep: "Choisir", chooseTitle: "Choisissez votre entraînement", chooseLead: "Pratiquez à voix haute et repartez avec des pistes concrètes.",
@@ -202,6 +206,7 @@ function errorMessage(code) {
   if (code === "INVALID_SESSION") return t.expired;
   if (code === "NETWORK_ERROR") return t.network;
   if (code === "MIC_DENIED") return t.microphone;
+  if (code === "APP_UPDATE_REQUIRED") return t.updateRequired;
   return t.generic;
 }
 
@@ -285,6 +290,11 @@ function switchMode() {
 $("mode").onchange = switchMode;
 $("account").onclick = () => void window.kayaAgent.account(language, accessGate).catch(() => banner(t.network));
 window.kayaAgent.accountClosed(() => void access());
+// Desktop 1.10.0 announces a new version without interrupting the session in progress.
+window.kayaAgent.onUpdateAvailable?.(({ required }) => {
+  $("update-banner").textContent = required ? t.updateRequired : t.updateReady;
+  $("update-banner").hidden = false;
+});
 $("prepare-form").onsubmit = async (event) => {
   event.preventDefault();
   if ($("prepare-action").disabled) return;

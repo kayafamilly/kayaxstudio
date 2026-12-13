@@ -106,11 +106,11 @@ export class PackageStore {
       .then((raw) => readSignedCatalog(raw, this.publicKey).filter(({ id }) => this.supports(id))).catch(() => []);
   }
 
-  async catalog() {
+  async catalog(timeoutMs = 45_000) {
     await mkdir(this.directory, { recursive: true });
     const cache = join(this.directory, "catalog.json");
     try {
-      const raw = await limitedDownload(new URL("catalog.json", this.feed), 512 * 1024);
+      const raw = await limitedDownload(new URL("catalog.json", this.feed), 512 * 1024, () => {}, timeoutMs);
       const apps = readSignedCatalog(raw, this.publicKey).filter(({ id }) => this.supports(id));
       await atomicWrite(cache, raw);
       return { apps, offline: false };

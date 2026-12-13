@@ -10,7 +10,15 @@ export type ListingCopy = {
   description: Record<Locale, string>;
   category: Record<Locale, string>;
 };
-export type CatalogItem = ListingCopy & { version: string; bytes: number; downloadBytes?: Record<Locale, number>; ai?: AiKind };
+export type CatalogItem = ListingCopy & {
+  version: string; bytes: number; downloadBytes?: Record<Locale, number>; ai?: AiKind;
+  minVersion?: string; releaseNotes?: Record<Locale, string>;
+};
+/** An installed app that the signed catalog asks to update (Desktop 1.10.0). */
+export type AppUpdate = {
+  id: string; name?: Record<Locale, string>; installed: string; version: string;
+  minVersion: string | null; required: boolean; releaseNotes: Record<Locale, string> | null;
+};
 export type ProjectPreview = ListingCopy & { status: "development" };
 export type StoreListing = CatalogItem | ProjectPreview;
 export type StoreAccess =
@@ -62,7 +70,11 @@ interface DesktopBridge {
   action(action: "cached-catalog"): Promise<CatalogItem[]>;
   action(action: "installed"): Promise<CatalogItem[]>;
   action(action: "install", id: string, locale: Locale): Promise<CatalogItem>;
-  action(action: "open" | "account" | "site" | "project" | "legal" | "key" | "provider-site", id: string, locale: Locale): Promise<void>;
+  action(action: "open", id: string, locale: Locale, skipOptionalUpdate?: boolean): Promise<void>;
+  action(action: "account" | "site" | "project" | "legal" | "key" | "provider-site", id: string, locale: Locale): Promise<void>;
+  action(action: "app-updates"): Promise<AppUpdate[]>;
+  action(action: "app-update", id: string): Promise<AppUpdate | null>;
+  action(action: "app-update-seen", id: string, locale: Locale, version: string): Promise<void>;
   action(action: "access"): Promise<StoreAccess | null>;
   action(action: "usage"): Promise<GoogleUsage | null>;
   action(action: "ratings", kind: "summaries"): Promise<{ summaries: Record<string, RatingSummary> }>;
@@ -78,6 +90,7 @@ interface DesktopBridge {
   updateStatus(listener: (status: DesktopUpdate) => void): () => void;
   videoLaunchError(listener: (code: "VIDEO_RUNTIME_INVALID" | "VIDEO_START_FAILED") => void): () => void;
   progress(listener: (event: { id: string; value: number }) => void): () => void;
+  appUpdate(listener: (event: { id: string; open: boolean; required: boolean }) => void): () => void;
   screen(listener: (screen: "subscription") => void): () => void;
 }
 

@@ -8,6 +8,8 @@ export interface SignedDesktopApp {
   name: Record<"fr" | "en", string>;
   description: Record<"fr" | "en", string>;
   category: Record<"fr" | "en", string>;
+  minVersion?: string;
+  releaseNotes?: Record<"fr" | "en", string>;
 }
 
 export function readSignedCatalog(raw: string | Buffer, publicKey: KeyLike | Buffer): SignedDesktopApp[];
