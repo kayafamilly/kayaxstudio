@@ -5,7 +5,7 @@ import { recordTestMe } from "@/app_store/vibetest/telemetry";
 import { boundedFormData, sameOrigin, errorResponse } from "@/app_store/vibetest/http";
 import { setVisitorCookie, visitor } from "@/app_store/vibetest/quota";
 import { preparationAccess } from "@/lib/vibetest-access";
-import { MAX_CV_BYTES, prepareInterview, preparePractice, prepareSocialBrief } from "@/app_store/vibetest/server";
+import { MAX_CV_BYTES, prepareInterview, preparePractice } from "@/app_store/vibetest/server";
 import { practiceSchema } from "@/app_store/vibetest/practice-server";
 import { MAX_COMPANY_NAME, MAX_JOB_TEXT, publicHttpsUrl } from "@/app_store/vibetest/research";
 
@@ -27,8 +27,7 @@ async function handlePOST(request: NextRequest) {
     if (category !== null && category !== "job-interview") {
       const input = practiceSchema.safeParse({ ...Object.fromEntries(form), category });
       if (!input.success || ["cv", "role", "jobUrl", "jobDescription", "companyName"].some((field) => form.has(field))) throw new Error("INVALID_INPUT");
-      const socialBrief = "situation" in input.data ? await prepareSocialBrief(input.data, locale, access.key, access.backupKey) : undefined;
-      const result = preparePractice(identity.id, locale, input.data, access.providerUserId, socialBrief);
+      const result = preparePractice(identity.id, locale, input.data, access.providerUserId);
       recordTestMe("preparation_ready", { category: input.data.category, appVersion: appVersion(request.headers) });
       const response = Response.json(result, { headers: { "Cache-Control": "no-store" } });
       setVisitorCookie(response, identity.cookie);

@@ -1,6 +1,6 @@
 import { VibeTestLive, liveMicrophoneConstraints } from "../../../app_store/vibetest/live.ts";
 import { prepareFeedbackTranscript } from "../../../app_store/vibetest/feedback-transcript.ts";
-import { categories, pitchStages, socialLevels } from "../../../app_store/vibetest/practice.ts";
+import { categories, pitchStages } from "../../../app_store/vibetest/practice.ts";
 import { changeScene } from "../../ui/motion.js";
 
 const language = new URLSearchParams(location.search).get("lang") === "en" ? "en" : "fr";
@@ -80,17 +80,6 @@ Object.assign(t, fr ? {
   chooseStep: "Choisir", chooseTitle: "Choisissez votre entraînement", chooseLead: "Pratiquez à voix haute et repartez avec des pistes concrètes.",
   projectName: "Nom du projet", projectStage: "Stade du projet", projectSummary: "Décrivez votre projet",
   projectHint: "Quel problème résolvez-vous, pour qui et avec quelle solution ? Ajoutez les premiers résultats si vous en avez.",
-  scenario: "Décrivez votre situation", difficulty: "Difficulté", socialGoal: "Ce que vous voulez obtenir ou pratiquer (facultatif)",
-  socialHint: "Précisez à qui vous parlez et ce qui se passe. Vous choisissez la scène et le rôle de votre interlocuteur.",
-  socialExamples: "Exemples pour vous inspirer",
-  socialExample1: "J’arrive seul à une soirée et je veux rejoindre une conversation. Joue une personne que je viens de rencontrer.",
-  socialExample2: "Mon colocataire invite souvent du monde tard. Joue mon colocataire pendant que je lui propose un accord.",
-  socialExample3: "Une amie me demande encore de lui prêter de l’argent. Joue cette amie pendant que je lui pose une limite.",
-  socialPreparing: "Gemini prépare votre situation…",
-  socialPreparationBusy: "Gemini n’a pas terminé la préparation. Votre situation est toujours là. Réessayez.",
-  socialInvalid: "Décrivez la situation en au moins 12 caractères et vérifiez les champs.",
-  socialGuide: "Décrivez votre propre situation. Votre interlocuteur improvisera en fonction de vos réponses.",
-  socialPrivacy: "Votre description est envoyée à Gemini pour préparer la scène. Le micro s’active au démarrage de la simulation.",
   otherCategory: "Choisir un autre entraînement", replay: "Rejouer la situation", prepareExercise: "Préparer la simulation",
   startExercise: "Démarrer la simulation", editExercise: "Modifier la préparation", liveExercise: "Simulation en direct",
   practice: "Passer la simulation", investor: "Jury d’investisseurs", partner: "Interlocuteur IA",
@@ -107,17 +96,6 @@ Object.assign(t, fr ? {
   chooseStep: "Choose", chooseTitle: "Choose your practice", chooseLead: "Practise out loud and get concrete feedback.",
   projectName: "Project name", projectStage: "Project stage", projectSummary: "Describe your project",
   projectHint: "What problem do you solve, for whom, and how? Add initial results if you have them.",
-  scenario: "Describe your situation", difficulty: "Difficulty", socialGoal: "What you want to achieve or practise (optional)",
-  socialHint: "Say who you’re talking to and what’s happening. You choose the scene and the role your partner plays.",
-  socialExamples: "Examples to get you started",
-  socialExample1: "I’ve arrived at a party alone and want to join a conversation. Play someone I’ve just met.",
-  socialExample2: "My flatmate often invites people over late. Play my flatmate while I suggest an agreement.",
-  socialExample3: "A friend keeps asking to borrow money. Play my friend while I practise setting a boundary.",
-  socialPreparing: "Gemini is preparing your situation…",
-  socialPreparationBusy: "Gemini couldn’t finish preparing the scene. Your description is still here. Please try again.",
-  socialInvalid: "Describe the situation in at least 12 characters and check the fields.",
-  socialGuide: "Describe your own situation. Your conversation partner will improvise based on your replies.",
-  socialPrivacy: "Your description is sent to Gemini to prepare the scene. The microphone turns on when you start the simulation.",
   otherCategory: "Choose another practice", replay: "Practise again", prepareExercise: "Prepare the simulation",
   startExercise: "Start simulation", editExercise: "Edit preparation", liveExercise: "Live simulation",
   practice: "Run the simulation", investor: "Investor panel", partner: "AI conversation partner",
@@ -233,13 +211,10 @@ async function access() {
   }
 }
 
-const fields = { "job-interview": "job-fields", "business-pitch": "pitch-fields", "social-me": "social-fields" };
+const fields = { "job-interview": "job-fields", "business-pitch": "pitch-fields" };
 const jobMode = () => category === "job-interview";
 const partner = () => jobMode() ? t.recruiter : category === "business-pitch" ? t.investor : t.partner;
-for (const [id, options] of [["project-stage", pitchStages], ["difficulty", socialLevels]]) {
-  for (const [key, value] of Object.entries(options)) $(id).add(new Option(value[language], key));
-}
-$("difficulty").value = "realistic";
+for (const [key, value] of Object.entries(pitchStages)) $("project-stage").add(new Option(value[language], key));
 for (const [id, info] of Object.entries(categories)) {
   const card = document.createElement("button");
   card.type = "button";
@@ -265,8 +240,8 @@ for (const [id, info] of Object.entries(categories)) {
     for (const [element, value] of Object.entries(strings)) $(element).textContent = value;
     for (const [key, value] of Object.entries({
       setupLead: job ? t.setupLead : info[language],
-      privacy: job ? t.privacy : category === "social-me" ? t.socialPrivacy : t.exercisePrivacy,
-      guideRoleCopy: job ? t.guideRoleCopy : category === "social-me" ? t.socialGuide : t.exerciseGuide,
+      privacy: job ? t.privacy : t.exercisePrivacy,
+      guideRoleCopy: job ? t.guideRoleCopy : t.exerciseGuide,
       readyLead: job ? t.readyLead : category === "business-pitch" ? t.pitchReady : t.exercisePrivacy,
       interview: job ? t.interview : t.practice, guideTalk: job ? t.guideTalk : t.practice,
       transcriptEmpty: job ? t.transcriptEmpty : t.exerciseTranscript,
@@ -300,19 +275,12 @@ $("prepare-form").onsubmit = async (event) => {
   if ($("prepare-action").disabled) return;
   if (accessGate) return $("account").click();
   const form = new FormData(event.currentTarget);
-  const social = category === "social-me";
-  if (social && String(form.get("situation")).trim().length < 12) {
-    banner(t.socialInvalid);
-    $("situation").focus();
-    return;
-  }
   form.set("category", category);
   const cv = jobMode() ? $("cv").files[0] : null;
   if (!cv) form.delete("cv");
   $("prepare-action").disabled = true;
   $("back-to-categories").disabled = true;
-  if (social) $("social-fields").disabled = $("language").disabled = true;
-  $("prepare-action").textContent = social ? t.socialPreparing : t.preparing;
+  $("prepare-action").textContent = t.preparing;
   banner();
   try {
     if (cv) {
@@ -322,8 +290,7 @@ $("prepare-form").onsubmit = async (event) => {
     preparation = await call("prepare", form);
     recovery = liveModel = null;
     sessionDeadline = 0;
-    const context = category === "business-pitch" ? pitchStages[form.get("projectStage")][language]
-      : category === "social-me" ? socialLevels[form.get("difficulty")][language] : "";
+    const context = category === "business-pitch" ? pitchStages[form.get("projectStage")][language] : "";
     $("prepared-role").textContent = context ? `${preparation.role} · ${context}` : preparation.role;
     show("ready");
   } catch (error) {
@@ -332,11 +299,8 @@ $("prepare-form").onsubmit = async (event) => {
       switchMode();
       $("role").focus();
     }
-    banner(social && error.message === "INVALID_INPUT" ? t.socialInvalid
-      : social && ["PROVIDER_BUSY", "SERVICE_UNAVAILABLE"].includes(error.message) ? t.socialPreparationBusy
-      : errorMessage(error.message));
+    banner(errorMessage(error.message));
   } finally {
-    if (social) $("social-fields").disabled = $("language").disabled = false;
     $("prepare-action").disabled = false;
     $("back-to-categories").disabled = false;
     $("prepare-action").textContent = jobMode() ? t.prepareAction : t.prepareExercise;

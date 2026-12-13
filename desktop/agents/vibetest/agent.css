@@ -37,10 +37,6 @@ h3 { font-size: 13px; font-weight: 660; }
 .training-categories { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 12px; margin-top: 28px; }
 .training-card { display: grid; align-content: end; gap: 8px; min-height: 170px; padding: 19px; text-align: left; border: 1px solid #514e5a; border-radius: 13px; background: linear-gradient(155deg, #33303d, #1c1a22 68%); color: var(--ink); transition: transform .24s var(--ease), border-color .24s; }
 .training-card[data-category="business-pitch"] { background: linear-gradient(155deg, #3c3d6e, #24222b 68%); }
-.training-card[data-category="social-me"] { background: linear-gradient(155deg, #3f3d46, #201e24 68%); }
-.social-examples { padding: 12px 14px; border-inline-start: 2px solid var(--accent); background: var(--raised); font-size: 13px; }
-.social-examples ul { margin: 7px 0 0; padding-inline-start: 18px; color: var(--muted); }
-.social-examples li + li { margin-top: 5px; }
 .training-card:hover { border-color: var(--accent); transform: translateY(-4px); }
 .training-card strong { font-size: 22px; letter-spacing: -.04em; }
 .training-card span { color: var(--muted); font-size: 13px; line-height: 1.4; }

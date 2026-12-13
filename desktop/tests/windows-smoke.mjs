@@ -12,7 +12,7 @@ const project = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const shell = process.env.KAYAX_TEST_SHELL || project;
 const release = process.env.KAYAX_DESKTOP_RELEASE || join(project, "release");
 const category = process.env.KAYAX_TEST_CATEGORY || "job-interview";
-const categoryNames = { "job-interview": "Job Interview", "business-pitch": "Business Pitch", "social-me": "SocialMe" };
+const categoryNames = { "job-interview": "Job Interview", "business-pitch": "Business Pitch" };
 const isJob = category === "job-interview";
 const profile = await mkdtemp(join(tmpdir(), "kayax-windows-"));
 let sentInterviewAudio = false;
@@ -69,7 +69,7 @@ const server = createServer(async (req, res) => {
         assert.ok(request.length < 30_000);
       } else {
         assert.doesNotMatch(request, /filename=|name="jobUrl"/);
-        assert.match(request, category === "business-pitch" ? /Atelier solaire/ : /Mon colocataire/);
+        assert.match(request, /Atelier solaire/);
       }
       return json({ id: "preparation", role: "Chef de projet" });
     }
@@ -282,12 +282,9 @@ try {
     const cvBytes = Buffer.from(await cv.save());
     assert.ok(cvBytes.length > 5 * 1024 * 1024);
     await agent.locator("#cv").setInputFiles({ name: "cv-volume.pdf", mimeType: "application/pdf", buffer: cvBytes });
-  } else if (category === "business-pitch") {
+  } else {
     await agent.getByLabel("Nom du projet").fill("Atelier solaire");
     await agent.getByLabel("Décrivez votre projet").fill("Un atelier solaire pour les copropriétés avec un prototype déjà testé.");
-  } else {
-    await agent.locator("#situation").fill("Mon colocataire invite du monde le soir et je veux lui proposer un accord.");
-    await agent.locator("#difficulty").selectOption("demanding");
   }
   await agent.getByRole("button", { name: isJob ? "Préparer les questions" : "Préparer la simulation" }).click();
   await agent.getByRole("heading", { name: "Prêt à vous entraîner ?" }).waitFor();
