@@ -1,5 +1,7 @@
 import { trackedRoute } from "@/lib/management/route-tracking";
 import type { NextRequest } from "next/server";
+import { appVersion, versionGuard } from "@/app_store/vibetest/flags";
+import { recordTestMe } from "@/app_store/vibetest/telemetry";
 import { z } from "zod";
 import { boundedJson, sameOrigin, errorResponse } from "@/app_store/vibetest/http";
 import { visitor } from "@/app_store/vibetest/quota";
@@ -12,6 +14,8 @@ const inputSchema = z.object({ id: z.string().uuid(), extendedThinking: z.boolea
 
 async function handlePOST(request: NextRequest) {
   if (!sameOrigin(request)) return Response.json({ error: "FORBIDDEN" }, { status: 403 });
+  const outdated = versionGuard(request);
+  if (outdated) return outdated;
   try {
     const input = inputSchema.safeParse(await boundedJson(request, 1_024));
     if (!input.success) return Response.json({ error: "INVALID_INPUT" }, { status: 400 });
@@ -30,6 +34,8 @@ async function handlePOST(request: NextRequest) {
       if (trial && !consumeTrial(request, identity.id, null)) return Response.json({ error: "ACCOUNT_REQUIRED" }, { status: 403 });
       prepared.startedAt = startedAt;
       prepared.liveUsesBackup = liveUsesBackup;
+      recordTestMe("session_authorized", { category: prepared.practice?.category || "job-interview", appVersion: appVersion(request.headers),
+        requestedModel: input.data.extendedThinking ? "gemini-3.8-live-extended-thinking" : "gemini-3.8-live", obtainedModel: model });
       return Response.json({ token, recovery, model, remaining: trial ? 0 : null }, { headers: { "Cache-Control": "no-store" } });
     } finally {
       prepared.starting = false;

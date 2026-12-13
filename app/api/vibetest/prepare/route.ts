@@ -1,5 +1,7 @@
 import { trackedRoute } from "@/lib/management/route-tracking";
 import type { NextRequest } from "next/server";
+import { appVersion, versionGuard } from "@/app_store/vibetest/flags";
+import { recordTestMe } from "@/app_store/vibetest/telemetry";
 import { boundedFormData, sameOrigin, errorResponse } from "@/app_store/vibetest/http";
 import { setVisitorCookie, visitor } from "@/app_store/vibetest/quota";
 import { preparationAccess } from "@/lib/vibetest-access";
@@ -11,6 +13,8 @@ export const runtime = "nodejs";
 
 async function handlePOST(request: NextRequest) {
   if (!sameOrigin(request)) return Response.json({ error: "FORBIDDEN" }, { status: 403 });
+  const outdated = versionGuard(request);
+  if (outdated) return outdated;
   try {
     const identity = visitor(request);
     const access = await preparationAccess(request, identity.id);
@@ -25,6 +29,7 @@ async function handlePOST(request: NextRequest) {
       if (!input.success || ["cv", "role", "jobUrl", "jobDescription", "companyName"].some((field) => form.has(field))) throw new Error("INVALID_INPUT");
       const socialBrief = "situation" in input.data ? await prepareSocialBrief(input.data, locale, access.key, access.backupKey) : undefined;
       const result = preparePractice(identity.id, locale, input.data, access.providerUserId, socialBrief);
+      recordTestMe("preparation_ready", { category: input.data.category, appVersion: appVersion(request.headers) });
       const response = Response.json(result, { headers: { "Cache-Control": "no-store" } });
       setVisitorCookie(response, identity.cookie);
       return response;
@@ -45,6 +50,7 @@ async function handlePOST(request: NextRequest) {
     if (file?.size === 0) return Response.json({ error: "INVALID_CV" }, { status: 400 });
     if (file && file.size > MAX_CV_BYTES) return Response.json({ error: "INVALID_CV" }, { status: 413 });
     const result = await prepareInterview(identity.id, role, locale, file, jobDescription, jobUrl || "", companyName, access.key, access.providerUserId, access.backupKey);
+    recordTestMe("preparation_ready", { category: "job-interview", appVersion: appVersion(request.headers) });
     const response = Response.json(result, { headers: { "Cache-Control": "no-store" } });
     setVisitorCookie(response, identity.cookie);
     return response;

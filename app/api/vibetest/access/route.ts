@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { versionGuard } from "@/app_store/vibetest/flags";
 import { accountStatus, mergeGuest, trialAvailable } from "@/lib/labs-account";
 import { auth } from "@/lib/auth";
 import { visitor, setVisitorCookie } from "@/app_store/vibetest/quota";
@@ -6,6 +7,8 @@ import { visitor, setVisitorCookie } from "@/app_store/vibetest/quota";
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
+  const outdated = versionGuard(request);
+  if (outdated) return outdated;
   const guest = visitor(request);
   const session = await auth.api.getSession({ headers: request.headers });
   const user = session?.user.emailVerified ? session.user : null;

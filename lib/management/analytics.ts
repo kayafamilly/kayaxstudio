@@ -130,6 +130,20 @@ export function recordOperation(
     console.warn("management_analytics_unavailable");
   }
 }
+/** Detail counters (for example TestMe model rollout) kept apart from the operation dashboard. */
+export function recordDetail(kind: string, dimension: string) {
+  if (process.env.KAYAX_ANALYTICS_ENABLED !== "true") return;
+  try {
+    const now = Date.now(),
+      db = analyticsDb();
+    db.transaction(() => {
+      purge(db, now);
+      increment(db, parisDay(now), kind, dimension.slice(0, 200));
+    })();
+  } catch {
+    console.warn("management_analytics_unavailable");
+  }
+}
 function sign(value: string) {
   const secret = process.env.KAYAX_ANALYTICS_SECRET;
   if (!secret || secret.length < 32)

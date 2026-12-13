@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { versionGuard } from "@/app_store/vibetest/flags";
 import { z } from "zod";
 import { boundedJson, sameOrigin, errorResponse } from "@/app_store/vibetest/http";
 import { visitor } from "@/app_store/vibetest/quota";
@@ -18,6 +19,8 @@ const inputSchema = z.object({
 
 export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) return Response.json({ error: "FORBIDDEN" }, { status: 403 });
+  const outdated = versionGuard(request);
+  if (outdated) return outdated;
   try {
     const input = inputSchema.safeParse(await boundedJson(request, 300_000));
     if (!input.success) return Response.json({ error: "INVALID_INPUT" }, { status: 400 });

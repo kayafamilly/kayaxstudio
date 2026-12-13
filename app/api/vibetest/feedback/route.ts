@@ -1,5 +1,6 @@
 import { trackedRoute } from "@/lib/management/route-tracking";
 import type { NextRequest } from "next/server";
+import { versionGuard } from "@/app_store/vibetest/flags";
 import { z } from "zod";
 import { boundedJson, sameOrigin, errorResponse } from "@/app_store/vibetest/http";
 import { visitor } from "@/app_store/vibetest/quota";
@@ -20,6 +21,8 @@ const inputSchema = z.object({
 
 async function handlePOST(request: NextRequest) {
   if (!sameOrigin(request)) return Response.json({ error: "FORBIDDEN" }, { status: 403 });
+  const outdated = versionGuard(request);
+  if (outdated) return outdated;
   try {
     const parsed = inputSchema.safeParse(await boundedJson(request, 1_000_000));
     if (!parsed.success || !parsed.data.transcript.some((turn) => turn.speaker === "candidate")) {
