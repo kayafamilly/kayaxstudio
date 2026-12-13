@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { InteractionStatus, LiveServerMessage, type Session } from "@google/genai";
 import { VibeTestLive } from "../app_store/vibetest/live";
-import { EXTENDED_LIVE_MODEL, FLASH_LIVE_MODEL, STANDARD_LIVE_MODEL } from "../app_store/vibetest/live-models";
+import { EXTENDED_LIVE_MODEL, STANDARD_LIVE_MODEL } from "../app_store/vibetest/live-models";
 import { getPrepared, issueInitialLiveToken, preparePractice, prepareSocialBrief } from "../app_store/vibetest/server";
 import { practiceSchema } from "../app_store/vibetest/practice-server";
 
@@ -20,7 +20,7 @@ test("configures Extended Thinking, falls back in order and accepts older client
   context.mock.method(globalThis, "fetch", async (_url: unknown, init: RequestInit) => {
     const { bidiGenerateContentSetup: setup } = JSON.parse(String(init.body));
     setups.push(setup);
-    if (rejectExtended && setup.model !== `models/${FLASH_LIVE_MODEL}`) {
+    if (rejectExtended) {
       const status = setup.model.endsWith(EXTENDED_LIVE_MODEL) ? 403 : 503;
       return Response.json({ error: { code: status, message: "Unavailable for this test" } }, { status });
     }
@@ -37,10 +37,11 @@ test("configures Extended Thinking, falls back in order and accepts older client
   assert.equal(setups[1].generationConfig.thinkingConfig, undefined);
   assert.equal(setups[1].tools[0].functionDeclarations[0].behavior, "BLOCKING");
 
+  // 3.1 Flash Live Preview is no longer a fallback: 3.8 Live is the last model of the chain.
   rejectExtended = true;
-  assert.equal((await issueInitialLiveToken(prepared, "test-key", undefined, true)).model, FLASH_LIVE_MODEL);
+  await assert.rejects(issueInitialLiveToken(prepared, "test-key", undefined, true));
   assert.deepEqual(setups.slice(2).map(({ model }) => model),
-    [EXTENDED_LIVE_MODEL, STANDARD_LIVE_MODEL, FLASH_LIVE_MODEL].map((model) => `models/${model}`));
+    [EXTENDED_LIVE_MODEL, STANDARD_LIVE_MODEL].map((model) => `models/${model}`));
 });
 
 test("prepares a free-form SocialMe scene with high reasoning and passes it into Live", async (context) => {

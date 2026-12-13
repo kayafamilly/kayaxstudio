@@ -370,10 +370,11 @@ $("start").onclick = async () => {
     catch { throw new Error("MIC_DENIED"); }
     const session = recovery
       ? await call("reconnect", { id: preparation.id, recovery, model: liveModel, resume: false, transcript: [] })
-      : await call("session", { id: preparation.id, extendedThinking: true });
+      : await call("session", { id: preparation.id, extendedThinking: true, liveProtocol: 2 });
     recovery = session.recovery || recovery;
     liveModel = session.model;
-    if (!sessionDeadline) sessionDeadline = Date.now() + 29 * 60 * 1000;
+    // The server sets the length of each category; 29 minutes is the length of TestMe 1.6.0 sessions.
+    if (!sessionDeadline) sessionDeadline = Date.now() + (Number(session.maxSeconds) > 0 ? Number(session.maxSeconds) : 29 * 60) * 1000;
     startTimer();
     live = new VibeTestLive(session.token, session.model, preparation.id, recovery, stream, {
       onStatus: (status) => {
@@ -384,7 +385,7 @@ $("start").onclick = async () => {
       onLevel: (level) => audioDisplay.style.setProperty("--volume", level),
       onFailure: (reason) => void finish(reason || "NETWORK_ERROR"),
       onComplete: () => void finish(),
-    }, !jobMode());
+    }, !jobMode(), { lifecycle: session.lifecycle, fallbacks: session.fallbacks, opening: session.opening, resumePrompt: session.resumePrompt });
     await live.start();
     if (activeStage !== "interview") return;
     $("finish").disabled = false;
@@ -513,7 +514,7 @@ async function getReport() {
   }
 }
 
-// A visible countdown, so nobody is surprised when the 29-minute session ends.
+// A visible countdown, so nobody is surprised when the session ends.
 let timer = 0;
 function startTimer() {
   clearInterval(timer);

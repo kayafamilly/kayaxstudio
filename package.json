@@ -20,7 +20,7 @@
     "start:gmailvibe-ws": "tsx app_store/gmailvibe/ws-server.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test:testme": "node --conditions=react-server --import tsx --test deploy/test-testme-live.ts deploy/test-testme-flags.ts",
+    "test:testme": "node --conditions=react-server --import tsx --test deploy/test-testme-live.ts deploy/test-testme-flags.ts deploy/test-testme-gemini4.ts",
     "test:testme:feedback": "node --conditions=react-server --import tsx --test deploy/test-testme-feedback.ts",
     "dev:vibedetector": "node scripts/vibedetector-local.mjs",
     "start:vibedetector-worker": "node --env-file=.env.local scripts/vibedetector-worker.mjs",
