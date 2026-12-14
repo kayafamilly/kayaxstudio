@@ -44,6 +44,7 @@
     ".next-gmailvibe-migration-check-v2/dev/types/**/*.ts"
   ],
   "exclude": [
+    "kayafamily",
     "node_modules",
     "public/downloads/desktop"
   ]

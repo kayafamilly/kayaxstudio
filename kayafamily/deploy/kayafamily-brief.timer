@@ -1,0 +1,9 @@
+[Unit]
+Description=Morning brief for KayaFamily, weekdays at 07:30 Paris time
+
+[Timer]
+OnCalendar=Mon..Fri *-*-* 07:30:00 Europe/Paris
+Persistent=true
+
+[Install]
+WantedBy=timers.target

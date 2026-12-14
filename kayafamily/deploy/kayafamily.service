@@ -1,0 +1,25 @@
+[Unit]
+Description=KayaFamily (kayafamily.kayaxstudio.com), the kayaXstudio brain piloted by Shadow
+After=network.target
+
+[Service]
+Type=simple
+User=kayaxstudio
+Group=kayaxstudio
+WorkingDirectory=/srv/kayafamily/current
+EnvironmentFile=/home/kayaxstudio/.env.kayafamily
+Environment=NODE_ENV=production
+ExecStart=/opt/node-v24/bin/node /srv/kayafamily/current/node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3020
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/kayafamily
+ReadOnlyPaths=/var/lib/kayaxstudio
+MemoryMax=1G
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

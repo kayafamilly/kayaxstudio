@@ -3,5 +3,5 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 
 export default defineConfig([
   ...nextVitals,
-  globalIgnores([".next/**", ".next-*/**", "node_modules/**", ".data/**", "public/vibepdf/vendor/**"]),
+  globalIgnores([".next/**", ".next-*/**", "node_modules/**", ".data/**", "public/vibepdf/vendor/**", "kayafamily/**"]),
 ]);

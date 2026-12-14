@@ -1,0 +1,12 @@
+[Unit]
+Description=Shadow writes the KayaFamily morning brief
+After=kayafamily.service
+Requires=kayafamily.service
+
+[Service]
+Type=oneshot
+User=kayaxstudio
+EnvironmentFile=/home/kayaxstudio/.env.kayafamily
+ExecStart=/usr/bin/curl --silent --show-error --fail --max-time 280 -X POST -H "Authorization: Bearer ${KAYAFAMILY_MCP_TOKEN}" http://127.0.0.1:3020/api/shadow/brief
+NoNewPrivileges=true
+PrivateTmp=true
