@@ -90,7 +90,7 @@ export const copy = {
     },
     projects: { eyebrow: "Produits", title: "Des produits sélectionnés, chacun conçu pour résoudre un problème précis.", description: "Deux produits à découvrir et deux autres en développement.", visit: "Voir le produit", preview: "Aperçu du produit", development: "En développement", all: "2 produits disponibles · 2 en développement" },
     labs: {
-      eyebrow: "Le laboratoire du studio", title: "kayaXlabs", description: "Des idées qui prennent vie : entraînez-vous à un entretien avec TestMe, découvrez nos outils vocaux et voyez ce qui se prépare. Essayez les bêtas ouvertes et dites-nous ce que vous en pensez.", cta: "Explorer Labs",
+      eyebrow: "Le laboratoire du studio", title: "kayaXlabs", description: "Des idées qui prennent vie : entraînez-vous à un entretien, une langue ou un oral avec TestMe, découvrez nos outils vocaux et voyez ce qui se prépare. Essayez les bêtas ouvertes et dites-nous ce que vous en pensez.", cta: "Explorer Labs",
     },
     contact: {
       eyebrow: "Démarrer une conversation", title: "Que cherchez-vous à lancer ou à simplifier ?", description: "Partagez le contexte, les utilisateurs et la contrainte principale. Nous vous répondrons avec une manière concrète de commencer.",
@@ -149,7 +149,7 @@ export const copy = {
     },
     projects: { eyebrow: "Products", title: "Selected products, each built to solve a specific problem.", description: "Two products to explore and two more in development.", visit: "Visit product", preview: "Product preview", development: "In development", all: "2 products available · 2 in development" },
     labs: {
-      eyebrow: "The studio's lab", title: "kayaXlabs", description: "Ideas you can put to the test: practise an interview with TestMe, discover our voice tools and see what is coming next. Try the open betas and tell us what you think.", cta: "Explore Labs",
+      eyebrow: "The studio's lab", title: "kayaXlabs", description: "Ideas you can put to the test: practise an interview, a language or an oral exam with TestMe, discover our voice tools and see what is coming next. Try the open betas and tell us what you think.", cta: "Explore Labs",
     },
     contact: {
       eyebrow: "Start a conversation", title: "What are you trying to launch or simplify?", description: "Share the context, the users and the main constraint. We’ll reply with a practical way to start.",

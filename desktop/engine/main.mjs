@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { atomicWrite, packageFileType, idPattern, PackageStore } from "./packages.mjs";
 import { supportsDesktopApp } from "./catalog.mjs";
 import { createDesktopUpdater } from "./desktop-update.mjs";
+import { createUpdatePrompts, openDecision, updateState } from "./app-updates.mjs";
 import { accountPrompt, accountProtocol, geminiOpenPrompt, hasGeminiFeatures, parseAccountReturn } from "./account-flow.mjs";
 import { trialDeviceId } from "./trial-device.mjs";
 import { createProviders } from "./providers.mjs";
@@ -44,6 +45,12 @@ let providers;
 const storeProviders = () => providers ??= createProviders(join(app.getPath("userData"), "providers"));
 const oneForAllVideoRuntime = () => join(app.getPath("userData"), "runtimes", oneForAllVideoId);
 const storeLocaleFile = () => join(app.getPath("userData"), "store-locale");
+let updatePrompts;
+const appUpdatePrompts = () => updatePrompts ??= createUpdatePrompts(join(app.getPath("userData"), "app-updates.json"));
+// Apps whose installed version the catalog or the server refuses; their window may be closed to update.
+const requiredUpdates = new Set();
+// Version announced to an open app window with the "new version ready" banner.
+const announcedUpdates = new Map();
 let storeLocale;
 function rememberStoreLocale(locale) {
   if ((locale !== "fr" && locale !== "en") || locale === storeLocale) return;
@@ -292,12 +299,12 @@ async function authorizeLocalUse(id, action, locale, parent, signal) {
   }
 }
 
-async function callVibeTest(request, operation, window, locale) {
+async function callVibeTest(request, operation, window, locale, version) {
   if (!Object.hasOwn(operations, operation)) return apiError(404, "INVALID_INPUT");
   const [method, limit] = operations[operation];
   if (request.method !== method) return apiError(405, "INVALID_INPUT");
   try {
-    const headers = new Headers({ "X-KayaX-Desktop-Device": await trialDeviceId() });
+    const headers = new Headers({ "X-KayaX-Desktop-Device": await trialDeviceId(), "X-KayaX-App-Version": version });
     let body;
     if (method === "POST") {
       body = await request.arrayBuffer();
@@ -311,6 +318,13 @@ async function callVibeTest(request, operation, window, locale) {
     if (method === "POST" && (response.status === 401 || response.status === 403)) {
       const error = await response.clone().json().catch(() => null);
       if (accountErrors.has(error?.error)) notifyAccount(error.error, "vibetest", locale, window);
+    }
+    if (response.status === 426) {
+      const error = await response.clone().json().catch(() => null);
+      if (error?.error === "APP_UPDATE_REQUIRED") {
+        requiredUpdates.add("vibetest");
+        offerAppUpdate("vibetest", { required: true });
+      }
     }
     return new Response(await response.arrayBuffer(), {
       status: response.status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
@@ -460,7 +474,9 @@ function showAccount(locale, parent = storeWindow, { id = "", mode = "login", re
     if (context?.parent && !context.parent.isDestroyed()) context.parent.focus();
     if (completed && context?.resumeOpen && context.id && !busy.has(context.id)) {
       busy.add(context.id);
-      void openAgent(context.id, context.locale, undefined, true).catch(() => {}).finally(() => busy.delete(context.id));
+      void openAgent(context.id, context.locale, undefined, true).catch((error) => {
+        if (/^APP_UPDATE_(?:REQUIRED|AVAILABLE)$/.test(error.message)) offerAppUpdate(context.id, { open: true });
+      }).finally(() => busy.delete(context.id));
     }
   });
   void window.loadURL(destination).catch(() => {});
@@ -478,7 +494,43 @@ function reportVideoLaunchError(code) {
   if (storeWindow && !storeWindow.isDestroyed()) storeWindow.webContents.send("store:video-launch-error");
 }
 
-async function openAgent(id, locale, progress, skipKeyGuide = false) {
+async function appUpdate(id, timeoutMs = 8_000) {
+  const installed = await store.load(id).then(({ item }) => item).catch(() => null);
+  if (!installed) return { state: null, offline: false };
+  const { apps, offline } = timeoutMs ? await store.catalog(timeoutMs) : { apps: await store.cachedCatalog(), offline: true };
+  return { state: updateState(installed, apps.find((item) => item.id === id)), offline };
+}
+
+// Shows the Store's update dialog for an app, for example after a shortcut launch or a 426 from the server.
+function offerAppUpdate(id, { open = false, required = false } = {}) {
+  showStore();
+  const send = () => storeWindow.webContents.send("store:app-update", { id, open, required });
+  if (storeWindow.webContents.isLoading()) storeWindow.webContents.once("did-finish-load", send);
+  else send();
+}
+
+// After a catalog refresh: open apps get a banner, closed apps are offered once per version.
+async function pendingAppUpdates() {
+  const [installed, published] = await Promise.all([store.installed(), store.cachedCatalog()]);
+  const pending = [];
+  for (const item of installed) {
+    const state = updateState(item, published.find((entry) => entry.id === item.id));
+    if (!state) continue;
+    if (state.required) requiredUpdates.add(item.id);
+    const window = windows.get(item.id);
+    if (window && !window.isDestroyed()) {
+      if (announcedUpdates.get(item.id) !== state.version) {
+        announcedUpdates.set(item.id, state.version);
+        window.webContents.send("agent:update-available", { version: state.version, required: state.required });
+      }
+      continue;
+    }
+    if (state.required || !await appUpdatePrompts().offered(item.id, state.version)) pending.push(state);
+  }
+  return pending;
+}
+
+async function openAgent(id, locale, progress, skipKeyGuide = false, skipOptionalUpdate = false) {
   const existingWindow = windows.get(id);
   const existingVideo = id === oneForAllVideoId && oneForAllVideoProcess;
   if (!skipKeyGuide && hasGeminiFeatures(id) && (existingWindow || existingVideo?.connected)) {
@@ -497,6 +549,10 @@ async function openAgent(id, locale, progress, skipKeyGuide = false) {
     existingVideo.send("oneforallvideo:focus", () => {});
     return;
   }
+  const { state, offline } = await appUpdate(id);
+  const blocked = await openDecision(state, { offline, prompts: appUpdatePrompts(), skipOptional: skipOptionalUpdate });
+  if (blocked === "APP_UPDATE_REQUIRED") requiredUpdates.add(id);
+  if (blocked) throw new Error(blocked);
   const { item, bundle } = await store.load(id);
   const access = await authorizeApp(id, "open");
   if (!skipKeyGuide && hasGeminiFeatures(id) && access.keySetupRequired && !await confirmGeminiOpen(id, locale)) return;
@@ -599,12 +655,16 @@ async function openAgent(id, locale, progress, skipKeyGuide = false) {
     const path = new URL(request.url).pathname.slice(1);
     const name = pdf ? path.toLowerCase() : path;
     if (pdf && pdfChat && name.startsWith("api/vibepdf/")) return callPdf(request, name.slice(12), window, locale);
-    if (api && name.startsWith("api/vibetest/")) return callVibeTest(request, name.slice(13), window, locale);
+    if (api && name.startsWith("api/vibetest/")) return callVibeTest(request, name.slice(13), window, locale, bundle.version);
     if (request.method !== "GET" || !Object.hasOwn(bundle.files, name)) return new Response(null, { status: 404 });
     return localResponse(name, Buffer.from(bundle.files[name], "base64"), network, pdf);
   });
   protect(window, (url) => sameAgent(url) && new URL(url).pathname === "/" + bundle.entry);
-  window.on("closed", () => windows.delete(id));
+  window.on("closed", () => {
+    windows.delete(id);
+    // The banner told the user to finish first; the Store now offers the update.
+    if (announcedUpdates.delete(id) || requiredUpdates.has(id)) offerAppUpdate(id);
+  });
   window.once("ready-to-show", () => window.show());
   await window.loadURL(`${origin}/${bundle.entry}?lang=${locale === "en" ? "en" : "fr"}${pdf && pdfChat ? "&private-chat=1" : ""}`);
 }
@@ -716,6 +776,13 @@ function registerCommands() {
       pendingVideoLaunchError = undefined;
       return code;
     }
+    if (action === "app-updates") return pendingAppUpdates();
+    if (action === "app-update" || action === "app-update-seen") {
+      if (typeof id !== "string" || !idPattern.test(id)) throw new Error("FORBIDDEN");
+      if (action === "app-update") return (await appUpdate(id, 0)).state;
+      if (typeof deleteVoice !== "string" || !/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(deleteVoice)) throw new Error("FORBIDDEN");
+      return appUpdatePrompts().remember(id, deleteVoice);
+    }
     if (action === "account") return showAccount(locale, storeWindow, { mode: "settings" });
     if (action === "key") return showAccount(locale, storeWindow, { mode: "key" });
     if (action === "provider-site") return shell.openExternal("https://openrouter.ai/settings/keys");
@@ -727,6 +794,13 @@ function registerCommands() {
     }
     if (typeof id !== "string" || !idPattern.test(id) || busy.has(id)) throw new Error("APP_BUSY");
     if (!supportsApp(id)) throw new Error("UNSUPPORTED_PLATFORM");
+    if (action === "install" && requiredUpdates.has(id) && windows.get(id) && !windows.get(id).isDestroyed()) {
+      // The server or the catalog already refuses this version, so the open window cannot keep working.
+      const window = windows.get(id);
+      const closed = new Promise((resolve) => window.once("closed", resolve));
+      window.close();
+      await closed;
+    }
     if ((action === "install" || action === "remove") && windows.get(id) && !windows.get(id).isDestroyed()) {
       // Closing an open app here would discard unsaved work, such as an unexported AnythingFile document.
       throw new Error(id === "voiceme" ? "VOICEME_CLOSE_FIRST" : "APP_CLOSE_FIRST");
@@ -740,7 +814,7 @@ function registerCommands() {
       event.sender.send("store:progress", { id, value: percent / 100 });
     };
     try {
-      if (action === "open") return await openAgent(id, locale, publishProgress);
+      if (action === "open") return await openAgent(id, locale, publishProgress, false, deleteVoice === true);
       if (action === "install") {
         const previous = await store.load(id).catch(() => null);
         const item = await store.install(id, (value) => publishProgress(id === "voiceme" || id === oneForAllVideoId ? value * .05 : value), async (bundle) => {
@@ -773,6 +847,8 @@ function registerCommands() {
           if (previous) await removeShortcut(previous.item);
           await addShortcut(item);
         } catch { /* The library can still open the installed package. */ }
+        requiredUpdates.delete(id);
+        announcedUpdates.delete(id);
         return item;
       }
       if (action === "remove") {
@@ -842,7 +918,8 @@ async function openFromArguments(args) {
   busy.add(id);
   try { await openAgent(id, locale); }
   catch (error) {
-    if (accountErrors.has(error.message)) notifyAccount(error.message, id, locale, storeWindow, true);
+    if (/^APP_UPDATE_(?:REQUIRED|AVAILABLE)$/.test(error.message)) offerAppUpdate(id, { open: true });
+    else if (accountErrors.has(error.message)) notifyAccount(error.message, id, locale, storeWindow, true);
     else if (id === oneForAllVideoId) reportVideoLaunchError(error.message === "VIDEO_RUNTIME_INVALID" ? error.message : "VIDEO_START_FAILED");
   }
   finally { busy.delete(id); }

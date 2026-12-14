@@ -34,6 +34,9 @@ export function readSignedCatalog(raw, publicKey) {
     need(Number.isSafeInteger(item.bytes) && item.bytes > 0 && item.bytes <= maxPackageBytes);
     if (item.downloadBytes !== undefined) need(["fr", "en"].every(lang =>
       Number.isSafeInteger(item.downloadBytes?.[lang]) && item.downloadBytes[lang] >= item.bytes && item.downloadBytes[lang] <= 3_000_000_000));
+    // Desktop 1.10.0: optional update policy. Older engines ignore these fields.
+    if (item.minVersion !== undefined) need(typeof item.minVersion === "string" && versionPattern.test(item.minVersion) && compareVersion(item.minVersion, item.version) <= 0);
+    if (item.releaseNotes !== undefined) need(localized(item.releaseNotes, 300));
   }
   return catalog.apps;
 }

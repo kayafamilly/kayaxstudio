@@ -62,6 +62,9 @@ export function errorResponse(error: unknown): Response {
   const message = error instanceof Error ? error.message : "";
   if (message === "PAYLOAD_TOO_LARGE") return Response.json({ error: "INVALID_INPUT" }, { status: 413 });
   if (message === "INVALID_INPUT") return Response.json({ error: message }, { status: 400 });
+  if (message === "INVALID_DOCUMENT" || message === "UNREADABLE_DOCUMENT" || message === "PPT_NOT_SUPPORTED") return Response.json({ error: message }, { status: 400 });
+  if (message === "DOCUMENTS_TOO_LARGE") return Response.json({ error: message }, { status: 413 });
+  if (message === "SUBJECT_NOT_FOUND") return Response.json({ error: message }, { status: 422 });
   if (message === "INVALID_CV" || message === "UNREADABLE_CV") {
     return Response.json({ error: message }, { status: 400 });
   }

@@ -15,6 +15,7 @@
       <button id="account" type="button" class="quiet" data-text="account"></button>
     </header>
     <ol class="journey"><li data-step="choose" data-text="chooseStep"></li><li data-step="setup" data-text="prepare"></li><li data-step="ready" data-text="readyStep"></li><li data-step="interview" data-text="interview"></li><li data-step="report" data-text="report"></li></ol>
+    <p id="update-banner" class="notice update-banner" role="status" hidden></p>
     <p id="warning" class="notice" role="alert" hidden></p>
     <div id="scene">
     <section class="panel stage choose-panel" id="choose" aria-labelledby="choose-title">
@@ -40,14 +41,17 @@
           <label><span data-text="projectStage"></span><select name="projectStage" id="project-stage"></select></label>
           <label><span data-text="projectSummary"></span><textarea name="projectSummary" minlength="20" maxlength="6000" rows="5" required></textarea><small data-text="projectHint"></small></label>
         </fieldset>
-        <fieldset id="social-fields" hidden disabled>
-          <label><span data-text="scenario"></span><textarea id="situation" name="situation" minlength="12" maxlength="1600" rows="4" required aria-describedby="social-hint"></textarea><small id="social-hint" data-text="socialHint"></small></label>
-          <div class="social-examples">
-            <strong data-text="socialExamples"></strong>
-            <ul><li data-text="socialExample1"></li><li data-text="socialExample2"></li><li data-text="socialExample3"></li></ul>
-          </div>
-          <label><span data-text="socialGoal"></span><input name="goal" maxlength="400"></label>
-          <label><span data-text="difficulty"></span><select id="difficulty" name="difficulty"></select></label>
+        <fieldset id="subject-fields" hidden disabled>
+          <label><span data-text="documents"></span><input id="documents" name="documents" type="file" accept=".pdf,.docx,.pptx,.txt,.md" multiple required><small data-text="documentsFormat"></small></label>
+          <label><span data-text="subjectTitle"></span><input name="title" maxlength="120"></label>
+          <label><span data-text="examStyle"></span><select id="exam-style" name="style"></select></label>
+          <label><span data-text="examMinutes"></span><select id="exam-minutes" name="minutes"></select></label>
+        </fieldset>
+        <fieldset id="language-fields" hidden disabled>
+          <label><span data-text="targetLanguage"></span><select id="target-language" name="targetLanguage" required></select></label>
+          <label><span data-text="level"></span><select id="level" name="level" required aria-describedby="level-hint"></select><small id="level-hint" data-text="levelHint"></small></label>
+          <label><span data-text="supportLanguage"></span><select id="support-language" name="supportLanguage"><option value="fr" lang="fr">Français</option><option value="en" lang="en">English</option></select></label>
+          <div id="language-progress" class="progress-note" hidden><span id="language-progress-text"></span><button id="clear-progress" class="quiet" type="button" data-text="clearProgress"></button></div>
         </fieldset>
         <div>
           <label><span data-text="language"></span><select id="language" name="locale"><option value="fr" lang="fr">Français</option><option value="en" lang="en">English</option></select></label>
@@ -69,6 +73,7 @@
         <h1 id="ready-title" tabindex="-1" data-text="ready"></h1>
         <h2 id="prepared-role"></h2>
         <p data-text="readyLead"></p>
+        <div id="ready-details" class="ready-details" hidden></div>
         <div class="actions"><button class="primary" id="start" data-text="start"></button><button class="quiet" id="edit" data-text="edit"></button></div>
       </div>
       <div class="ready-signal" aria-hidden="true"><svg viewBox="0 0 110 110"><circle cx="55" cy="55" r="49"/><circle cx="55" cy="55" r="39"/><path d="M27 55h12l6-12 9 25 10-28 7 15h12"/></svg></div>

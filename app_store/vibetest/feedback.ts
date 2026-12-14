@@ -31,14 +31,51 @@ const pitchReportSchema = reportSchema.extend({
   }),
 });
 
-function jsonSchema(schema: typeof reportSchema | typeof pitchReportSchema) {
+const quote = z.string().trim().max(500);
+
+/** TestMyLanguage: the observed level is indicative, never a certification. */
+export const languageReportSchema = z.object({
+  summary: z.string().trim().min(1).max(1000),
+  observedLevel: z.enum(["A1", "A2", "B1", "B2", "C1", "C2"]),
+  confidence: z.enum(["low", "medium", "high"]),
+  strengths: z.array(pointSchema).max(3),
+  corrections: z.array(z.object({
+    said: quote.min(1),
+    better: z.string().trim().min(1).max(300),
+    explanation: z.string().trim().min(1).max(400),
+  })).max(6),
+  vocabulary: z.array(z.object({ term: z.string().trim().min(1).max(80), translation: z.string().trim().min(1).max(160) })).max(8),
+  nextFocus: z.array(z.string().trim().min(1).max(300)).min(1).max(3),
+});
+
+/** TestOnMySubject: qualitative, without a grade. An empty evidence means « not addressed ». */
+export const subjectReportSchema = z.object({
+  summary: z.string().trim().min(1).max(1000),
+  mastered: z.array(z.object({ notion: z.string().trim().min(1).max(160), evidence: quote.min(1) })).max(6),
+  toReview: z.array(z.object({
+    notion: z.string().trim().min(1).max(160),
+    evidence: quote,
+    missing: z.string().trim().min(1).max(400),
+    reread: z.string().trim().min(1).max(300),
+  })).max(6),
+  questions: z.array(z.object({
+    question: z.string().trim().min(1).max(400),
+    assessment: z.enum(["solid", "partial", "incorrect", "unanswered"]),
+    evidence: quote,
+  })).max(15),
+  revisionPlan: z.array(z.string().trim().min(1).max(350)).min(1).max(3),
+});
+
+export type ReportKind = "interview" | "pitch" | "language" | "subject";
+const schemas = { interview: reportSchema, pitch: pitchReportSchema, language: languageReportSchema, subject: subjectReportSchema } as const;
+
+function jsonSchema(schema: z.ZodType) {
   const result = z.toJSONSchema(schema, { target: "draft-7" });
   delete result.$schema;
   return result;
 }
 
-const reportJsonSchema = jsonSchema(reportSchema);
-const pitchReportJsonSchema = jsonSchema(pitchReportSchema);
+const reportJsonSchemas = Object.fromEntries(Object.entries(schemas).map(([kind, schema]) => [kind, jsonSchema(schema)])) as Record<ReportKind, object>;
 
 function quoteText(text: string): string {
   return text.normalize("NFKC")
@@ -51,19 +88,40 @@ function quoteText(text: string): string {
 
 class InvalidReport extends Error {}
 
-function parseReport(text: string, candidateAnswers: string[], businessPitch: boolean): InterviewFeedback {
+function toFeedback(kind: ReportKind, data: unknown): { report: InterviewFeedback; quotes: string[]; optional: string[] } {
+  if (kind === "language") {
+    const { summary, observedLevel, confidence, strengths, corrections, vocabulary, nextFocus } = data as z.infer<typeof languageReportSchema>;
+    return {
+      report: { summary, strengths, improvements: [], nextSteps: nextFocus, language: { observedLevel, confidence, corrections, vocabulary } },
+      quotes: [...strengths.map((point) => point.evidence), ...corrections.map((item) => item.said)], optional: [],
+    };
+  }
+  if (kind === "subject") {
+    const { summary, mastered, toReview, questions, revisionPlan } = data as z.infer<typeof subjectReportSchema>;
+    return {
+      report: { summary, strengths: [], improvements: [], nextSteps: revisionPlan, subject: { mastered, toReview, questions } },
+      quotes: mastered.map((item) => item.evidence),
+      optional: [...toReview.map((item) => item.evidence), ...questions.map((item) => item.evidence)],
+    };
+  }
+  const report = data as InterviewFeedback;
+  const { strengths, improvements, pitch } = report;
+  return { report, quotes: [...strengths, ...improvements, ...(pitch?.completed ?? []), ...(pitch?.planned ?? [])].map((point) => point.evidence), optional: [] };
+}
+
+function parseReport(text: string, candidateAnswers: string[], kind: ReportKind): InterviewFeedback {
   let content: unknown;
   try { content = JSON.parse(text); }
   catch { throw new InvalidReport(); }
-  const schema = businessPitch ? pitchReportSchema : reportSchema;
-  const parsed = schema.safeParse(content);
+  const parsed = schemas[kind].safeParse(content);
   if (!parsed.success) throw new InvalidReport();
-  const report: InterviewFeedback = parsed.data;
-  const { strengths, improvements, pitch } = report;
-  for (const { evidence } of [...strengths, ...improvements, ...(pitch?.completed ?? []), ...(pitch?.planned ?? [])]) {
+  const { report, quotes, optional } = toFeedback(kind, parsed.data);
+  const found = (evidence: string) => {
     const quote = quoteText(evidence).replace(/^"|"$/g, "").trim();
-    if (!quote || !candidateAnswers.some((answer) => answer.includes(quote))) throw new InvalidReport();
-  }
+    return Boolean(quote) && candidateAnswers.some((answer) => answer.includes(quote));
+  };
+  // Every quote must come from the learner's own answers; optional quotes may be empty (« not addressed »).
+  if (!quotes.every(found) || !optional.every((evidence) => !evidence.trim() || found(evidence))) throw new InvalidReport();
   return report;
 }
 
@@ -83,9 +141,10 @@ export async function generateInterviewFeedback(
   prompt: string,
   transcript: TranscriptTurn[],
   backupModels?: Pick<Models, "generateContent">,
-  businessPitch = false,
+  kindOrPitch: ReportKind | boolean = "interview",
 ) {
-  const reportModels = businessPitch ? PITCH_MODELS : FLASH_MODELS;
+  const kind: ReportKind = kindOrPitch === true ? "pitch" : kindOrPitch === false ? "interview" : kindOrPitch;
+  const reportModels = kind === "pitch" ? PITCH_MODELS : FLASH_MODELS;
   const candidateAnswers = transcript.filter((turn) => turn.speaker === "candidate").map((turn) => quoteText(turn.text));
   const controller = new AbortController();
   let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
@@ -108,12 +167,12 @@ export async function generateInterviewFeedback(
       const result = await provider.generateContent({
         model, contents: prompt,
         config: {
-          responseMimeType: "application/json", responseJsonSchema: businessPitch ? pitchReportJsonSchema : reportJsonSchema,
+          responseMimeType: "application/json", responseJsonSchema: reportJsonSchemas[kind],
           maxOutputTokens: 3200, thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
           abortSignal: signal,
         },
       });
-      const report = parseReport(result.text || "", candidateAnswers, businessPitch);
+      const report = parseReport(result.text || "", candidateAnswers, kind);
       if (!controller.signal.aborted) console.info(`TestMe report generated: model=${model} ms=${Math.round(performance.now() - started)}`);
       return report;
     } catch (error) {

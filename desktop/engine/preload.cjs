@@ -11,6 +11,7 @@ if (context === "store") contextBridge.exposeInMainWorld("kaya", {
   platform: process.platform,
   action: (action, id, locale, deleteVoice) => ipcRenderer.invoke("store:action", action, id, locale, deleteVoice),
   progress: (listener) => subscribe("store:progress", listener),
+  appUpdate: (listener) => subscribe("store:app-update", listener),
   updateStatus: (listener) => {
     let received = false;
     let disposed = false;
@@ -49,6 +50,7 @@ if (context === "vibetest") contextBridge.exposeInMainWorld("kayaAgent", {
   account: (locale, code) => ipcRenderer.invoke("agent:account", locale, code),
   saveReport: (text) => ipcRenderer.invoke("agent:save-report", text),
   accountClosed: (listener) => subscribe("account:closed", listener),
+  onUpdateAvailable: (listener) => subscribe("agent:update-available", listener),
 });
 
 if (context === "voiceme") contextBridge.exposeInMainWorld("voiceMe", {
@@ -56,12 +58,14 @@ if (context === "voiceme") contextBridge.exposeInMainWorld("voiceMe", {
   account: () => ipcRenderer.invoke("voiceme:account"),
   progress: (listener) => subscribe("voiceme:progress", listener),
   finalizing: (listener) => subscribe("voiceme:finalizing", listener),
+  onUpdateAvailable: (listener) => subscribe("agent:update-available", listener),
 });
 
 if (context === "vibepdf") contextBridge.exposeInMainWorld("vibePdf", {
   save: (name, bytes) => ipcRenderer.invoke("vibepdf:save", name, bytes),
   account: (code) => ipcRenderer.invoke("vibepdf:account", code),
   accountClosed: (listener) => subscribe("account:closed", listener),
+  onUpdateAvailable: (listener) => subscribe("agent:update-available", listener),
   files: {
     invoke: (action, value) => {
       if (action === "add") throw new Error("FORBIDDEN");

@@ -394,3 +394,9 @@ div.notice { display: flex; align-items: center; justify-content: space-between;
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   .app-card:hover, .desktop button:not(:disabled):active, .card-title:hover svg { translate: none; scale: none; }
 }
+.update-badge { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 99px; background: #3b3416; color: #ffe08a; font-size: 11px; font-weight: 700; vertical-align: middle; }
+.update-versions { display: flex; gap: 24px; margin: 14px 0 0; }
+.update-versions dt { color: var(--muted); font-size: 12px; }
+.update-versions dd { margin: 2px 0 0; font-weight: 700; }
+.update-notes { margin-top: 14px; padding: 10px 12px; border-left: 2px solid #d8c06d; background: #1f1e27; }
+.update-notes h3 { margin: 0 0 4px; font-size: 13px; }

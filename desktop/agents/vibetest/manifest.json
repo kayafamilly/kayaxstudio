@@ -1,7 +1,7 @@
 {
   "id": "vibetest",
-  "version": "1.6.0",
-  "minEngineVersion": "1.7.7",
+  "version": "1.7.0",
+  "minEngineVersion": "1.10.0",
   "kind": "agent",
   "entry": "index.html",
   "permissions": ["microphone", "vibetest-api"],
@@ -9,7 +9,11 @@
   "name": {"fr": "TestMe", "en": "TestMe"},
   "category": {"fr": "Entraînement vocal", "en": "Voice practice"},
   "description": {
-    "fr": "Pratiquez un entretien d’embauche, un pitch face à des investisseurs ou une conversation du quotidien.",
-    "en": "Rehearse a job interview, an investor pitch or an everyday conversation."
+    "fr": "Entraînez-vous à voix haute : entretien d’embauche, pitch face à des investisseurs, conversation dans une langue étrangère avec un professeur IA, ou oral sur vos propres documents.",
+    "en": "Practise out loud: a job interview, an investor pitch, a conversation in a foreign language with an AI teacher, or an oral exam on your own documents."
+  },
+  "releaseNotes": {
+    "fr": "Nouveau : TestMyLanguage, 5 minutes de conversation avec un professeur IA dans 20 langues (A1 à C2), et TestOnMySubject, un oral sur vos cours ou présentations. Gemini 4 Live rend les échanges plus naturels. SocialMe est retiré.",
+    "en": "New: TestMyLanguage, a 5-minute conversation with an AI teacher in 20 languages (A1 to C2), and TestOnMySubject, an oral exam on your notes or slides. Gemini 4 Live makes conversations more natural. SocialMe has been removed."
   }
 }

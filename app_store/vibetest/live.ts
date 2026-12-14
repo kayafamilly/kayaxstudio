@@ -1,8 +1,26 @@
 import { GoogleGenAI, InteractionStatus, type LiveServerMessage, type Session } from "@google/genai";
-import { EXTENDED_LIVE_MODEL, FLASH_LIVE_MODEL, liveFallbacks, type LiveModel } from "./live-models";
+import { LIVE_MODELS, liveFallbacks, liveLifecycle, type LiveLifecycle, type LiveModel } from "./live-models";
 import type { TranscriptTurn } from "./types";
 
-export type { LiveModel } from "./live-models";
+export type { LiveLifecycle, LiveModel } from "./live-models";
+
+/** Session settings sent by the server with each token (`liveProtocol: 2`). */
+export type LiveOptions = {
+  lifecycle?: LiveLifecycle;
+  fallbacks?: Array<{ model: string; lifecycle: LiveLifecycle }>;
+  opening?: string;
+  resumePrompt?: string;
+  /** TestMyLanguage: a time notice sent once, when the model is not speaking. */
+  notice?: { atSeconds: number; text: string };
+};
+
+export type RecordedMistake = { said: string; better: string; type: "grammar" | "vocabulary" | "pronunciation" | "register"; note?: string };
+const mistakeTypes = new Set(["grammar", "vocabulary", "pronunciation", "register"]);
+
+function knownLifecycle(model: string): LiveLifecycle {
+  // Without server information, behave like 3.8 Extended Thinking, except for 3.8 Live.
+  return (LIVE_MODELS as readonly string[]).includes(model) ? liveLifecycle(model as LiveModel) : "async";
+}
 
 export const liveMicrophoneConstraints = { echoCancellation: true, noiseSuppression: true, autoGainControl: false };
 const PLAYBACK_BUFFER_SECONDS = 0.06;
@@ -74,16 +92,49 @@ export class VibeTestLive {
   private finishCallId: string | null = null;
   private finishTimer: number | null = null;
   private finishFallbackTimer: number | null = null;
+  private lifecycle: LiveLifecycle;
+  private readonly lifecycles = new Map<string, LiveLifecycle>();
+  private readonly chain: string[];
+  private readonly opening: string;
+  private readonly resumePrompt: string;
+  private readonly notice?: { atSeconds: number; text: string };
+  private noticeTimer: number | null = null;
+  private noticePending = false;
+  private modelIdle = true;
+  private readonly mistakes: RecordedMistake[] = [];
 
   constructor(
     private token: string,
-    private model: LiveModel,
+    private model: string,
     private readonly id: string,
     private readonly recovery: string,
     private readonly stream: MediaStream,
     private readonly events: LiveEvents,
-    private readonly rolePlay = false,
-  ) {}
+    rolePlay = false,
+    options: LiveOptions = {},
+  ) {
+    this.lifecycle = options.lifecycle ?? knownLifecycle(model);
+    this.lifecycles.set(model, this.lifecycle);
+    const fallbacks = options.fallbacks ?? ((LIVE_MODELS as readonly string[]).includes(model)
+      ? liveFallbacks(model as LiveModel).map((fallback) => ({ model: fallback, lifecycle: liveLifecycle(fallback) })) : []);
+    for (const fallback of fallbacks) this.lifecycles.set(fallback.model, fallback.lifecycle);
+    this.chain = [model, ...fallbacks.map((fallback) => fallback.model)];
+    this.opening = options.opening || (rolePlay ? "Begin the selected voice exercise now, in the assigned role and language."
+      : "Please welcome the candidate and ask one opening question now, using the CV-to-role comparison in your instructions when the evidence supports it.");
+    this.notice = options.notice && options.notice.atSeconds > 0 && options.notice.text ? options.notice : undefined;
+    this.resumePrompt = options.resumePrompt || (rolePlay ? "Continue the exercise in the assigned role from the previous conversation."
+      : "Please continue the interview from the previous conversation without repeating a question.");
+  }
+
+  /** Corrections noted by the teacher with record_mistake, sent with the review request. */
+  getMistakes(): RecordedMistake[] {
+    return [...this.mistakes];
+  }
+
+  /** The model of the current connection, after any fallback. */
+  getModel(): string {
+    return this.model;
+  }
 
   getTranscript(): TranscriptTurn[] {
     const current = [...this.transcript];
@@ -131,19 +182,36 @@ export class VibeTestLive {
       }
     }
     if (this.closed) return;
-    this.sendPrompt(this.rolePlay ? "Begin the selected voice exercise now, in the assigned role and language." : this.model === FLASH_LIVE_MODEL
-      ? "Start the interview with one question."
-      : "Please welcome the candidate and ask one opening question now, using the CV-to-role comparison in your instructions when the evidence supports it.");
+    this.sendPrompt(this.opening);
+    this.modelIdle = false;
+    if (this.notice) {
+      this.noticeTimer = window.setTimeout(() => {
+        this.noticeTimer = null;
+        this.noticePending = true;
+        this.sendNoticeWhenIdle();
+      }, this.notice.atSeconds * 1000);
+    }
+  }
+
+  /** Never interrupts the model: the notice waits for IDLE (async) or turnComplete (sync). */
+  private sendNoticeWhenIdle(): void {
+    if (!this.noticePending || !this.modelIdle || !this.connected || !this.session || !this.notice || this.closed) return;
+    try {
+      this.session.sendClientContent({ turns: [{ role: "user", parts: [{ text: this.notice.text }] }], turnComplete: false });
+      this.noticePending = false;
+    } catch {
+      // Sent again at the next idle moment, possibly after a reconnection.
+    }
   }
 
   private sendPrompt(text: string): void {
     this.session?.sendClientContent({ turns: [{ role: "user", parts: [{ text }] }], turnComplete: true });
   }
 
-  private async connect(token: string, model: LiveModel, handle?: string): Promise<void> {
+  private async connect(token: string, model: string, handle?: string): Promise<void> {
     if (this.closed) return;
     const generation = ++this.generation;
-    const client = new GoogleGenAI({ apiKey: token, httpOptions: { apiVersion: model === FLASH_LIVE_MODEL ? "v1alpha" : "v1beta" } });
+    const client = new GoogleGenAI({ apiKey: token, httpOptions: { apiVersion: "v1beta" } });
     let setupResolve: (() => void) | null = null;
     let setupReject: ((error: Error) => void) | null = null;
     const setup = new Promise<void>((resolve, reject) => { setupResolve = resolve; setupReject = reject; });
@@ -194,6 +262,7 @@ export class VibeTestLive {
       if (connectionError) throw connectionError;
       this.session = session;
       this.model = model;
+      this.lifecycle = this.lifecycles.get(model) ?? knownLifecycle(model);
       this.connected = true;
       this.quotaFailure = false;
       this.events.onStatus("connected");
@@ -209,6 +278,16 @@ export class VibeTestLive {
 
   private onMessage(message: LiveServerMessage): void {
     if (this.finishCallId && message.toolCallCancellation?.ids?.includes(this.finishCallId)) this.cancelNaturalFinish();
+    for (const call of message.toolCall?.functionCalls ?? []) {
+      if (call.name !== "record_mistake" || !this.session) continue;
+      const args = (call.args ?? {}) as Record<string, unknown>;
+      const text = (value: unknown) => typeof value === "string" ? value.trim().slice(0, 300) : "";
+      if (text(args.said) && text(args.better) && mistakeTypes.has(String(args.type)) && this.mistakes.length < 30) {
+        this.mistakes.push({ said: text(args.said), better: text(args.better), type: args.type as RecordedMistake["type"], ...(text(args.note) ? { note: text(args.note) } : {}) });
+      }
+      try { this.session.sendToolResponse({ functionResponses: [{ id: call.id, name: "record_mistake", response: { ok: true } }] }); }
+      catch { /* The socket can close between two messages. */ }
+    }
     const finishCall = message.toolCall?.functionCalls?.find((call) => call.name === "finish_interview");
     if (finishCall && this.session) {
       const hasAnswer = this.getTranscript().some((turn) => turn.speaker === "candidate");
@@ -238,6 +317,14 @@ export class VibeTestLive {
     }
     const content = message.serverContent;
     if (!content) return;
+    if (this.lifecycle === "async") {
+      if (content.interactionStatus === InteractionStatus.IN_PROGRESS) this.modelIdle = false;
+      if (content.interactionStatus === InteractionStatus.IDLE) this.modelIdle = true;
+    } else {
+      if (content.modelTurn) this.modelIdle = false;
+      if (content.turnComplete) this.modelIdle = true;
+    }
+    if (this.modelIdle) this.sendNoticeWhenIdle();
     if (this.finishRequested && (content.interrupted || content.inputTranscription?.text)) this.cancelNaturalFinish();
     if (content.inputTranscription?.text) this.candidateChunk = mergeChunk(this.candidateChunk, content.inputTranscription.text);
     if (content.interrupted) {
@@ -270,7 +357,7 @@ export class VibeTestLive {
       if (this.goAwayTimer !== null) void this.recoverAfterPlayback();
     }
     if (this.finishRequested) {
-      if (this.model === EXTENDED_LIVE_MODEL) {
+      if (this.lifecycle === "async") {
         if (content.interactionStatus === InteractionStatus.IN_PROGRESS) {
           this.finishProcessing = true;
           this.finishReady = false;
@@ -381,7 +468,7 @@ export class VibeTestLive {
     this.nextPlaybackTime = now;
   }
 
-  private async requestToken(resume: boolean, model: LiveModel): Promise<string> {
+  private async requestToken(resume: boolean, model: string): Promise<string> {
     const response = await fetch("/api/vibetest/reconnect", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: this.id, recovery: this.recovery, transcript: resume ? [] : this.reconnectTranscript(), resume, model }),
@@ -391,15 +478,16 @@ export class VibeTestLive {
       const payload = await response.json().catch(() => null) as { error?: string } | null;
       throw new Error(payload?.error || "Fresh connection unavailable");
     }
-    const payload = await response.json() as { token: string; model: LiveModel };
+    const payload = await response.json() as { token: string; model: string; lifecycle?: LiveLifecycle };
     if (payload.model !== model || !payload.token) throw new Error("Invalid Live token response");
+    if (payload.lifecycle === "async" || payload.lifecycle === "sync") this.lifecycles.set(model, payload.lifecycle);
     return payload.token;
   }
 
   private async connectFallback(firstError: unknown): Promise<void> {
     let lastError = firstError;
     let quotaExceeded = this.quotaFailure || isQuotaError(firstError);
-    for (const model of liveFallbacks(this.model)) {
+    for (const model of this.chain.slice(this.chain.indexOf(this.model) + 1)) {
       if (this.closed) return;
       if (accessError(lastError)) throw lastError;
       try {
@@ -455,14 +543,14 @@ export class VibeTestLive {
         this.handle = null;
         await this.connect(this.token, this.model);
         if (this.closed) return;
-        this.sendPrompt(this.rolePlay ? "Continue the exercise in the assigned role from the previous conversation." : this.model === FLASH_LIVE_MODEL ? "Continue the interview with one question." : "Please continue the interview from the previous conversation without repeating a question.");
+        this.sendPrompt(this.resumePrompt);
       } catch (error) {
         if (isQuotaError(error) || this.quotaFailure) quotaExceeded = true;
         requiredAccess = accessError(error) || requiredAccess;
         try {
           await this.connectFallback(error);
           if (this.closed) return;
-          this.sendPrompt(this.rolePlay ? "Continue the exercise in the assigned role from the previous conversation." : "Continue the interview from the previous conversation without repeating a question.");
+          this.sendPrompt(this.resumePrompt);
           return;
         } catch (fallbackError) {
           if (isQuotaError(fallbackError) || this.quotaFailure) quotaExceeded = true;
@@ -496,6 +584,8 @@ export class VibeTestLive {
     this.flushTranscript();
     this.closed = true;
     this.lifetime.abort();
+    if (this.noticeTimer !== null) window.clearTimeout(this.noticeTimer);
+    this.noticeTimer = null;
     if (this.goAwayTimer !== null) window.clearTimeout(this.goAwayTimer);
     this.goAwayTimer = null;
     this.generation += 1;

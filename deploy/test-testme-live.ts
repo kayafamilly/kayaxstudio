@@ -2,13 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { InteractionStatus, LiveServerMessage, type Session } from "@google/genai";
 import { VibeTestLive } from "../app_store/vibetest/live";
-import { EXTENDED_LIVE_MODEL, FLASH_LIVE_MODEL, STANDARD_LIVE_MODEL } from "../app_store/vibetest/live-models";
-import { getPrepared, issueInitialLiveToken, preparePractice, prepareSocialBrief } from "../app_store/vibetest/server";
-import { practiceSchema } from "../app_store/vibetest/practice-server";
+import { EXTENDED_LIVE_MODEL, STANDARD_LIVE_MODEL } from "../app_store/vibetest/live-models";
+import { getPrepared, issueInitialLiveToken, preparePractice } from "../app_store/vibetest/server";
 
 test("configures Extended Thinking, falls back in order and accepts older clients", async (context) => {
   const visitor = "testme-live-fixture";
-  const { id } = preparePractice(visitor, "fr", { category: "social-me", scenario: "introduction", difficulty: "realistic", context: "" });
+  const { id } = preparePractice(visitor, "fr", { category: "business-pitch", projectName: "Atelier solaire", projectStage: "prototype", projectSummary: "Un atelier solaire pour les copropriétés." });
   const prepared = getPrepared(id, visitor);
   assert.ok(prepared);
   const setups: Array<{
@@ -20,7 +19,7 @@ test("configures Extended Thinking, falls back in order and accepts older client
   context.mock.method(globalThis, "fetch", async (_url: unknown, init: RequestInit) => {
     const { bidiGenerateContentSetup: setup } = JSON.parse(String(init.body));
     setups.push(setup);
-    if (rejectExtended && setup.model !== `models/${FLASH_LIVE_MODEL}`) {
+    if (rejectExtended) {
       const status = setup.model.endsWith(EXTENDED_LIVE_MODEL) ? 403 : 503;
       return Response.json({ error: { code: status, message: "Unavailable for this test" } }, { status });
     }
@@ -28,7 +27,7 @@ test("configures Extended Thinking, falls back in order and accepts older client
   });
 
   assert.equal((await issueInitialLiveToken(prepared, "test-key", undefined, true)).model, EXTENDED_LIVE_MODEL);
-  assert.equal(setups[0].generationConfig.thinkingConfig?.thinkingLevel, "MEDIUM");
+  assert.equal(setups[0].generationConfig.thinkingConfig?.thinkingLevel, "LOW");
   assert.deepEqual(setups[0].tools[0].functionDeclarations.map(({ name, behavior }) => ({ name, behavior })),
     [{ name: "finish_interview", behavior: "NON_BLOCKING" }]);
   assert.deepEqual(setups[0].tools[0].functionDeclarations[0].parameters?.required, ["completed"]);
@@ -37,39 +36,11 @@ test("configures Extended Thinking, falls back in order and accepts older client
   assert.equal(setups[1].generationConfig.thinkingConfig, undefined);
   assert.equal(setups[1].tools[0].functionDeclarations[0].behavior, "BLOCKING");
 
+  // 3.1 Flash Live Preview is no longer a fallback: 3.8 Live is the last model of the chain.
   rejectExtended = true;
-  assert.equal((await issueInitialLiveToken(prepared, "test-key", undefined, true)).model, FLASH_LIVE_MODEL);
+  await assert.rejects(issueInitialLiveToken(prepared, "test-key", undefined, true));
   assert.deepEqual(setups.slice(2).map(({ model }) => model),
-    [EXTENDED_LIVE_MODEL, STANDARD_LIVE_MODEL, FLASH_LIVE_MODEL].map((model) => `models/${model}`));
-});
-
-test("prepares a free-form SocialMe scene with high reasoning and passes it into Live", async (context) => {
-  const situation = "Je demande à mon colocataire de prévenir avant d’inviter du monde.";
-  const notes = { interlocutor: "Le colocataire", opening: "Tu voulais me parler ?", dynamics: "Il tient à recevoir ses amis." };
-  const input = practiceSchema.parse({ category: "social-me", situation, difficulty: "realistic" });
-  assert.ok("situation" in input);
-  assert.equal(input.goal, "");
-  assert.equal(practiceSchema.safeParse({ ...input, situation: "  " }).success, false);
-  const payloads: {
-    generationConfig?: { thinkingConfig: { thinkingLevel: string }; responseJsonSchema?: { required: string[] } };
-    bidiGenerateContentSetup?: { systemInstruction: unknown };
-  }[] = [];
-  context.mock.method(globalThis, "fetch", async (_url: unknown, init: RequestInit) => {
-    const payload = JSON.parse(String(init.body));
-    payloads.push(payload);
-    if (payload.bidiGenerateContentSetup) return Response.json({ name: "auth_tokens/test" });
-    return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(notes) }] } }] });
-  });
-  const brief = await prepareSocialBrief(input, "fr", "test-key");
-  assert.deepEqual(brief, notes);
-  assert.equal(payloads[0].generationConfig?.thinkingConfig.thinkingLevel, "HIGH");
-  assert.deepEqual(payloads[0].generationConfig?.responseJsonSchema?.required, ["interlocutor", "opening", "dynamics"]);
-  const { id } = preparePractice("custom-test", "fr", input, undefined, brief);
-  const prepared = getPrepared(id, "custom-test");
-  assert.ok(prepared);
-  await issueInitialLiveToken(prepared, "test-key", undefined, true);
-  const instruction = JSON.stringify(payloads[1].bidiGenerateContentSetup?.systemInstruction);
-  assert.ok(instruction.includes(situation) && instruction.includes(notes.opening));
+    [EXTENDED_LIVE_MODEL, STANDARD_LIVE_MODEL].map((model) => `models/${model}`));
 });
 
 test("waits for the final idle signal after an asynchronous closing tool call", (context) => {

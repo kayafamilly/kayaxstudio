@@ -295,7 +295,7 @@ export function Store({ locale, gmailPublic, detectorTester = false }: { locale:
       const resume = recoveryRef.current && liveModelRef.current;
       const data = resume
         ? { id: prepared.id, recovery: recoveryRef.current, model: resume, resume: false, transcript: [] }
-        : { id: prepared.id, extendedThinking: true };
+        : { id: prepared.id, extendedThinking: true, liveProtocol: 2 };
       const session = await fetch(resume ? "/api/vibetest/reconnect" : "/api/vibetest/session", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
       });
@@ -322,7 +322,7 @@ export function Store({ locale, gmailPublic, detectorTester = false }: { locale:
           void finishRef.current?.();
         },
         onComplete: () => { void finishRef.current?.(); },
-      });
+      }, false, { lifecycle: sessionData.lifecycle, fallbacks: sessionData.fallbacks, opening: sessionData.opening, resumePrompt: sessionData.resumePrompt });
       liveRef.current = live;
       await live.start();
       startedAtRef.current = Date.now();
