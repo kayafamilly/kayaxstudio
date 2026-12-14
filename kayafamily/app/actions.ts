@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { isAuthenticated } from "@/lib/auth";
 import { deleteRow, getMeta, search as searchAll, setMeta, undoAction, type SearchHit } from "@/lib/data";
 import { generateBrief, setDefaultProvider } from "@/lib/shadow/core";
-import { availableProviders, type Provider } from "@/lib/shadow/brains";
+import { availableProviders, isProvider, type Provider } from "@/lib/shadow/brains";
 import { runTool } from "@/lib/shadow/tools";
 
 async function guard() {
@@ -129,7 +129,7 @@ export async function saveProfileAction(form: FormData) {
 
 export async function setDefaultProviderAction(provider: Provider) {
   await guard();
-  if (availableProviders().includes(provider)) setDefaultProvider(provider);
+  if (isProvider(provider) && availableProviders().includes(provider)) setDefaultProvider(provider);
   refresh();
 }
 

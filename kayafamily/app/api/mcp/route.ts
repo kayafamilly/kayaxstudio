@@ -1,5 +1,5 @@
 import { bearerAllowed } from "@/lib/auth";
-import { TOOLS, inputSchema, runTool } from "@/lib/shadow/tools";
+import { TOOLS, inputSchema, runTool, type ToolContext } from "@/lib/shadow/tools";
 import { getMeta } from "@/lib/data";
 
 /**
@@ -18,7 +18,7 @@ function failure(id: RpcRequest["id"], code: number, message: string) {
   return { jsonrpc: "2.0", id: id ?? null, error: { code, message } };
 }
 
-function handle(message: RpcRequest) {
+function handle(message: RpcRequest, ctx: ToolContext) {
   switch (message.method) {
     case "initialize": {
       const asked = String(message.params?.protocolVersion ?? "");
@@ -37,7 +37,7 @@ function handle(message: RpcRequest) {
       });
     case "tools/call": {
       const name = String(message.params?.name ?? "");
-      const outcome = runTool(name, message.params?.arguments ?? {}, { actor: "mcp" });
+      const outcome = runTool(name, message.params?.arguments ?? {}, ctx);
       return reply(message.id, { content: [{ type: "text", text: outcome.result }], isError: !outcome.ok });
     }
     case "resources/list":
@@ -57,7 +57,11 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as RpcRequest | RpcRequest[] | null;
   if (!body) return Response.json(failure(null, -32700, "JSON invalide"), { status: 400 });
   const batch = Array.isArray(body) ? body : [body];
-  const responses = batch.filter((m) => m.id !== undefined && m.id !== null).map(handle);
+  // Shadow's subscription brains (Claude Code, Codex) call back here and sign their actions as Shadow.
+  const ctx: ToolContext = request.headers.get("x-kayafamily-actor") === "shadow"
+    ? { actor: "shadow", conversationId: request.headers.get("x-kayafamily-conversation") || null }
+    : { actor: "mcp" };
+  const responses = batch.filter((m) => m.id !== undefined && m.id !== null).map((m) => handle(m, ctx));
   if (responses.length === 0) return new Response(null, { status: 202 });
   return Response.json(Array.isArray(body) ? responses : responses[0]);
 }

@@ -6,6 +6,7 @@ import { MemoryList } from "@/components/MemoryList";
 import { listMemory, shadowSpendThisMonth } from "@/lib/data";
 import { gradientOf } from "@/lib/gradients";
 import { journal } from "@/lib/journal";
+import { providerInfo, type Provider } from "@/lib/shadow/brains";
 import { conversations } from "@/lib/shadow/core";
 import { timeAgo } from "@/lib/views";
 
@@ -38,11 +39,14 @@ export default function ShadowPage() {
         <div className="span-5 stack" style={{ gap: 14 }}>
           <section className="tile">
             <h2 className="tile-title"><Wallet /> Dépense du mois</h2>
-            <Bars items={[
-              { label: "Claude", value: spend.find((s) => s.provider === "claude")?.usd ?? 0, colors: ["#ff9a5a", "#ff5f8f"], hint: `${(spend.find((s) => s.provider === "claude")?.usd ?? 0).toFixed(2)} $ / ${cap} $` },
-              { label: "Codex", value: spend.find((s) => s.provider === "openai")?.usd ?? 0, colors: ["#22d3ee", "#6b78ff"], hint: `${(spend.find((s) => s.provider === "openai")?.usd ?? 0).toFixed(2)} $ / ${cap} $` },
-              { label: "Plafond", value: cap, colors: gradientOf("graphite"), hint: `${cap} $ par cerveau` },
-            ]} />
+            {spend.length ? (
+              <Bars items={spend.map((s, i) => ({
+                label: providerInfo(s.provider as Provider)?.label ?? s.provider,
+                value: s.usd, colors: gradientOf(["coral", "turquoise", "lime", "indigo", "amber"][i % 5]),
+                hint: `${s.usd.toFixed(2)} $ · ${Math.round((s.input + s.output) / 1000)} k tokens`,
+              }))} />
+            ) : <div className="empty">Aucune dépense ce mois-ci.</div>}
+            <p className="faint" style={{ fontSize: 12, margin: "10px 0 0" }}>Plafond de {cap} $ par clé API. Les abonnements Claude et Codex ne coûtent rien de plus ici.</p>
           </section>
           <section className="tile">
             <h2 className="tile-title"><History /> Conversations récentes</h2>

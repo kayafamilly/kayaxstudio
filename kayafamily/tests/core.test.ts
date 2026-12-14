@@ -98,3 +98,17 @@ test("greeting follows the Paris clock", async () => {
   assert.equal(greeting(new Date("2026-12-14T14:00:00Z")), "Bon après-midi");
   assert.equal(greeting(new Date("2026-12-14T19:30:00Z")), "Bonsoir");
 });
+
+test("brain order follows SHADOW_BRAIN_ORDER and only lists configured brains", async () => {
+  const { availableProviders, providerOrder } = await import("../lib/shadow/brains");
+  const saved = { ...process.env };
+  process.env.SHADOW_BRAIN_ORDER = "gemini, nope ,claude";
+  process.env.GEMINI_API_KEY = "x";
+  process.env.ANTHROPIC_API_KEY = "y";
+  delete process.env.OPENAI_API_KEY;
+  delete process.env.CLAUDE_CODE_OAUTH_TOKEN;
+  delete process.env.SHADOW_CODEX;
+  assert.deepEqual(providerOrder().slice(0, 3), ["gemini", "claude", "claude-code"]);
+  assert.deepEqual(availableProviders(), ["gemini", "claude"]);
+  process.env = saved;
+});

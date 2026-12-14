@@ -87,7 +87,7 @@ export default function TodayPage() {
             <div className="stack" style={{ alignItems: "flex-start" }}>
               <p className="serif" style={{ fontSize: 24, lineHeight: 1.2, margin: "4px 0 6px" }}>Shadow lit tout ton studio et te dit par où commencer.</p>
               <BriefButton hasBrief={false} disabled={availableProviders().length === 0} />
-              {availableProviders().length === 0 && <p className="muted" style={{ fontSize: 12.5, margin: 0 }}>Ajoute une clé Claude ou OpenAI sur le serveur pour activer Shadow.</p>}
+              {availableProviders().length === 0 && <p className="muted" style={{ fontSize: 12.5, margin: 0 }}>Connecte Claude Code ou Codex, ou ajoute une clé API, pour activer Shadow (voir Réglages).</p>}
             </div>
           )}
         </section>

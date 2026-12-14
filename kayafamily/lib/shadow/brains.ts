@@ -1,8 +1,10 @@
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
 import { TOOLS, inputSchema, runTool, type ToolContext } from "./tools";
+import { claudeCodeReady, codexReady, thinkClaudeCode, thinkCodex } from "./cli";
+import { thinkCompatible } from "./compat";
 
-export type Provider = "claude" | "openai";
+export type Provider = "claude-code" | "codex" | "claude" | "openai" | "gemini" | "openrouter" | "custom";
 export type Depth = "fast" | "standard" | "deep";
 
 /** Plain-text history in a provider-neutral form: what makes the brain switch lossless. */
@@ -10,7 +12,9 @@ export type NeutralMessage = { role: "user" | "assistant"; content: string };
 
 export type BrainEvent =
   | { type: "text"; delta: string }
-  | { type: "tool"; name: string; label: string; ok: boolean };
+  | { type: "tool"; name: string; label: string; ok: boolean }
+  /** The previous brain failed before acting: the UI drops its partial text. */
+  | { type: "fallback"; from: Provider; to: Provider; reason: string };
 
 export type BrainResult = {
   text: string;
@@ -43,28 +47,102 @@ const PRICES: Record<string, [number, number]> = {
   "gpt-6.3-astra": [8, 40],
 };
 
-function cost(model: string, input: number, output: number) {
+export function cost(model: string, input: number, output: number) {
   const [i, o] = PRICES[model] ?? [0, 0];
   return (input * i + output * o) / 1e6;
 }
 
-export function availableProviders(): Provider[] {
-  const list: Provider[] = [];
-  if (process.env.ANTHROPIC_API_KEY) list.push("claude");
-  if (process.env.OPENAI_API_KEY) list.push("openai");
-  return list;
+export function effortFor(depth: Depth) {
+  return depth === "deep" ? "high" : depth === "fast" ? "low" : "medium";
 }
 
-/** Claude Opus 5.5 at every depth by default; depth only changes the effort level. Env vars can override per depth. */
+type ProviderDef = {
+  id: Provider;
+  label: string;
+  kind: "subscription" | "api";
+  available: () => boolean;
+  model: (depth: Depth) => string;
+  think: (request: BrainRequest) => Promise<BrainResult>;
+};
+
+const env = (key: string) => process.env[key]?.trim() || undefined;
+
+const PROVIDERS: Record<Provider, ProviderDef> = {
+  "claude-code": {
+    id: "claude-code", label: "Claude (abonnement)", kind: "subscription",
+    available: () => claudeCodeReady(),
+    model: () => env("SHADOW_CLAUDE_CODE_MODEL") ?? "opus",
+    think: (r) => thinkClaudeCode(r),
+  },
+  codex: {
+    id: "codex", label: "Codex (abonnement)", kind: "subscription",
+    available: () => codexReady(),
+    model: () => env("SHADOW_CODEX_MODEL") ?? "gpt-6.3-astra",
+    think: (r) => thinkCodex(r),
+  },
+  claude: {
+    id: "claude", label: "Claude (clé API)", kind: "api",
+    available: () => Boolean(env("ANTHROPIC_API_KEY")),
+    model: (depth) => {
+      const base = env("SHADOW_CLAUDE_MODEL") ?? "claude-opus-5-5";
+      if (depth === "deep") return env("SHADOW_CLAUDE_DEEP_MODEL") ?? base;
+      if (depth === "fast") return env("SHADOW_CLAUDE_FAST_MODEL") ?? base;
+      return base;
+    },
+    think: (r) => thinkClaude(r),
+  },
+  openai: {
+    id: "openai", label: "OpenAI (clé API)", kind: "api",
+    available: () => Boolean(env("OPENAI_API_KEY")),
+    model: (depth) => (depth === "fast" ? env("SHADOW_OPENAI_FAST_MODEL") : undefined) ?? env("SHADOW_OPENAI_MODEL") ?? "gpt-6.3-astra",
+    think: (r) => thinkOpenAI(r),
+  },
+  gemini: {
+    id: "gemini", label: "Gemini (clé API)", kind: "api",
+    available: () => Boolean(env("GEMINI_API_KEY")),
+    model: (depth) => depth === "fast" ? env("SHADOW_GEMINI_FAST_MODEL") ?? "gemini-3.8-flash" : env("SHADOW_GEMINI_MODEL") ?? "gemini-4-argon",
+    think: (r) => thinkCompatible(r, { provider: "gemini", baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/", apiKey: env("GEMINI_API_KEY")! }),
+  },
+  openrouter: {
+    id: "openrouter", label: "OpenRouter (clé API)", kind: "api",
+    available: () => Boolean(env("OPENROUTER_API_KEY")),
+    model: (depth) => depth === "fast" ? env("SHADOW_OPENROUTER_FAST_MODEL") ?? env("SHADOW_OPENROUTER_MODEL") ?? "openrouter/auto" : env("SHADOW_OPENROUTER_MODEL") ?? "openrouter/auto",
+    think: (r) => thinkCompatible(r, {
+      provider: "openrouter", baseURL: "https://openrouter.ai/api/v1", apiKey: env("OPENROUTER_API_KEY")!,
+      headers: { "X-Title": "KayaFamily", "HTTP-Referer": env("KAYAFAMILY_URL") ?? "https://kayafamily.kayaxstudio.com" },
+    }),
+  },
+  custom: {
+    id: "custom", label: `${env("SHADOW_CUSTOM_LABEL") ?? "API gratuite"} (compatible OpenAI)`, kind: "api",
+    available: () => Boolean(env("SHADOW_CUSTOM_BASE_URL") && env("SHADOW_CUSTOM_MODEL")),
+    model: () => env("SHADOW_CUSTOM_MODEL") ?? "",
+    think: (r) => thinkCompatible(r, { provider: "custom", baseURL: env("SHADOW_CUSTOM_BASE_URL")!, apiKey: env("SHADOW_CUSTOM_API_KEY") ?? "none" }),
+  },
+};
+
+const DEFAULT_ORDER: Provider[] = ["claude-code", "codex", "claude", "openai", "gemini", "openrouter", "custom"];
+
+export function isProvider(value: unknown): value is Provider {
+  return typeof value === "string" && value in PROVIDERS;
+}
+
+/** Every brain in fallback order (SHADOW_BRAIN_ORDER), configured or not. */
+export function providerOrder(): Provider[] {
+  const listed = (env("SHADOW_BRAIN_ORDER") ?? "").split(",").map((s) => s.trim()).filter(isProvider);
+  return [...new Set([...listed, ...DEFAULT_ORDER])];
+}
+
+export function availableProviders(): Provider[] {
+  return providerOrder().filter((p) => PROVIDERS[p].available());
+}
+
+export function providerInfo(id: Provider) {
+  const def = PROVIDERS[id] ?? PROVIDERS.custom;
+  return { id, label: def.label, kind: def.kind, available: def.available() };
+}
+
 export function modelFor(provider: Provider, depth: Depth) {
-  if (provider === "claude") {
-    const base = process.env.SHADOW_CLAUDE_MODEL || "claude-opus-5-5";
-    if (depth === "deep") return process.env.SHADOW_CLAUDE_DEEP_MODEL || base;
-    if (depth === "fast") return process.env.SHADOW_CLAUDE_FAST_MODEL || base;
-    return base;
-  }
-  if (depth === "fast") return process.env.SHADOW_OPENAI_FAST_MODEL || process.env.SHADOW_OPENAI_MODEL || "gpt-6.3-astra";
-  return process.env.SHADOW_OPENAI_MODEL || "gpt-6.3-astra";
+  return PROVIDERS[provider].model(depth);
 }
 
 const LABELS: Record<string, string> = {
@@ -72,6 +150,11 @@ const LABELS: Record<string, string> = {
   "claude-sonnet-5-5": "Claude Sonnet 5.5",
   "claude-haiku-5-5": "Claude Haiku 5.5",
   "gpt-6.3-astra": "GPT-6.3 Astra",
+  opus: "Claude Opus",
+  sonnet: "Claude Sonnet",
+  "gemini-4-argon": "Gemini 4 Argon",
+  "gemini-3.8-flash": "Gemini 3.8 Flash",
+  "openrouter/auto": "OpenRouter Auto",
 };
 
 export function modelLabel(model: string) {
@@ -79,7 +162,7 @@ export function modelLabel(model: string) {
 }
 
 export async function think(provider: Provider, request: BrainRequest): Promise<BrainResult> {
-  return provider === "claude" ? thinkClaude(request) : thinkOpenAI(request);
+  return PROVIDERS[provider].think(request);
 }
 
 // ---------------- Claude (Anthropic Messages API, manual streaming loop) ----------------
@@ -97,7 +180,7 @@ async function thinkClaude({ system, history, depth, ctx, onEvent, tools = true,
     : [];
   const messages: Anthropic.Beta.BetaMessageParam[] = history.map((m) => ({ role: m.role, content: m.content }));
   const result: BrainResult = { text: "", toolCalls: [], provider: "claude", model, inputTokens: 0, outputTokens: 0, costUsd: 0 };
-  const effort = depth === "deep" ? "high" : depth === "fast" ? "low" : "medium";
+  const effort = effortFor(depth);
   const supportsFallbacks = model === "claude-opus-5-5" || model === "claude-sonnet-5-5";
 
   for (let step = 0; step < MAX_STEPS; step++) {
@@ -162,7 +245,7 @@ async function thinkOpenAI({ system, history, depth, ctx, onEvent, tools = true,
     : [];
   const input: OpenAI.Responses.ResponseInput = history.map((m) => ({ role: m.role, content: m.content }));
   const result: BrainResult = { text: "", toolCalls: [], provider: "openai", model, inputTokens: 0, outputTokens: 0, costUsd: 0 };
-  const effort = depth === "deep" ? "high" : depth === "fast" ? "low" : "medium";
+  const effort = effortFor(depth);
 
   for (let step = 0; step < MAX_STEPS; step++) {
     const stream = client.responses.stream(

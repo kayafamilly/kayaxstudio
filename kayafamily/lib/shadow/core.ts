@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { db } from "../db";
 import { getMeta, listProjects, search, setMeta, shadowSpendThisMonth } from "../data";
 import { nowParis, todayIso } from "../dates";
-import { availableProviders, think, type BrainEvent, type Depth, type NeutralMessage, type Provider } from "./brains";
+import { availableProviders, providerInfo, think, type BrainEvent, type BrainRequest, type BrainResult, type Depth, type NeutralMessage, type Provider } from "./brains";
 
 export type StoredMessage = {
   id: string; conversation_id: string; role: "user" | "assistant"; content: string; tool_calls: string;
@@ -47,9 +47,41 @@ export function setDefaultProvider(provider: Provider) {
 }
 
 export function budgetLeft(provider: Provider) {
+  if (providerInfo(provider).kind === "subscription") return Infinity;
   const cap = Number(process.env.SHADOW_MONTHLY_BUDGET_USD || 60);
   const spent = shadowSpendThisMonth().find((s) => s.provider === provider)?.usd ?? 0;
   return cap - spent;
+}
+
+/**
+ * Runs the chosen brain, then the next ones in SHADOW_BRAIN_ORDER if it fails before acting
+ * (quota reached, expired sign-in, missing CLI). A brain that already ran tools is never retried,
+ * so nothing is done twice.
+ */
+export async function thinkWithFallback(first: Provider, request: BrainRequest): Promise<BrainResult> {
+  const order = [first, ...availableProviders().filter((p) => p !== first)].filter((p) => budgetLeft(p) > 0);
+  if (order.length === 0) throw new Error("Tous les cerveaux ont atteint leur plafond de dépense ce mois-ci.");
+  const errors: string[] = [];
+  for (let i = 0; i < order.length; i++) {
+    let acted = false;
+    try {
+      return await think(order[i], {
+        ...request,
+        onEvent: (event) => {
+          if (event.type === "tool") acted = true;
+          request.onEvent?.(event);
+        },
+      });
+    } catch (error) {
+      if (request.signal?.aborted || acted) throw error;
+      const reason = error instanceof Error ? error.message : String(error);
+      errors.push(reason);
+      const next = order[i + 1];
+      if (!next) break;
+      request.onEvent?.({ type: "fallback", from: order[i], to: next, reason });
+    }
+  }
+  throw new Error(`Aucun cerveau n'a pu répondre. ${errors.join(" · ")}`);
 }
 
 export function conversations(limit = 30) {
@@ -81,8 +113,7 @@ export type ChatInput = {
 
 export async function chat({ conversationId, message, provider, depth = "standard", page, onEvent, signal }: ChatInput) {
   const brain = provider && availableProviders().includes(provider) ? provider : defaultProvider();
-  if (!brain) throw new Error("Aucun cerveau configuré : ajoute ANTHROPIC_API_KEY ou OPENAI_API_KEY dans l'environnement du serveur.");
-  if (budgetLeft(brain) <= 0) throw new Error("Le plafond de dépense mensuel de ce cerveau est atteint. Bascule sur l'autre ou relève SHADOW_MONTHLY_BUDGET_USD.");
+  if (!brain) throw new Error("Aucun cerveau configuré : connecte Claude Code ou Codex, ou ajoute une clé API (voir Réglages).");
 
   const now = Date.now();
   let id = conversationId ?? null;
@@ -95,7 +126,7 @@ export async function chat({ conversationId, message, provider, depth = "standar
   db().prepare("INSERT INTO shadow_messages (id, conversation_id, role, content, created_at) VALUES (?, ?, 'user', ?, ?)")
     .run(randomUUID(), id, message, now);
 
-  const result = await think(brain, {
+  const result = await thinkWithFallback(brain, {
     system: systemPrompt(page, message),
     history: neutralHistory(id),
     depth,
@@ -122,7 +153,7 @@ export function storedBrief(day = todayIso()) {
 export async function generateBrief(provider?: Provider | null) {
   const brain = provider ?? defaultProvider();
   if (!brain) throw new Error("Aucun cerveau configuré.");
-  const result = await think(brain, {
+  const result = await thinkWithFallback(brain, {
     system: systemPrompt("Aujourd'hui"),
     history: [{
       role: "user",

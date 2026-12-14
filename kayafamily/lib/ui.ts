@@ -51,4 +51,13 @@ export const STATUS: Record<string, string> = { active: "Actif", paused: "En pau
 export const KINDS: Record<string, string> = { saas: "SaaS", app: "App", content: "Contenu", client: "Client", internal: "Interne" };
 export const NOTE_KINDS: Record<string, string> = { note: "Note", spec: "Spec", meeting: "Réunion", journal: "Journal", idea: "Idée" };
 
-export type BrainInfo = { id: "claude" | "openai"; label: string; model: string; available: boolean };
+export type BrainId = "claude-code" | "codex" | "claude" | "openai" | "gemini" | "openrouter" | "custom";
+export type BrainInfo = { id: BrainId; label: string; model: string; kind: "subscription" | "api"; available: boolean };
+
+/** Warm orb for Claude, cool for OpenAI, green for Gemini, violet for the rest. */
+export function brainFamily(id: BrainId | null | undefined) {
+  if (id === "claude-code" || id === "claude") return "claude";
+  if (id === "codex" || id === "openai") return "openai";
+  if (id === "gemini") return "gemini";
+  return id ? "other" : "none";
+}

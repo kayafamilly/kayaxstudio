@@ -1,4 +1,5 @@
 import { bearerAllowed, isAuthenticated } from "@/lib/auth";
+import { isProvider } from "@/lib/shadow/brains";
 import { generateBrief } from "@/lib/shadow/core";
 
 export const maxDuration = 300;
@@ -11,7 +12,7 @@ export async function POST(request: Request) {
   const url = new URL(request.url);
   const provider = url.searchParams.get("provider");
   try {
-    const brief = await generateBrief(provider === "claude" || provider === "openai" ? provider : null);
+    const brief = await generateBrief(isProvider(provider) ? provider : null);
     return Response.json(brief);
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : "Erreur" }, { status: 500 });

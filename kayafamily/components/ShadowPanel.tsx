@@ -3,13 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUp, CircleCheck, CircleX, MessageSquarePlus, PanelRightClose, Square } from "lucide-react";
+import { ArrowRightLeft, ArrowUp, CircleCheck, CircleX, MessageSquarePlus, PanelRightClose, Square } from "lucide-react";
 import { loadConversationAction, setDefaultProviderAction } from "@/app/actions";
-import { moduleFor, type BrainInfo } from "@/lib/ui";
+import { brainFamily, moduleFor, type BrainInfo } from "@/lib/ui";
 import { Markdown } from "./Markdown";
 
 type ToolCall = { name: string; label: string; ok: boolean };
-type Message = { id: string; role: "user" | "assistant"; content: string; tools: ToolCall[]; provider?: string | null; cost?: number; error?: boolean };
+type Message = { id: string; role: "user" | "assistant"; content: string; tools: ToolCall[]; provider?: string | null; cost?: number; error?: boolean; notes?: string[] };
 type Depth = "fast" | "standard" | "deep";
 
 const SUGGESTIONS = [
@@ -98,6 +98,9 @@ export function ShadowPanel({ brains, brain, onBrainChange, onClose }: {
             patch((m) => ({ ...m, content: m.content + event.delta }));
           } else if (event.type === "tool") {
             patch((m) => ({ ...m, tools: [...m.tools, { name: event.name, label: event.label, ok: event.ok }] }));
+          } else if (event.type === "fallback") {
+            const name = (id: string) => brains.find((b) => b.id === id)?.label ?? id;
+            patch((m) => ({ ...m, content: "", notes: [...(m.notes ?? []), `${name(event.from)} indisponible, relais par ${name(event.to)}`] }));
           } else if (event.type === "done") {
             patch((m) => ({ ...m, cost: event.costUsd, provider: event.provider }));
           } else if (event.type === "error") {
@@ -114,7 +117,7 @@ export function ShadowPanel({ brains, brain, onBrainChange, onClose }: {
       setBusy(false);
       abortRef.current = null;
     }
-  }, [brain, busy, conversationId, depth, pathname, router]);
+  }, [brain, brains, busy, conversationId, depth, pathname, router]);
 
   useEffect(() => {
     const onAsk = (event: Event) => {
@@ -141,25 +144,23 @@ export function ShadowPanel({ brains, brain, onBrainChange, onClose }: {
   return (
     <section className="shadow-panel" aria-label="Shadow">
       <header className="shadow-head">
-        <div className="orb" data-brain={current?.available ? brain : "none"} data-state={busy ? "thinking" : "idle"} style={{ width: 38, height: 38 }}><span /></div>
+        <div className="orb" data-brain={current?.available ? brainFamily(brain) : "none"} data-state={busy ? "thinking" : "idle"} style={{ width: 38, height: 38 }}><span /></div>
         <div style={{ minWidth: 0 }}>
           <div className="shadow-name">Shadow</div>
-          <div className="shadow-sub">{current?.available ? `${current.model} · mémoire partagée` : "Aucun cerveau connecté"}</div>
+          <div className="shadow-sub">{current?.available ? `${current.model}${current.kind === "subscription" ? " · abonnement" : " · clé API"}` : anyBrain ? "Choisis un cerveau" : "Aucun cerveau connecté"}</div>
         </div>
         <span className="spacer" />
         <button className="icon-btn" onClick={newConversation} title="Nouvelle conversation" aria-label="Nouvelle conversation"><MessageSquarePlus /></button>
         <button className="icon-btn" onClick={onClose} title="Masquer (⌘J)" aria-label="Masquer Shadow"><PanelRightClose /></button>
       </header>
       <div className="shadow-controls">
-        <div className="segmented" role="group" aria-label="Cerveau">
+        <label className="sr-only" htmlFor="brain-select">Cerveau</label>
+        <select id="brain-select" className="select brain-select" value={brain ?? ""} onChange={(e) => switchBrain(e.target.value as BrainInfo["id"])} disabled={!anyBrain}>
+          {!brain && <option value="">Aucun cerveau</option>}
           {brains.map((b) => (
-            <button key={b.id} aria-pressed={brain === b.id} disabled={!b.available} onClick={() => switchBrain(b.id)}
-              title={b.available ? b.model : "Clé API manquante sur le serveur"} style={!b.available ? { opacity: 0.45 } : undefined}>
-              {brain === b.id && <motion.span layoutId="brain-active" className="seg-active" transition={{ type: "spring", stiffness: 500, damping: 36 }} />}
-              {b.label}
-            </button>
+            <option key={b.id} value={b.id} disabled={!b.available}>{b.label}{b.available ? "" : " · non connecté"}</option>
           ))}
-        </div>
+        </select>
         <div className="segmented" role="group" aria-label="Profondeur">
           {DEPTHS.map((d) => (
             <button key={d.id} aria-pressed={depth === d.id} onClick={() => { setDepth(d.id); localStorage.setItem("kf-depth", d.id); }}>
@@ -188,6 +189,7 @@ export function ShadowPanel({ brains, brain, onBrainChange, onClose }: {
               className={m.role === "user" ? "msg-user" : "msg-shadow"}>
               {m.role === "user" ? m.content : (
                 <>
+                  {m.notes?.map((n) => <div key={n} className="tool-chip" style={{ marginBottom: 6 }}><ArrowRightLeft />{n}</div>)}
                   {m.tools.length > 0 && (
                     <div style={{ marginBottom: 6 }}>
                       {m.tools.map((t, i) => (
@@ -201,7 +203,7 @@ export function ShadowPanel({ brains, brain, onBrainChange, onClose }: {
                     m.error ? <p style={{ color: "var(--risk)", margin: 0 }}>{m.content}</p> : <Markdown>{m.content}</Markdown>
                   ) : busy ? <ThinkingDots /> : null}
                   {m.cost !== undefined && m.cost > 0 && (
-                    <div className="msg-foot">{m.provider === "openai" ? "Codex" : "Claude"} · {m.cost.toFixed(3)} $</div>
+                    <div className="msg-foot">{brains.find((b) => b.id === m.provider)?.label ?? m.provider} · {m.cost.toFixed(3)} $</div>
                   )}
                 </>
               )}

@@ -459,3 +459,6 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .quick-add > .btn { flex: none; }
 .heat { grid-template-rows: repeat(7, auto); grid-auto-columns: minmax(0, 1fr); overflow: visible; }
 .heat i { width: auto; height: auto; aspect-ratio: 1; max-width: 14px; }
+.orb[data-brain="gemini"] { --orb-a: #4285f4; --orb-b: #34d399; --orb-c: #a78bfa; }
+.orb[data-brain="other"] { --orb-a: #a855f7; --orb-b: #ec4899; --orb-c: #22d3ee; }
+.brain-select { width: auto; height: 32px; padding-top: 0; padding-bottom: 0; font-size: 12.5px; font-weight: 650; max-width: 190px; }

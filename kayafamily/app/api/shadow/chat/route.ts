@@ -7,7 +7,7 @@ export const maxDuration = 300;
 const Body = z.object({
   message: z.string().trim().min(1).max(20000),
   conversationId: z.string().nullable().optional(),
-  provider: z.enum(["claude", "openai"]).nullable().optional(),
+  provider: z.enum(["claude-code", "codex", "claude", "openai", "gemini", "openrouter", "custom"]).nullable().optional(),
   depth: z.enum(["fast", "standard", "deep"]).optional(),
   page: z.string().max(200).optional(),
 });
