@@ -19,6 +19,8 @@ try {
   assert.deepEqual(catalog.map(({ id }) => id), ["vibetest"]);
   await assert.rejects(store.evaluate(() => window.kaya.action("install", "voiceme", "en")), /UNSUPPORTED_PLATFORM/);
   await store.evaluate(() => window.kaya.action("install", "vibetest", "en"));
+  // Without an account, the Store first asks in a native dialog whether to add a Google AI Studio key; the guest trial continues.
+  await app.evaluate(({ dialog }) => { dialog.showMessageBox = async () => ({ response: 1, checkboxChecked: false }); });
   const nextWindow = app.waitForEvent("window", { timeout: 30_000 });
   const [agent] = await Promise.all([nextWindow, store.evaluate(() => window.kaya.action("open", "vibetest", "en"))]);
   await agent.waitForURL("kayax://vibetest/**");
