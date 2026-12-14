@@ -4,7 +4,7 @@ import { downloadsManifest, readDownloadsManifest } from "@/desktop/download-man
 import { readSignedCatalog } from "@/desktop/engine/catalog.mjs";
 
 export const downloads = "/downloads/desktop";
-const windowsVersions = ["1.9.0", "1.8.0", "1.7.9", "1.7.8", "1.7.7", "1.7.6", "1.7.5", "1.7.4", "1.7.3", "1.7.2", "1.7.1", "1.7.0", "1.6.1", "1.5.0", "1.4.2"];
+const windowsVersions = ["1.10.0", "1.9.0", "1.8.0", "1.7.9", "1.7.8", "1.7.7", "1.7.6", "1.7.5", "1.7.4", "1.7.3", "1.7.2", "1.7.1", "1.7.0", "1.6.1", "1.5.0", "1.4.2"];
 const installerName = (version: string) => `kayaXstudio-Desktop-${version}-Windows-x64.exe`;
 const keyPath = path.join(process.cwd(), "desktop/trust/public.pem");
 
