@@ -90,10 +90,19 @@ export const subjectBriefSchema = z.object({
   misconceptions: z.array(shortText(240)).max(6),
 });
 
+// Gemini refuses this schema with its length limits ("too many states for serving"): the model gets the shape
+// and the enums only, and subjectBriefSchema still enforces every limit on the answer.
+const servedLimits = new Set(["minLength", "maxLength", "minItems", "maxItems"]);
+function withoutLimits(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(withoutLimits);
+  if (!node || typeof node !== "object") return node;
+  return Object.fromEntries(Object.entries(node).filter(([name]) => !servedLimits.has(name)).map(([name, value]) => [name, withoutLimits(value)]));
+}
+
 export const subjectBriefJsonSchema = (() => {
   const result = z.toJSONSchema(subjectBriefSchema, { target: "draft-7" });
   delete result.$schema;
-  return result;
+  return withoutLimits(result) as typeof result;
 })();
 
 export function normalizeQuote(text: string): string {

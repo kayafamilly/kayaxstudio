@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import JSZip from "jszip";
 import { pptxText } from "../app_store/vibetest/pptx";
-import { documentsContent, examinerPrompt, MAX_EXAMINER_PROMPT, MAX_SUBJECT_BRIEF, verifyBrief, type DocumentsContent } from "../app_store/vibetest/subject-server";
+import { documentsContent, examinerPrompt, subjectBriefJsonSchema, MAX_EXAMINER_PROMPT, MAX_SUBJECT_BRIEF, verifyBrief, type DocumentsContent } from "../app_store/vibetest/subject-server";
 import { practiceSchema } from "../app_store/vibetest/practice-server";
 import { getPrepared, issueInitialLiveToken, liveChain, liveDescriptor, makeFeedback, MAX_RECOVERY_TOKEN_LENGTH, prepareSubject, recoverPrepared, sealPrepared } from "../app_store/vibetest/server";
 import { GEMINI_4_LIVE } from "../app_store/vibetest/live-models";
@@ -76,6 +76,13 @@ function baseBrief() {
 function rawBrief(overrides: Partial<ReturnType<typeof baseBrief>> = {}) {
   return { ...baseBrief(), ...overrides };
 }
+
+test("the brief schema sent to Gemini has no length limits (refused as too complex), the enums stay", () => {
+  const text = JSON.stringify(subjectBriefJsonSchema);
+  assert.doesNotMatch(text, /"(?:min|max)(?:Length|Items)"/);
+  assert.match(text, /"central"/);
+  assert.match(text, /"analyse"/);
+});
 
 test("the brief keeps only concepts quoted from the documents; scans are marked not verified", () => {
   const brief = verifyBrief(rawBrief(), { text: course, pdfs: [] })!;

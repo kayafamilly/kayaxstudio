@@ -313,6 +313,7 @@ export function preparePractice(visitorId: string, locale: InterviewLocale, prac
 /**
  * TestOnMySubject: the documents are read (locally extracted text, or a scanned PDF), Flash builds the exam brief,
  * then quotes are checked against the text. The documents stay in memory for the preparation's lifetime only.
+ * LOW thinking: on a one-page course, HIGH took 69 s and MEDIUM 42 s against 10 s for LOW, with questions as good.
  */
 export async function prepareSubject(visitorId: string, locale: InterviewLocale, practice: Extract<Practice, { category: "test-on-my-subject" }>,
   files: File[], apiKey: string, backupKey?: string, providerUserId?: string) {
@@ -325,7 +326,7 @@ export async function prepareSubject(visitorId: string, locale: InterviewLocale,
   try {
     result = await generateJson(apiKey, contents, 12_000, {
       backupKey, timeoutMs: 60_000, primaryAttemptMs: 40_000, fallbackAttemptMs: 15_000,
-      thinkingLevel: ThinkingLevel.HIGH, responseJsonSchema: subjectBriefJsonSchema, accepts,
+      thinkingLevel: ThinkingLevel.LOW, responseJsonSchema: subjectBriefJsonSchema, accepts,
     });
   } catch (error) {
     if (content.pdfs.length && /400|INVALID_ARGUMENT|invalid pdf/i.test(error instanceof Error ? error.message : "")) throw new Error("UNREADABLE_DOCUMENT");
