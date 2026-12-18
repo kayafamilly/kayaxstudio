@@ -88,6 +88,8 @@ Pour essayer la rédaction Gemini en développement privé, définir `KAYAX_VOIC
 
 Le design « Prisme » du Store vit dans `kx-ui` : les jetons de couleur clairs et sombres (`tokens.css`), les composants accessibles construits sur React Aria et Radix, les effets (Motion, GSAP, Paper Shaders) et la scène 3D du logo (Three.js et React Three Fiber). Les titres utilisent Bricolage Grotesque, le texte Geist et les valeurs techniques Geist Mono. Chaque application reçoit une couverture générée à partir de sa couleur et de son pictogramme, sans image à produire. Le thème suit Windows par défaut et se règle dans Réglages, Apparence, avec les animations et le niveau d’effets. Les couvertures illustrées de `ui/assets/cover-*.webp` restent utilisées par le site.
 
+Chaque application a aussi une icône et une couverture générées avec Nano Banana via OpenRouter : `node scripts/brand-assets.mjs` lit `OPENROUTER_NANO_BANANA` dans le `.env` de la racine (ou `--env <chemin>`), ne génère que les visuels manquants, s’arrête au plafond `--max-cost` (3 USD par défaut) et consigne les prompts et les coûts dans `branding/apps/generation-log.json`. `--dry-run` affiche les prompts et l’estimation, `--only <id> --kind icon|cover --force` en refait un. Les couleurs et les sujets de chaque application sont dans `kx-ui/brand-apps.json`. Au premier lancement, le K se dessine et perd ses pixels ; le même K sert d’indicateur de chargement partout dans le Store.
+
 L’aperçu de TestMe utilise une [forme d’onde animée](ui/waveform.js) dessinée avec Canvas. Pendant l’entretien, l’indicateur de niveau réagit au signal réel du micro. Les transitions et la parallaxe tiennent compte du réglage système de réduction des animations.
 
 ## Parcours TestMe
