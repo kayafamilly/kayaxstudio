@@ -1,0 +1,83 @@
+/* kx-ui base: fonts, reset, typography scale and shared primitives styling. */
+@font-face {
+  font-family: "Geist";
+  src: url("../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2") format("woff2-variations");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist Mono";
+  src: url("../node_modules/@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2") format("woff2-variations");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("../node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-standard-normal.woff2") format("woff2-variations");
+  font-weight: 200 800;
+  font-stretch: 75% 100%;
+  font-display: swap;
+}
+
+/* Paper Shaders' own rules. The library also injects them as a <style> element whose hash is allowed by the Store CSP. */
+:where([data-paper-shader]) { isolation: isolate; position: relative; }
+:where([data-paper-shader]) > canvas { contain: strict; display: block; position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; border-radius: inherit; }
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body {
+  overflow: hidden;
+  background: var(--kx-canvas);
+  color: var(--kx-text);
+  font: 400 14px/22px var(--kx-font-text);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4, p, figure, dl, dd, ul, ol { margin: 0; }
+ul[role="list"], ol[role="list"] { padding: 0; list-style: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+img, svg, canvas { display: block; }
+svg { flex: none; }
+[hidden] { display: none !important; }
+::selection { background: color-mix(in oklch, var(--kx-cobalt) 35%, transparent); }
+:focus { outline: none; }
+:focus-visible, [data-focus-visible] {
+  outline: 2px solid var(--kx-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px color-mix(in oklch, var(--kx-focus) 22%, transparent);
+}
+h1:focus-visible, h2:focus-visible, [tabindex="-1"]:focus-visible { outline: none; box-shadow: none; }
+
+/* Typography scale */
+.kx-display-hero { font: 700 clamp(56px, 6.4vw, 88px)/0.98 var(--kx-font-display); font-stretch: 88%; letter-spacing: -.04em; text-wrap: balance; }
+.kx-display { font: 650 clamp(44px, 4.8vw, 64px)/1 var(--kx-font-display); letter-spacing: -.035em; text-wrap: balance; }
+.kx-h1 { font: 650 clamp(32px, 3vw, 40px)/1.1 var(--kx-font-display); letter-spacing: -.025em; text-wrap: balance; }
+.kx-h2 { font: 600 28px/34px var(--kx-font-display); letter-spacing: -.02em; text-wrap: balance; }
+.kx-h3 { font: 600 20px/28px var(--kx-font-display); letter-spacing: -.01em; }
+.kx-body-lg { font-size: 16px; line-height: 26px; text-wrap: pretty; }
+.kx-body-sm { font-size: 13px; line-height: 20px; }
+.kx-label { font: 600 12px/16px var(--kx-font-text); letter-spacing: .08em; text-transform: uppercase; }
+.kx-mono { font: 450 13px/20px var(--kx-font-mono); }
+.kx-muted { color: var(--kx-text-2); }
+.kx-subtle { color: var(--kx-text-3); }
+.kx-num { font-variant-numeric: tabular-nums; }
+.kx-gradient-text {
+  background: var(--kx-prisme);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.kx-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Scrollbars */
+* { scrollbar-width: thin; scrollbar-color: var(--kx-line-strong) transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after {
+  animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important;
+}

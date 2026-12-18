@@ -9,5 +9,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["renderer/**/*.ts", "renderer/**/*.tsx"]
+  "include": ["renderer/**/*.ts", "renderer/**/*.tsx", "kx-ui/**/*.ts", "kx-ui/**/*.tsx"]
 }

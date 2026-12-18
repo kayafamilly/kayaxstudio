@@ -1,0 +1,108 @@
+/* kayaXstudio « Prisme » design tokens.
+   Every colour is written once with light-dark(): the light value first, the dark value second.
+   html[data-theme] forces a scheme; otherwise the system (or Electron's nativeTheme) decides. */
+@property --kx-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 135deg;
+}
+
+:root {
+  color-scheme: light dark;
+
+  /* Brand: read from the K logo, top to bottom. */
+  --kx-mint-light: #b4f5a8;
+  --kx-mint: #19e6b0;
+  --kx-cyan: #12c6ee;
+  --kx-azure: #2a8cf5;
+  --kx-cobalt: #4c5cff;
+  --kx-indigo: #5b3cf0;
+  --kx-violet: #8e2df5;
+  --kx-prisme: linear-gradient(var(--kx-angle), var(--kx-mint) 0%, var(--kx-cyan) 30%, var(--kx-cobalt) 65%, var(--kx-violet) 100%);
+  --kx-prisme-soft: linear-gradient(135deg, color-mix(in oklch, var(--kx-mint) 22%, transparent), color-mix(in oklch, var(--kx-cobalt) 18%, transparent) 55%, color-mix(in oklch, var(--kx-violet) 22%, transparent));
+
+  /* Surfaces */
+  --kx-canvas: light-dark(#f7f5f0, #08090f);
+  --kx-sidebar: light-dark(#efece5, #0c0e16);
+  --kx-surface-1: light-dark(#ffffff, #11131d);
+  --kx-surface-2: light-dark(#fbfaf7, #171a27);
+  --kx-surface-3: light-dark(#f1efea, #1e2232);
+  --kx-overlay: light-dark(rgb(255 255 255 / .9), rgb(26 30 46 / .88));
+  --kx-scrim: light-dark(rgb(13 14 18 / .28), rgb(3 4 8 / .62));
+  --kx-line: light-dark(rgb(13 14 18 / .08), rgb(255 255 255 / .07));
+  --kx-line-strong: light-dark(rgb(13 14 18 / .14), rgb(255 255 255 / .12));
+  --kx-highlight: light-dark(rgb(255 255 255 / .9), rgb(255 255 255 / .06));
+
+  /* Text */
+  --kx-text: light-dark(#0d0e12, #f2f4fa);
+  --kx-text-2: light-dark(#4a4e5c, #aeb4c8);
+  --kx-text-3: light-dark(#6e7282, #858ca3);
+  --kx-text-disabled: light-dark(#a3a6b0, #565c70);
+
+  /* Actions */
+  --kx-primary: var(--kx-cobalt);
+  --kx-primary-hover: light-dark(#3e4df0, #5d6bff);
+  --kx-primary-pressed: light-dark(#3442d6, #4352f0);
+  --kx-on-primary: #ffffff;
+  --kx-primary-soft: light-dark(rgb(76 92 255 / .09), rgb(76 92 255 / .16));
+  --kx-primary-text: light-dark(#3442d6, #9aa3ff);
+  --kx-focus: light-dark(#4c5cff, #8f99ff);
+
+  /* Semantic */
+  --kx-success: light-dark(#12a574, #3de3a6);
+  --kx-warning: light-dark(#b76e00, #ffb547);
+  --kx-danger: light-dark(#d6333b, #ff6b72);
+  --kx-info: light-dark(#0a87b5, #33c8f0);
+  --kx-success-soft: light-dark(rgb(18 165 116 / .09), rgb(61 227 166 / .12));
+  --kx-warning-soft: light-dark(rgb(245 165 36 / .12), rgb(255 181 71 / .12));
+  --kx-danger-soft: light-dark(rgb(214 51 59 / .08), rgb(255 107 114 / .12));
+  --kx-info-soft: light-dark(rgb(10 135 181 / .08), rgb(51 200 240 / .12));
+
+  /* Default accent (overridden per agent with data-agent) */
+  --kx-accent-1: var(--kx-mint);
+  --kx-accent-2: var(--kx-cobalt);
+  --kx-accent-ink: var(--kx-primary-text);
+
+  /* Typography */
+  --kx-font-display: "Bricolage Grotesque", "Geist", "Segoe UI", system-ui, sans-serif;
+  --kx-font-text: "Geist", "Segoe UI", system-ui, sans-serif;
+  --kx-font-mono: "Geist Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+
+  /* Spacing (4 px grid) */
+  --kx-space-1: 4px; --kx-space-2: 8px; --kx-space-3: 12px; --kx-space-4: 16px; --kx-space-5: 20px;
+  --kx-space-6: 24px; --kx-space-8: 32px; --kx-space-10: 40px; --kx-space-12: 48px; --kx-space-16: 64px;
+
+  /* Radii */
+  --kx-radius-xs: 6px; --kx-radius-sm: 8px; --kx-radius-md: 12px; --kx-radius-lg: 16px; --kx-radius-xl: 24px; --kx-radius-full: 999px;
+
+  /* Elevation: light-dark() only takes colours, so shadows share theme-aware colours. */
+  --kx-shadow-ink: light-dark(rgb(13 14 18 / .07), rgb(0 0 0 / .42));
+  --kx-shadow-ink-strong: light-dark(rgb(13 14 18 / .12), rgb(0 0 0 / .6));
+  --kx-shadow-1: 0 1px 2px var(--kx-shadow-ink), inset 0 1px 0 var(--kx-highlight);
+  --kx-shadow-2: 0 4px 12px var(--kx-shadow-ink), 0 14px 36px var(--kx-shadow-ink), inset 0 1px 0 var(--kx-highlight);
+  --kx-shadow-3: 0 8px 24px var(--kx-shadow-ink-strong), 0 24px 48px var(--kx-shadow-ink);
+  --kx-shadow-4: 0 24px 64px var(--kx-shadow-ink-strong), 0 2px 6px var(--kx-shadow-ink);
+  --kx-glow: 0 12px 40px color-mix(in oklch, var(--kx-accent-2) 26%, transparent);
+
+  /* Motion (mirrors kx-ui/motion.ts) */
+  --kx-duration-instant: 90ms;
+  --kx-duration-fast: 160ms;
+  --kx-duration-base: 240ms;
+  --kx-duration-slow: 360ms;
+  --kx-ease-out: cubic-bezier(.22, 1, .36, 1);
+  --kx-ease-in: cubic-bezier(.4, 0, 1, 1);
+  --kx-ease-in-out: cubic-bezier(.65, 0, .35, 1);
+
+  /* Layout */
+  --kx-titlebar: 48px;
+  --kx-sidebar-width: 248px;
+}
+
+html[data-theme="light"] { color-scheme: light; }
+html[data-theme="dark"] { color-scheme: dark; }
+
+/* Agent identities: a two-tone gradient each, far from each other and from the brand. */
+[data-agent="vibetest"] { --kx-accent-1: #ffc24b; --kx-accent-2: #ff8a3d; --kx-accent-ink: light-dark(#a65300, #ffc978); }
+[data-agent="voiceme"] { --kx-accent-1: #ff8ad8; --kx-accent-2: #9d5cff; --kx-accent-ink: light-dark(#9b2c8f, #ffa8e2); }
+[data-agent="vibepdf"] { --kx-accent-1: #2ee6a6; --kx-accent-2: #12c6ee; --kx-accent-ink: light-dark(#00806a, #6ff0c4); }
+[data-agent="oneforallvideo"] { --kx-accent-1: #ff7a59; --kx-accent-2: #ff3d6e; --kx-accent-ink: light-dark(#c02148, #ff9aa8); }

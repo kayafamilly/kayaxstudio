@@ -1,5 +1,6 @@
-import { Button } from "@astryxdesign/core/Button";
-import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
+import { ArrowRight, Download } from "lucide-react";
+import { Button, Dialog } from "../kx-ui/components";
+import { AgentEmblem } from "../kx-ui/fx/identity";
 import type { AppUpdate, Locale } from "./catalog";
 
 export const updateCopy = {
@@ -25,21 +26,21 @@ export function UpdateDialog({ update, locale, onUpdate, onLater, onClose }: {
 }) {
   const copy = updateCopy[locale];
   const name = update ? update.name?.[locale] || update.id : "";
-  return <Dialog isOpen={Boolean(update)} onOpenChange={(open) => { if (!open) onClose(); }} width={460}>
-    {update && <><DialogHeader title={copy.title(name)} />
-      <div className="confirm-copy update-copy" data-required={update.required || undefined}>
-        <p>{update.required ? copy.required(name) : copy.optional}</p>
-        <dl className="update-versions">
-          <div><dt>{copy.installed}</dt><dd>v{update.installed}</dd></div>
-          <div><dt>{copy.available}</dt><dd>v{update.version}</dd></div>
-        </dl>
-        {update.releaseNotes?.[locale] && <section className="update-notes" aria-label={copy.notes}>
-          <h3>{copy.notes}</h3><p>{update.releaseNotes[locale]}</p>
-        </section>}
-        <div className="card-actions">
-          {!update.required && <Button variant="secondary" label={copy.later} onClick={() => onLater(update)} />}
-          <Button variant="primary" label={copy.update} onClick={() => onUpdate(update)} />
-        </div>
-      </div></>}
+  return <Dialog isOpen={Boolean(update)} onClose={onClose} width={480} title={update ? copy.title(name) : undefined} dismissable={!update?.required}>
+    {update && <div className="confirm-copy update-copy" data-agent={update.id} data-required={update.required || undefined}>
+      <div className="confirm-lead"><AgentEmblem id={update.id} size={48} state="ready" /><p>{update.required ? copy.required(name) : copy.optional}</p></div>
+      <dl className="update-versions">
+        <div><dt>{copy.installed}</dt><dd className="kx-mono">v{update.installed}</dd></div>
+        <ArrowRight aria-hidden="true" className="update-arrow" />
+        <div data-new><dt>{copy.available}</dt><dd className="kx-mono">v{update.version}</dd></div>
+      </dl>
+      {update.releaseNotes?.[locale] && <section className="update-notes" aria-label={copy.notes}>
+        <h3>{copy.notes}</h3><p>{update.releaseNotes[locale]}</p>
+      </section>}
+      <div className="kx-dialog-actions">
+        {!update.required && <Button variant="secondary" onClick={() => onLater(update)}>{copy.later}</Button>}
+        <Button variant="primary" icon={<Download />} onClick={() => onUpdate(update)}>{copy.update}</Button>
+      </div>
+    </div>}
   </Dialog>;
 }

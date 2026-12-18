@@ -1,4 +1,8 @@
-import { Button } from "@astryxdesign/core/Button";
+import { useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { ArrowUpRight, ChevronDown, KeyRound, CirclePlay, Search } from "lucide-react";
+import { Button, Kbd } from "../kx-ui/components";
+import { spring } from "../kx-ui/motion";
 import type { Locale } from "./catalog";
 
 const copy = {
@@ -15,6 +19,8 @@ const copy = {
       ["Comment désinstaller une app ?", "Ouvrez « Mes applications », puis cliquez sur « Désinstaller ». Fermez l’app avant."],
       ["Une app ne s’ouvre pas", "Vérifiez votre connexion Internet, fermez l’app puis rouvrez-la. Si le problème continue, réinstallez-la depuis le Store."],
     ],
+    search: "Rechercher dans l’aide", noMatch: "Aucune question ne correspond.", shortcutsTitle: "Raccourcis clavier",
+    shortcuts: [["Ctrl K", "Rechercher une application"], ["Ctrl 1 … 4", "App Store, Mes applications, Réglages, Aide"], ["Ctrl ,", "Réglages"], ["F5", "Actualiser le catalogue"], ["Échap", "Revenir en arrière"]],
     moreTitle: "Besoin de plus d’aide ?", moreInfo: "Retrouvez les guides et le contact sur notre site.", more: "Ouvrir le site",
   },
   en: {
@@ -30,20 +36,37 @@ const copy = {
       ["How do I uninstall an app?", "Open “My apps”, then click “Uninstall”. Close the app first."],
       ["An app won’t open", "Check your internet connection, close the app and open it again. If it keeps failing, reinstall it from the Store."],
     ],
+    search: "Search help", noMatch: "No question matches.", shortcutsTitle: "Keyboard shortcuts",
+    shortcuts: [["Ctrl K", "Search for an app"], ["Ctrl 1 … 4", "App Store, My apps, Settings, Help"], ["Ctrl ,", "Settings"], ["F5", "Refresh the catalog"], ["Esc", "Go back"]],
     moreTitle: "Need more help?", moreInfo: "Find guides and contact details on our website.", more: "Open the website",
   },
 };
 
 export function Help({ locale, onTour, onKey, onSite }: { locale: Locale; onTour: () => void; onKey: () => void; onSite: () => void }) {
   const t = copy[locale];
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState<string>();
+  const normalize = (value: string) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase(locale);
+  const faq = t.faq.filter(([question, answer]) => normalize(question + " " + answer).includes(normalize(query.trim())));
   return <section className="settings help" aria-labelledby="page-title">
-    <div className="page-heading"><div><h1 id="page-title" tabIndex={-1}>{t.title}</h1><p>{t.lead}</p></div></div>
-    <div className="settings-rows">
-      <div className="settings-row"><div><h3>{t.tourTitle}</h3><p>{t.tourInfo}</p></div><Button size="sm" variant="primary" label={t.tour} onClick={onTour} /></div>
-      <div className="settings-row"><div><h3>{t.keyTitle}</h3><p>{t.keyInfo}</p></div><Button size="sm" variant="secondary" label={t.key} onClick={onKey} /></div>
+    <div className="page-heading"><div><h1 id="page-title" className="kx-h1" tabIndex={-1}>{t.title}</h1><p className="page-lead">{t.lead}</p></div></div>
+    <div className="help-cards">
+      <article className="help-card" data-tone="prisme"><CirclePlay /><div><h3>{t.tourTitle}</h3><p>{t.tourInfo}</p></div><Button size="sm" variant="prisme" onClick={onTour}>{t.tour}</Button></article>
+      <article className="help-card"><KeyRound /><div><h3>{t.keyTitle}</h3><p>{t.keyInfo}</p></div><Button size="sm" variant="secondary" onClick={onKey}>{t.key}</Button></article>
     </div>
-    <h2 className="settings-subtitle">{t.faqTitle}</h2>
-    <div className="faq">{t.faq.map(([question, answer]) => <details key={question}><summary>{question}</summary><p>{answer}</p></details>)}</div>
-    <div className="settings-row"><div><h3>{t.moreTitle}</h3><p>{t.moreInfo}</p></div><Button size="sm" variant="ghost" label={t.more} onClick={onSite} /></div>
+    <div className="help-faq-head"><h2 className="settings-subtitle kx-h3">{t.faqTitle}</h2>
+      <div className="search-wrap help-search"><Search aria-hidden="true" /><input type="search" className="kx-input search-input" aria-label={t.search} placeholder={t.search} value={query} onChange={(event) => setQuery(event.target.value)} /></div></div>
+    <div className="faq">{faq.map(([question, answer]) => {
+      const expanded = open === question;
+      return <div key={question} className="faq-item" data-open={expanded || undefined}>
+        <h3><button type="button" aria-expanded={expanded} onClick={() => setOpen(expanded ? undefined : question)}>
+          <span>{question}</span><ChevronDown aria-hidden="true" /></button></h3>
+        <AnimatePresence initial={false}>{expanded && <motion.div className="faq-answer" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }}
+          exit={{ height: 0, opacity: 0 }} transition={spring.smooth}><p>{answer}</p></motion.div>}</AnimatePresence>
+      </div>;
+    })}{!faq.length && <p className="kx-muted">{t.noMatch}</p>}</div>
+    <h2 className="settings-subtitle kx-h3">{t.shortcutsTitle}</h2>
+    <dl className="shortcuts-list">{t.shortcuts.map(([keys, label]) => <div key={keys}><dt><Kbd>{keys}</Kbd></dt><dd>{label}</dd></div>)}</dl>
+    <div className="settings-row"><div><h3>{t.moreTitle}</h3><p>{t.moreInfo}</p></div><Button size="sm" variant="ghost" iconAfter={<ArrowUpRight />} onClick={onSite}>{t.more}</Button></div>
   </section>;
 }

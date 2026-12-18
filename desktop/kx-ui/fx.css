@@ -1,0 +1,115 @@
+/* ---------- Emblems ---------- */
+.kx-emblem { position: relative; display: inline-grid; place-items: center; flex: none; }
+.kx-emblem svg { overflow: visible; }
+.kx-emblem-tile { opacity: .14; transition: opacity var(--kx-duration-base) var(--kx-ease-out); }
+.kx-emblem-edge { stroke-opacity: .45; stroke-width: 1; }
+.kx-emblem-glyph { transform-origin: 24px 24px; transition: transform var(--kx-duration-slow) var(--kx-ease-out); }
+:where(button, a, article, .kx-hover):hover > .kx-emblem .kx-emblem-glyph,
+:where(button, a, article, .kx-hover):hover .kx-cover-emblem .kx-emblem-glyph,
+.kx-emblem:hover .kx-emblem-glyph { transform: scale(1.08) rotate(-4deg); }
+:where(button, a, article, .kx-hover):hover > .kx-emblem .kx-emblem-tile,
+.kx-emblem:hover .kx-emblem-tile { opacity: .24; }
+.kx-emblem[data-state="sleep"] { filter: saturate(.55); opacity: .82; }
+.kx-emblem[data-state="ready"] .kx-emblem-tile { opacity: .24; }
+.kx-emblem-orbit {
+  position: absolute;
+  inset: -4px;
+  border-radius: 34%;
+  padding: 2px;
+  background: conic-gradient(from var(--kx-angle), transparent 0 55%, var(--kx-accent-1, var(--kx-mint)), var(--kx-accent-2, var(--kx-cobalt)));
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: kx-orbit 1.1s linear infinite;
+}
+@keyframes kx-orbit { from { --kx-angle: 0deg; } to { --kx-angle: 360deg; } }
+
+/* ---------- Generative covers ---------- */
+@property --kx-mesh-a { syntax: "<percentage>"; inherits: false; initial-value: 22%; }
+@property --kx-mesh-b { syntax: "<percentage>"; inherits: false; initial-value: 78%; }
+.kx-cover {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--kx-surface-3);
+}
+.kx-cover-mesh {
+  position: absolute;
+  inset: -20%;
+  z-index: -2;
+  background:
+    radial-gradient(42% 60% at var(--kx-mesh-a) 30%, color-mix(in oklch, var(--kx-accent-1) 62%, transparent), transparent 70%),
+    radial-gradient(46% 62% at var(--kx-mesh-b) 72%, color-mix(in oklch, var(--kx-accent-2) 58%, transparent), transparent 72%),
+    radial-gradient(60% 70% at 50% 110%, color-mix(in oklch, var(--kx-cobalt) 30%, transparent), transparent 70%);
+  filter: blur(8px) saturate(1.1);
+  opacity: .6;
+  transform: translate(var(--art-x, 0), var(--art-y, 0)) scale(1.04);
+  transition: --kx-mesh-a 900ms var(--kx-ease-out), --kx-mesh-b 900ms var(--kx-ease-out), transform 300ms var(--kx-ease-out), opacity 300ms;
+}
+:where(article, .kx-hover):hover .kx-cover-mesh, .kx-cover:hover .kx-cover-mesh { --kx-mesh-a: 38%; --kx-mesh-b: 60%; opacity: .78; }
+.kx-cover-grid {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(to right, color-mix(in oklch, var(--kx-text) 7%, transparent) 1px, transparent 1px) 0 0 / 18px 18px,
+    linear-gradient(to bottom, color-mix(in oklch, var(--kx-text) 7%, transparent) 1px, transparent 1px) 0 0 / 18px 18px;
+  mask: radial-gradient(70% 80% at 50% 50%, #000, transparent 75%);
+}
+.kx-cover-emblem { filter: drop-shadow(0 10px 24px color-mix(in oklch, var(--kx-accent-2) 40%, transparent)); transform: translate(calc(var(--art-x, 0px) * -.6), calc(var(--art-y, 0px) * -.6)); transition: transform 300ms var(--kx-ease-out); }
+.kx-cover-emblem .kx-emblem-tile { opacity: .22; }
+
+/* ---------- Ribbon (agent logos) ---------- */
+.kx-ribbon {
+  position: relative;
+  overflow: hidden;
+  padding: 10px 0;
+  mask: linear-gradient(to right, transparent, #000 9%, #000 91%, transparent);
+}
+.kx-ribbon-track { display: flex; gap: 14px; width: max-content; will-change: transform; }
+.kx-ribbon-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  height: 72px;
+  padding: 0 20px 0 10px;
+  border: 1px solid var(--kx-line);
+  border-radius: 20px;
+  background: color-mix(in oklch, var(--kx-surface-1) 72%, transparent);
+  color: var(--kx-text);
+  font: 600 15px/1 var(--kx-font-display);
+  letter-spacing: -.01em;
+  transition: border-color var(--kx-duration-base), background-color var(--kx-duration-base), transform var(--kx-duration-slow) var(--kx-ease-out), box-shadow var(--kx-duration-slow);
+}
+.kx-ribbon-item:hover, .kx-ribbon-item:focus-visible {
+  transform: translateY(-3px) scale(1.04);
+  border-color: color-mix(in oklch, var(--kx-accent-2) 45%, transparent);
+  background: color-mix(in oklch, var(--kx-accent-1) 10%, var(--kx-surface-1));
+  box-shadow: var(--kx-glow);
+}
+
+/* ---------- Bursts, splash, shaders, 3D ---------- */
+.kx-burst { position: fixed; inset: 0; z-index: 90; pointer-events: none; }
+.kx-burst span { position: absolute; border-radius: 2px; transform: translate(-50%, -50%); box-shadow: 0 0 12px currentColor; }
+.kx-char { display: inline-block; will-change: transform; }
+.kx-mesh { position: absolute; inset: 0; }
+.kx-prism-canvas { position: absolute !important; inset: 0; }
+
+.kx-splash {
+  --kx-splash-veil: 1;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: color-mix(in oklch, var(--kx-canvas) calc(var(--kx-splash-veil) * 100%), transparent);
+  cursor: pointer;
+}
+.kx-splash-grid { position: absolute; width: calc(9 * 18px); height: calc(9 * 18px); left: calc(50% - 63px); top: calc(50% - 81px); }
+.kx-splash-pixel { position: absolute; width: 15px; height: 15px; border-radius: 4px; box-shadow: 0 0 18px color-mix(in oklch, currentColor 30%, transparent); }
+.kx-splash-logo { opacity: 0; filter: drop-shadow(0 18px 50px rgb(76 92 255 / .45)); }
+
+.kx-logo[data-animated] .kx-logo-pixels rect { animation: kx-pixel-float 4.8s var(--kx-ease-in-out) infinite; transform-box: fill-box; transform-origin: center; }
+.kx-logo[data-animated] .kx-logo-pixels rect:nth-child(2n) { animation-delay: -1.6s; animation-duration: 5.6s; }
+.kx-logo[data-animated] .kx-logo-pixels rect:nth-child(3n) { animation-delay: -3.1s; animation-duration: 6.2s; }
+@keyframes kx-pixel-float { 50% { transform: translate(1.5px, -2px) rotate(8deg); opacity: .7; } }

@@ -27,7 +27,7 @@
     "dist:release": "npm run dist -- --config.forceCodeSigning=true",
     "dist:linux": "npm run assets && npm run build:renderer && electron-builder --linux deb rpm --publish never",
     "dist:mac": "npm run assets && npm run build:renderer && electron-builder --mac dmg --publish never",
-    "test": "node --test tests/packages.test.mjs tests/app-updates.test.mjs tests/voiceme.test.mjs tests/desktop-update.test.mjs tests/download-manifest.test.mjs",
+    "test": "node --test tests/renderer-csp.test.mjs tests/packages.test.mjs tests/app-updates.test.mjs tests/voiceme.test.mjs tests/desktop-update.test.mjs tests/download-manifest.test.mjs",
     "test:windows": "npm run build:renderer && node tests/windows-smoke.mjs",
     "test:windows:local": "npm run build:renderer && node tests/testme-local-smoke.mjs",
     "test:app-update:windows": "npm run build:renderer && node tests/app-update-windows-smoke.mjs",
@@ -36,22 +36,33 @@
     "test:voiceme:windows": "npm run build:renderer && node tests/voiceme-windows-smoke.mjs"
   },
   "devDependencies": {
-    "@astryxdesign/cli": "0.7.17",
-    "@astryxdesign/core": "0.7.17",
-    "@astryxdesign/theme-neutral": "0.7.17",
-    "@fontsource-variable/geist": "5.3.0",
-    "@fontsource/barlow-condensed": "5.3.0",
-    "@stylexjs/stylex": "0.19.2",
+    "@fontsource-variable/bricolage-grotesque": "5.3.2",
+    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource-variable/geist-mono": "5.3.1",
+    "@gsap/react": "2.1.2",
+    "@paper-design/shaders-react": "0.0.84",
+    "@react-three/drei": "10.7.9",
+    "@react-three/fiber": "9.8.2",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
+    "@types/three": "0.187.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "cmdk": "1.1.1",
     "electron": "44.11.5",
     "electron-builder": "26.18.0",
     "esbuild": "0.28.2",
+    "gsap": "3.15.1",
+    "lucide-react": "1.94.0",
+    "motion": "15.0.3",
     "playwright-core": "1.65.1",
+    "radix-ui": "1.9.1",
     "react": "19.3.1",
+    "react-aria-components": "1.23.0",
     "react-dom": "19.3.1",
     "sharp": "0.35.4",
-    "typescript": "5.9.3"
+    "three": "0.187.0",
+    "typescript": "5.9.3",
+    "vite": "8.4.4"
   },
   "build": {
     "appId": "com.kayaxstudio.desktop",
@@ -109,11 +120,35 @@
     },
     "deb": {
       "compression": "gz",
-      "depends": ["libgtk-3-0", "libnotify4", "libnss3", "libxss1", "libxtst6", "xdg-utils", "libatspi2.0-0", "libuuid1", "libsecret-1-0", "libasound2t64 | libasound2", "libgbm1"]
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0",
+        "libasound2t64 | libasound2",
+        "libgbm1"
+      ]
     },
     "rpm": {
       "compression": "gzip",
-      "depends": ["gtk3", "libnotify", "nss", "libXScrnSaver", "(libXtst or libXtst6)", "xdg-utils", "at-spi2-core", "(libuuid or libuuid1)", "alsa-lib", "cups-libs", "mesa-libgbm"]
+      "depends": [
+        "gtk3",
+        "libnotify",
+        "nss",
+        "libXScrnSaver",
+        "(libXtst or libXtst6)",
+        "xdg-utils",
+        "at-spi2-core",
+        "(libuuid or libuuid1)",
+        "alsa-lib",
+        "cups-libs",
+        "mesa-libgbm"
+      ]
     },
     "nsis": {
       "oneClick": false,
