@@ -55,7 +55,7 @@ export function mountWaveform(canvas) {
   function update() {
     cancelAnimationFrame(frame);
     if (!visible || document.hidden || !width || !height) return;
-    if (reducedMotion.matches) draw(0);
+    if (reducedMotion.matches || document.documentElement.dataset.motion === "reduced") draw(0);
     else frame = requestAnimationFrame(animate);
   }
 
@@ -72,8 +72,11 @@ export function mountWaveform(canvas) {
   const intersection = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; update(); });
   intersection.observe(canvas);
   reducedMotion.addEventListener("change", update);
+  const preference = new MutationObserver(update);
+  preference.observe(document.documentElement, { attributes: true, attributeFilter: ["data-motion"] });
   document.addEventListener("visibilitychange", update);
   return () => {
+    preference.disconnect();
     cancelAnimationFrame(frame);
     observer.disconnect();
     intersection.disconnect();

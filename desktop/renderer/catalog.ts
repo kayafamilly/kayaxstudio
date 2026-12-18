@@ -87,6 +87,7 @@ interface DesktopBridge {
   action(action: "openrouter", id: "budget", locale: Locale, monthly: number | null): Promise<PaidProvider>;
   action(action: "remove", id: string, locale: Locale, deleteVoice?: boolean): Promise<void>;
   action(action: "update-install"): Promise<"started" | "invalid" | "busy" | "unavailable">;
+  action(action: "theme", source: "system" | "light" | "dark"): Promise<void>;
   updateStatus(listener: (status: DesktopUpdate) => void): () => void;
   videoLaunchError(listener: (code: "VIDEO_RUNTIME_INVALID" | "VIDEO_START_FAILED") => void): () => void;
   progress(listener: (event: { id: string; value: number }) => void): () => void;

@@ -3,11 +3,12 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "Bundler",
+    "resolveJsonModule": true,
     "jsx": "react-jsx",
     "strict": true,
     "allowJs": true,
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["renderer/**/*.ts", "renderer/**/*.tsx"]
+  "include": ["renderer/**/*.ts", "renderer/**/*.tsx", "kx-ui/**/*.ts", "kx-ui/**/*.tsx"]
 }

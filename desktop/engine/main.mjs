@@ -1,8 +1,9 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, session, shell } from "electron";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { atomicWrite, packageFileType, idPattern, PackageStore } from "./packages.mjs";
+import { paperShaderStyle } from "./csp.mjs";
 import { supportsDesktopApp } from "./catalog.mjs";
 import { createDesktopUpdater } from "./desktop-update.mjs";
 import { createUpdatePrompts, openDecision, updateState } from "./app-updates.mjs";
@@ -56,6 +57,34 @@ function rememberStoreLocale(locale) {
   if ((locale !== "fr" && locale !== "en") || locale === storeLocale) return;
   storeLocale = locale;
   void atomicWrite(storeLocaleFile(), locale).catch(() => {});
+}
+// The Store's « Prisme » theme: the renderer picks system, light or dark and the window chrome follows.
+const themeSources = new Set(["system", "light", "dark"]);
+const storeThemeFile = () => join(app.getPath("userData"), "store-theme.txt");
+const titleBarHeight = 48;
+function storeChrome() {
+  return nativeTheme.shouldUseDarkColors
+    ? { background: "#08090f", overlay: "#08090f", symbol: "#f2f4fa" }
+    : { background: "#f7f5f0", overlay: "#f7f5f0", symbol: "#0d0e12" };
+}
+function paintStoreChrome() {
+  if (!storeWindow || storeWindow.isDestroyed()) return;
+  const chrome = storeChrome();
+  storeWindow.setBackgroundColor(chrome.background);
+  if (!macOS) storeWindow.setTitleBarOverlay({ color: chrome.overlay, symbolColor: chrome.symbol, height: titleBarHeight });
+}
+function setStoreTheme(source) {
+  if (!themeSources.has(source)) return;
+  if (nativeTheme.themeSource !== source) {
+    nativeTheme.themeSource = source;
+    void atomicWrite(storeThemeFile(), source).catch(() => {});
+  }
+  paintStoreChrome();
+}
+async function restoreStoreTheme() {
+  const saved = await readFile(storeThemeFile(), "utf8").catch(() => "");
+  if (themeSources.has(saved)) nativeTheme.themeSource = saved;
+  nativeTheme.on("updated", paintStoreChrome);
 }
 async function savedStoreLocale() {
   if (storeLocale) return storeLocale;
@@ -194,12 +223,13 @@ function makeWindow(options, preferences, show = true) {
   });
 }
 
-function localResponse(name, contents, network = [], pdf = false) {
+// `styles` adds hashed style blocks to style-src: only the Store passes one (Paper Shaders), packages never do.
+function localResponse(name, contents, network = [], pdf = false, styles = "") {
   const connect = ["'self'", ...network, ...network.map((origin) => origin.replace("https:", "wss:"))].join(" ");
   return new Response(contents, {
     headers: {
       "Content-Type": packageFileType(name, pdf) || "application/octet-stream",
-      "Content-Security-Policy": `default-src 'none'; script-src 'self'${pdf ? " 'wasm-unsafe-eval'" : ""}; style-src 'self'; ${pdf ? "style-src-attr 'unsafe-inline'; " : ""}img-src 'self' data:${pdf ? ' blob:' : ''}; font-src 'self'; media-src 'self' blob:; worker-src 'self'${pdf ? ' blob:' : ''}; connect-src ${connect}; base-uri 'none'; frame-src 'none'; form-action 'none'; object-src 'none'`,
+      "Content-Security-Policy": `default-src 'none'; script-src 'self'${pdf ? " 'wasm-unsafe-eval'" : ""}; style-src 'self'${styles ? ` ${styles}` : ""}; ${pdf ? "style-src-attr 'unsafe-inline'; " : ""}img-src 'self' data:${pdf ? ' blob:' : ''}; font-src 'self'; media-src 'self' blob:; worker-src 'self'${pdf ? ' blob:' : ''}; connect-src ${connect}; base-uri 'none'; frame-src 'none'; form-action 'none'; object-src 'none'`,
       "X-Content-Type-Options": "nosniff",
     },
   });
@@ -359,7 +389,7 @@ function registerShell() {
     const url = new URL(request.url);
     const name = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
     if (url.hostname !== "store" || request.method !== "GET" || !/^(?:assets\/)?[a-z0-9.-]+$/.test(name)) return new Response(null, { status: 404 });
-    try { return localResponse(name, await readFile(join(root, "ui", name))); }
+    try { return localResponse(name, await readFile(join(root, "ui", name)), [], false, paperShaderStyle); }
     catch { return new Response(null, { status: 404 }); }
   });
 }
@@ -372,7 +402,8 @@ function showStore() {
   }
   storeWindow = makeWindow({
     title: preview ? `kayaXstudio Desktop — Aperçu ${app.getVersion()}` : "kayaXstudio Desktop",
-    ...(macOS ? {} : { titleBarStyle: "hidden", titleBarOverlay: { color: "#151620", symbolColor: "#f1f0f5", height: 34 } }),
+    backgroundColor: storeChrome().background,
+    ...(macOS ? {} : { titleBarStyle: "hidden", titleBarOverlay: { color: storeChrome().overlay, symbolColor: storeChrome().symbol, height: titleBarHeight } }),
   }, { preload, additionalArguments: ["--kayax-context=store"] }, false);
   protect(storeWindow, (url) => url.startsWith(storeOrigin + "/"));
   if (preview) storeWindow.on("page-title-updated", (event) => event.preventDefault());
@@ -749,6 +780,7 @@ function registerCommands() {
   ipcMain.handle("store:action", async (event, action, id, locale, deleteVoice = false) => {
     if (event.sender !== storeWindow?.webContents || event.senderFrame?.parent || !event.senderFrame?.url.startsWith(storeOrigin + "/")) throw new Error("FORBIDDEN");
     rememberStoreLocale(locale);
+    if (action === "theme") return setStoreTheme(id);
     if (action === "update-status") return updater?.status() ?? { status: "idle" };
     if (action === "update-install") return updater?.install() ?? "unavailable";
     if (updater?.status().status === "installing") throw new Error("APP_BUSY");
@@ -955,6 +987,7 @@ else {
     }
     registerShell();
     registerCommands();
+    await restoreStoreTheme();
     showStore();
     await openFromArguments(process.argv);
   });

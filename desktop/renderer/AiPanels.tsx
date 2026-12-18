@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Button } from "@astryxdesign/core/Button";
-import { ProgressBar } from "@astryxdesign/core/ProgressBar";
-import { TextInput } from "@astryxdesign/core/TextInput";
+import { Cpu, Gauge, KeyRound, Sparkles } from "lucide-react";
+import { Input, Label, TextField } from "react-aria-components";
+import { Badge, Button, ProgressBar } from "../kx-ui/components";
+import { CountUp } from "../kx-ui/fx/motion-fx";
+import { KLoader } from "../kx-ui/fx/KMark";
 import type { AiKind, GoogleUsage, Locale, PaidProvider } from "./catalog";
 
 const { kaya } = window;
@@ -98,26 +100,26 @@ export function ProvidersPanel({ locale, usage, reloadUsage, provider, setProvid
     finally { setBusy(false); }
   }
 
-  const google = usage === undefined ? <p>…</p> : !usage ? <><p>{t.unknown}</p><Button size="sm" variant="secondary" label={t.retry} onClick={reloadUsage} /></>
-    : !usage.signedIn ? <><p>{t.signedOut}</p><Button size="sm" variant="primary" label={t.signIn} onClick={onAccount} /></>
+  const google = usage === undefined ? <KLoader size={28} className="panel-loader" /> : !usage ? <><p>{t.unknown}</p><Button size="sm" variant="secondary" onClick={reloadUsage}>{t.retry}</Button></>
+    : !usage.signedIn ? <><p>{t.signedOut}</p><Button size="sm" variant="primary" onClick={onAccount}>{t.signIn}</Button></>
     : <><p>{usage.google.keyHint ? t.keyOn(usage.google.keyHint) : t.keyOff}</p>
-      <Button size="sm" variant={usage.google.keyHint ? "secondary" : "primary"} label={usage.google.keyHint ? t.changeKey : t.addKey} onClick={onKey} /></>;
+      <Button size="sm" variant={usage.google.keyHint ? "secondary" : "primary"} onClick={onKey}>{usage.google.keyHint ? t.changeKey : t.addKey}</Button></>;
 
   return <>
     <article className="provider-card">
-      <header><h3>{t.googleTitle}</h3><span className="ai-badge" data-kind="free">{t.googleKind}</span></header>
+      <header><span className="provider-mark" data-kind="free"><KeyRound /></span><h3>{t.googleTitle}</h3><Badge tone="success" className="ai-badge"><Sparkles />{t.googleKind}</Badge></header>
       <p>{t.googleInfo}</p>
       <div className="provider-state">{google}</div>
     </article>
     <article className="provider-card">
-      <header><h3>{t.paidTitle} <small>{t.paidName}</small></h3><span className="ai-badge" data-kind="usage">{t.paidKind}</span></header>
+      <header><span className="provider-mark" data-kind="usage"><Gauge /></span><h3>{t.paidTitle} <small>{t.paidName}</small></h3><Badge tone="warning" className="ai-badge"><Gauge />{t.paidKind}</Badge></header>
       <p>{t.paidInfo}</p>
       {provider?.connected ? <div className="provider-state"><p>{t.paidOn(provider.hint ?? "")}</p>
-        <Button size="sm" variant="ghost" label={t.remove} onClick={() => void kaya.action("openrouter", "remove").then(setProvider).catch(() => {})} /></div>
+        <Button size="sm" variant="ghost" onClick={() => void kaya.action("openrouter", "remove").then(setProvider).catch(() => {})}>{t.remove}</Button></div>
       : <form className="provider-form" onSubmit={save}>
-        <TextInput type="password" label={t.paidKey} placeholder={t.paidPlaceholder} value={key} onChange={setKey} />
-        <div className="card-actions"><Button type="submit" size="sm" variant="secondary" label={busy ? t.saving : t.save} isDisabled={busy || key.trim().length < 20} />
-          <Button size="sm" variant="ghost" label={t.create} onClick={onProviderSite} /></div>
+        <TextField className="kx-field" value={key} onChange={setKey}><Label>{t.paidKey}</Label><Input className="kx-input" type="password" placeholder={t.paidPlaceholder} autoComplete="off" spellCheck={false} /></TextField>
+        <div className="card-actions"><Button type="submit" size="sm" variant="primary" disabled={busy || key.trim().length < 20}>{busy ? t.saving : t.save}</Button>
+          <Button size="sm" variant="ghost" onClick={onProviderSite}>{t.create}</Button></div>
         {error && <p role="alert" className="form-error">{error}</p>}
       </form>}
     </article>
@@ -137,11 +139,11 @@ export function UsagePanel({ locale, usage, reloadUsage, provider, setProvider }
 
   return <>
     <article className="provider-card">
-      <header><h3>{t.usageGoogle}</h3><span className="ai-badge" data-kind="free">{t.googleKind}</span></header>
-      {usage === undefined ? <p>…</p> : !usage || !usage.signedIn ? <><p>{usage ? t.signedOut : t.unknown}</p>{!usage && <Button size="sm" variant="secondary" label={t.retry} onClick={reloadUsage} />}</> : <>
+      <header><span className="provider-mark" data-kind="free"><Sparkles /></span><h3>{t.usageGoogle}</h3><Badge tone="success" className="ai-badge"><Sparkles />{t.googleKind}</Badge></header>
+      {usage === undefined ? <KLoader size={28} className="panel-loader" /> : !usage || !usage.signedIn ? <><p>{usage ? t.signedOut : t.unknown}</p>{!usage && <Button size="sm" variant="secondary" onClick={reloadUsage}>{t.retry}</Button>}</> : <>
         <div className="meters">
-          <div><span>{t.month}</span><strong>{t.requests(usage.google.month)}</strong></div>
-          <div><span>{t.today}</span><strong>{t.requests(usage.google.today)}</strong></div>
+          <div><span>{t.month}</span><strong><CountUp value={usage.google.month} format={(n) => t.requests(Math.round(n))} /></strong></div>
+          <div><span>{t.today}</span><strong><CountUp value={usage.google.today} format={(n) => t.requests(Math.round(n))} /></strong></div>
         </div>
         <ul className="usage-apps">{Object.entries(usage.google.byApp).filter(([, count]) => count > 0).map(([app, count]) =>
           <li key={app}><span>{appNames[app] ?? app}</span><span>{t.requests(count)}</span></li>)}</ul>
@@ -149,23 +151,23 @@ export function UsagePanel({ locale, usage, reloadUsage, provider, setProvider }
       </>}
     </article>
     <article className="provider-card">
-      <header><h3>{t.usagePaid} <small>{t.paidName}</small></h3><span className="ai-badge" data-kind="usage">{t.paidKind}</span></header>
+      <header><span className="provider-mark" data-kind="usage"><Cpu /></span><h3>{t.usagePaid} <small>{t.paidName}</small></h3><Badge tone="warning" className="ai-badge"><Gauge />{t.paidKind}</Badge></header>
       {!provider?.connected ? <p>{t.notConnected}</p> : <>
         {provider.error ? <p role="alert">{t.errors[provider.error] ?? t.errors.PROVIDER_UNAVAILABLE}</p> : <div className="meters">
           <div><span>{t.month}</span><strong>{dollars(provider.usageMonthly)}</strong></div>
           <div><span>{t.today}</span><strong>{dollars(provider.usageDaily)}</strong></div>
         </div>}
         {provider.limit != null && <p>{t.keyLimit(dollars(provider.limit), dollars(provider.limitRemaining))}</p>}
-        {percent !== null && <ProgressBar label={t.meterLabel} value={Math.min(percent, 100)} max={100} />}
+        {percent !== null && <ProgressBar label={t.meterLabel} value={Math.min(percent, 100)} tone={percent >= 100 ? "danger" : percent >= 80 ? "warning" : "prisme"} />}
         {alert && <p role="status" className="budget-alert" data-level={percent! >= 100 ? "full" : percent! >= 80 ? "high" : "half"}>{alert}</p>}
         <form className="provider-form" onSubmit={(event) => {
           event.preventDefault();
           const value = budget.trim() ? Number(budget.replace(",", ".")) : null;
           void kaya.action("openrouter", "budget", locale, value).then(setProvider).catch(() => {});
         }}>
-          <TextInput type="text" inputMode="decimal" label={`${t.budget} ($)`} value={budget} onChange={setBudget} />
+          <TextField className="kx-field" value={budget} onChange={setBudget}><Label>{`${t.budget} ($)`}</Label><Input className="kx-input" inputMode="decimal" data-mono /></TextField>
           <p className="settings-note">{t.budgetHelp}</p>
-          <Button type="submit" size="sm" variant="secondary" label={t.budgetSave} />
+          <Button type="submit" size="sm" variant="secondary">{t.budgetSave}</Button>
         </form>
       </>}
     </article>

@@ -1,0 +1,58 @@
+{
+  "vibetest": {
+    "icon": "assets/app-vibetest-icon.webp",
+    "cover": "assets/app-vibetest-cover.webp"
+  },
+  "voiceme": {
+    "icon": "assets/app-voiceme-icon.webp",
+    "cover": "assets/app-voiceme-cover.webp"
+  },
+  "vibepdf": {
+    "icon": "assets/app-vibepdf-icon.webp",
+    "cover": "assets/app-vibepdf-cover.webp"
+  },
+  "oneforallvideo": {
+    "icon": "assets/app-oneforallvideo-icon.webp",
+    "cover": "assets/app-oneforallvideo-cover.webp"
+  },
+  "nomadrent": {
+    "icon": "assets/app-nomadrent-icon.webp",
+    "cover": "assets/app-nomadrent-cover.webp"
+  },
+  "shadow": {
+    "icon": "assets/app-shadow-icon.webp",
+    "cover": "assets/app-shadow-cover.webp"
+  },
+  "potentialai": {
+    "icon": "assets/app-potentialai-icon.webp",
+    "cover": "assets/app-potentialai-cover.webp"
+  },
+  "vocalia": {
+    "icon": "assets/app-vocalia-icon.webp",
+    "cover": "assets/app-vocalia-cover.webp"
+  },
+  "vibemobilestudio": {
+    "icon": "assets/app-vibemobilestudio-icon.webp",
+    "cover": "assets/app-vibemobilestudio-cover.webp"
+  },
+  "gmailvibe": {
+    "icon": "assets/app-gmailvibe-icon.webp",
+    "cover": "assets/app-gmailvibe-cover.webp"
+  },
+  "vibear": {
+    "icon": "assets/app-vibear-icon.webp",
+    "cover": "assets/app-vibear-cover.webp"
+  },
+  "vibedetector": {
+    "icon": "assets/app-vibedetector-icon.webp",
+    "cover": "assets/app-vibedetector-cover.webp"
+  },
+  "skydrop": {
+    "icon": "assets/app-skydrop-icon.webp",
+    "cover": "assets/app-skydrop-cover.webp"
+  },
+  "domyfinance": {
+    "icon": "assets/app-domyfinance-icon.webp",
+    "cover": "assets/app-domyfinance-cover.webp"
+  }
+}

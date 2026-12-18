@@ -1,32 +1,13 @@
-import { execFileSync } from "node:child_process";
-import { copyFile, mkdir, writeFile } from "node:fs/promises";
+import { copyFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { build } from "esbuild";
-import { slideRulesCss } from "../node_modules/@astryxdesign/core/dist/Layer/layerSlideRules.js";
+import { build } from "vite";
 
-const desktop = fileURLToPath(new URL("../", import.meta.url));
-await mkdir(new URL("../.local/renderer-theme/", import.meta.url), { recursive: true });
-execFileSync(process.execPath, [
-  "node_modules/@astryxdesign/cli/clients/cli/bin/astryx.mjs", "theme", "build",
-  "renderer/theme.ts", "--out", ".local/renderer-theme/kaya.css",
-], { cwd: desktop, stdio: "inherit" });
-// Astryx normally injects these static anchor-position rules on first use.
-// Compile them with the shell CSS so the Electron protocol can retain style-src 'self'.
-await writeFile(new URL("../.local/renderer-theme/layers.css", import.meta.url), slideRulesCss());
-await copyFile(new URL("../node_modules/@fontsource/barlow-condensed/LICENSE", import.meta.url),
-  new URL("../ui/assets/renderer-barlow-license.txt", import.meta.url));
+// The Store renderer (React + kx-ui) is bundled by Vite into ui/renderer.js, ui/renderer.css
+// and ui/assets/renderer-*. Heavy effects (Three.js, Paper Shaders) are split into lazy chunks.
+await build({ configFile: fileURLToPath(new URL("../vite.config.mjs", import.meta.url)), logLevel: "warn" });
 
-await build({
-  absWorkingDir: desktop,
-  entryPoints: { renderer: "renderer/index.tsx" },
-  outdir: "ui",
-  bundle: true,
-  minify: true,
-  format: "esm",
-  platform: "browser",
-  target: "es2022",
-  jsx: "automatic",
-  loader: { ".woff2": "file" },
-  assetNames: "assets/renderer-[name]",
-  define: { "process.env.NODE_ENV": '"production"' },
-});
+// The bundled variable fonts are under the SIL Open Font License, which travels with them.
+for (const font of ["geist", "geist-mono", "bricolage-grotesque"]) {
+  await copyFile(new URL(`../node_modules/@fontsource-variable/${font}/LICENSE`, import.meta.url),
+    new URL(`../ui/assets/renderer-${font}-license.txt`, import.meta.url));
+}

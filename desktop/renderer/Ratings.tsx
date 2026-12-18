@@ -1,5 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Button } from "@astryxdesign/core/Button";
+import { motion } from "motion/react";
+import { Button } from "../kx-ui/components";
+import { CountUp } from "../kx-ui/fx/motion-fx";
+import { KLoader } from "../kx-ui/fx/KMark";
+import { spring } from "../kx-ui/motion";
 import type { AppRatings, Locale, OwnRating, RatingSummary } from "./catalog";
 
 const { kaya } = window;
@@ -7,7 +11,7 @@ const appNames: Record<string, string> = { vibetest: "TestMe", vibepdf: "Anythin
 
 const copy = {
   fr: {
-    title: "Notes et avis", reviews: (n: number) => `${n} avis`, notEnough: "Pas encore assez d’avis pour une note moyenne.",
+    title: "Notes et avis", loading: "Chargement des avis…", reviews: (n: number) => `${n} avis`, notEnough: "Pas encore assez d’avis pour une note moyenne.",
     none: "Aucun avis pour l’instant. Soyez le premier !", yours: "Votre avis", stars: (n: number) => `${n} étoile${n > 1 ? "s" : ""} sur 5`,
     placeholder: "Qu’avez-vous aimé ? Qu’est-ce qui manque ? (facultatif)", publish: "Publier mon avis", update: "Modifier mon avis",
     published: "Merci ! Votre avis est publié.", signIn: "Connectez-vous pour donner votre avis.", signInButton: "Se connecter",
@@ -17,7 +21,7 @@ const copy = {
     ask: (name: string) => `Vous utilisez ${name} ? Donnez votre avis en 10 secondes.`, askButton: "Donner mon avis",
   },
   en: {
-    title: "Ratings and reviews", reviews: (n: number) => `${n} review${n > 1 ? "s" : ""}`, notEnough: "Not enough reviews yet for an average rating.",
+    title: "Ratings and reviews", loading: "Loading reviews…", reviews: (n: number) => `${n} review${n > 1 ? "s" : ""}`, notEnough: "Not enough reviews yet for an average rating.",
     none: "No reviews yet. Be the first!", yours: "Your review", stars: (n: number) => `${n} star${n > 1 ? "s" : ""} out of 5`,
     placeholder: "What did you like? What is missing? (optional)", publish: "Publish my review", update: "Update my review",
     published: "Thank you! Your review is published.", signIn: "Sign in to leave a review.", signInButton: "Sign in",
@@ -74,21 +78,29 @@ export function RatingsSection({ appId, locale, onSignIn, onChange }: { appId: s
   }
 
   if (data === null) return <section className="ratings"><h2>{t.title}</h2><p className="muted">{t.unavailable}</p></section>;
-  if (!data) return <section className="ratings"><h2>{t.title}</h2><p className="muted">…</p></section>;
+  if (data === undefined) return <section className="ratings"><h2>{t.title}</h2><KLoader size={36} className="panel-loader" label={t.loading} /></section>;
+  if (!data) return <section className="ratings"><h2>{t.title}</h2><p className="muted">{t.unavailable}</p></section>;
   const { summary } = data;
   return <section className="ratings" aria-labelledby="ratings-title">
     <div className="ratings-head">
       <h2 id="ratings-title">{t.title}</h2>
-      {summary.average !== null ? <div className="ratings-score"><b>{summary.average.toLocaleString(locale, { minimumFractionDigits: 1 })}</b><Stars value={summary.average} size="lg" /><span>{t.reviews(summary.count)}</span></div>
+      {summary.average !== null ? <div className="ratings-score"><b><CountUp value={summary.average} format={(n) => n.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} /></b><Stars value={summary.average} size="lg" /><span>{t.reviews(summary.count)}</span>
+        {summary.distribution?.length === 5 && <div className="rating-bars" aria-hidden="true">{[5, 4, 3, 2, 1].map((star) => {
+          const total = summary.distribution.reduce((sum, value) => sum + value, 0) || 1;
+          return <div key={star} className="rating-bar"><span>{star}</span><span className="rating-track"><motion.span className="rating-fill" initial={{ scaleX: 0 }}
+            whileInView={{ scaleX: summary.distribution[star - 1] / total }} viewport={{ once: true }} transition={{ ...spring.smooth, delay: (5 - star) * .05 }} /></span></div>;
+        })}</div>}</div>
         : <p className="muted">{summary.count ? `${t.reviews(summary.count)} · ${t.notEnough}` : t.none}</p>}
     </div>
     <form className="rating-form" onSubmit={publish}>
       <h3>{t.yours}</h3>
       <div className="star-picker" role="radiogroup" aria-label={t.yours}>{[1, 2, 3, 4, 5].map((value) =>
-        <button key={value} type="button" role="radio" aria-checked={stars === value} aria-label={t.stars(value)} data-on={stars >= value} onClick={() => setStars(value)}>★</button>)}</div>
-      <textarea value={text} maxLength={600} rows={3} placeholder={t.placeholder} onChange={(event) => setText(event.target.value)} aria-label={t.placeholder} />
-      <div className="card-actions"><Button type="submit" size="sm" variant="primary" label={data.mine ? t.update : t.publish} isDisabled={busy} />
-        {message?.signIn && <Button size="sm" variant="secondary" label={t.signInButton} onClick={onSignIn} />}</div>
+        <motion.button key={value} type="button" role="radio" aria-checked={stars === value} aria-label={t.stars(value)} data-on={stars >= value}
+          whileHover={{ scale: 1.18, rotate: -8 }} whileTap={{ scale: .9 }} animate={{ scale: stars >= value ? [1, 1.25, 1] : 1 }} transition={spring.bouncy}
+          onClick={() => setStars(value)}>★</motion.button>)}</div>
+      <textarea className="kx-textarea" value={text} maxLength={600} rows={3} placeholder={t.placeholder} onChange={(event) => setText(event.target.value)} aria-label={t.placeholder} />
+      <div className="card-actions"><Button type="submit" size="sm" variant="primary" disabled={busy}>{data.mine ? t.update : t.publish}</Button>
+        {message?.signIn && <Button size="sm" variant="secondary" onClick={onSignIn}>{t.signInButton}</Button>}</div>
       {message && <p role={message.error ? "alert" : "status"} className={message.error ? "form-error" : "muted"}>{message.text}</p>}
     </form>
     <ul className="review-list">{data.reviews.map((review) => <li key={review.id}>
@@ -109,7 +121,7 @@ export function OwnRatingsPanel({ locale, onSignIn }: { locale: Locale; onSignIn
     .catch((error) => setRatings(/SIGN_IN_REQUIRED/.test(String(error)) ? "signin" : null));
   useEffect(load, []);
   if (ratings === undefined) return <p className="muted">…</p>;
-  if (ratings === "signin") return <div className="provider-state"><p>{t.signIn}</p><Button size="sm" variant="primary" label={t.signInButton} onClick={onSignIn} /></div>;
+  if (ratings === "signin") return <div className="provider-state"><p>{t.signIn}</p><Button size="sm" variant="primary" onClick={onSignIn}>{t.signInButton}</Button></div>;
   if (ratings === null) return <p className="muted">{t.unavailable}</p>;
   if (!ratings.length) return <p className="muted">{t.mineEmpty}</p>;
   return <ul className="review-list">{ratings.map((rating) => <li key={rating.appId}>

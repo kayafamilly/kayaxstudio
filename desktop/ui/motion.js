@@ -1,11 +1,13 @@
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+// Windows' setting, or the Store's own "Animations: réduites" (html[data-motion="reduced"]).
+const reduced = () => reducedMotion.matches || document.documentElement.dataset.motion === "reduced";
 const ease = "cubic-bezier(.22, 1, .36, 1)";
 let activeTransition;
 let revision = 0;
 const effects = new Set();
 
 export function reveal(element, keyframes, duration) {
-  if (reducedMotion.matches || !element.animate) return;
+  if (reduced() || !element.animate) return;
   const effect = element.animate(keyframes, { duration, easing: ease });
   effects.add(effect);
   effect.finished.catch(() => {}).finally(() => effects.delete(effect));
@@ -15,7 +17,7 @@ export function reveal(element, keyframes, duration) {
 export function changeScene(element, apply, direction, duration = 390) {
   const current = ++revision;
   activeTransition?.skipTransition();
-  if (reducedMotion.matches || document.hidden) {
+  if (reduced() || document.hidden) {
     apply();
     return;
   }

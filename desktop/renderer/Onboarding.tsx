@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
-import { Button } from "@astryxdesign/core/Button";
-import { Dialog } from "@astryxdesign/core/Dialog";
+import { AnimatePresence, motion } from "motion/react";
+import { ArrowLeft, ArrowRight, Gauge, KeyRound, Rocket, Sparkles, Zap } from "lucide-react";
+import { Badge, Button, Dialog } from "../kx-ui/components";
+import { AgentEmblem, PrismeLogo } from "../kx-ui/fx/identity";
+import { CountUp, SplitTitle } from "../kx-ui/fx/motion-fx";
+import { spring } from "../kx-ui/motion";
 import type { Locale } from "./catalog";
 
 const seenKey = "kaya-onboarding-v1";
@@ -41,74 +45,101 @@ const copy = {
   },
 };
 
-const covers = ["testme", "vibepdf", "voiceme", "oneforallvideo"];
+const agents = ["vibetest", "vibepdf", "voiceme", "oneforallvideo"];
+const names: Record<string, string> = { vibetest: "TestMe", vibepdf: "AnythingFile", voiceme: "VoiceMe", oneforallvideo: "OneForAllVideo" };
+const enter = (index: number) => ({ initial: { opacity: 0, y: 22, scale: .9 }, animate: { opacity: 1, y: 0, scale: 1 }, transition: { ...spring.bouncy, delay: .12 + index * .08 } });
 
 function Illustration({ scene, locale }: { scene: Scene; locale: Locale }) {
   const t = copy[locale];
   if (scene === "welcome") return <div className="tour-art tour-welcome">
-    <img className="tour-logo" src="/assets/logo.svg" alt="" />
-    {covers.map((name, index) => <img key={name} className={`tour-orbit orbit-${index}`} src={`/assets/cover-${name}.webp`} alt="" />)}
+    <motion.div className="tour-logo" initial={{ scale: .4, opacity: 0, rotate: -20 }} animate={{ scale: 1, opacity: 1, rotate: 0 }} transition={spring.bouncy}><PrismeLogo size={132} animated /></motion.div>
+    <div className="tour-orbit">{agents.map((id, index) => <span key={id} className={`orbit-item orbit-${index}`}><AgentEmblem id={id} size={46} /></span>)}</div>
   </div>;
   if (scene === "apps") return <div className="tour-art tour-apps">
-    {covers.map((name, index) => <figure key={name} className={`tour-tile tile-${index}`}><img src={`/assets/cover-${name}.webp`} alt="" /></figure>)}
+    {agents.map((id, index) => <motion.figure key={id} className="tour-tile" data-agent={id} {...enter(index)}>
+      <AgentEmblem id={id} size={56} /><figcaption>{names[id]}</figcaption></motion.figure>)}
   </div>;
   if (scene === "power") return <div className="tour-art tour-power">
-    <div className="tour-box"><img src="/assets/cover-testme.webp" alt="" /><span>{t.app}</span></div>
-    <svg viewBox="0 0 200 40" className="tour-cable" aria-hidden="true"><path d="M4 20 C 60 0, 140 40, 196 20" /></svg>
-    <div className="tour-box tour-source"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></svg><span>{t.provider}</span></div>
+    <motion.div className="tour-box" {...enter(0)}><AgentEmblem id="vibetest" size={72} /><span>{t.app}</span></motion.div>
+    <svg viewBox="0 0 200 60" className="tour-cable" aria-hidden="true">
+      <defs><linearGradient id="tour-cable" x1="0" x2="1"><stop offset="0" stopColor="#ffc24b" /><stop offset=".5" stopColor="#4c5cff" /><stop offset="1" stopColor="#19e6b0" /></linearGradient></defs>
+      <motion.path d="M4 30 C 60 0, 140 60, 196 30" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: .9, ease: [.22, 1, .36, 1], delay: .2 }} />
+      <path className="tour-current" d="M4 30 C 60 0, 140 60, 196 30" />
+    </svg>
+    <motion.div className="tour-box tour-source" {...enter(1)}><span className="tour-icon"><Zap /></span><span>{t.provider}</span></motion.div>
   </div>;
   if (scene === "free") return <div className="tour-art tour-free">
-    <div className="tour-key"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="12" r="4" /><path d="M12 12h9m-3 0v3m-3-3v2" /></svg></div>
-    <span className="tour-badge" data-kind="free">{t.free}</span>
-    <span className="tour-price">0 €</span>
+    <motion.span className="tour-icon big" {...enter(0)}><KeyRound /></motion.span>
+    <motion.div {...enter(1)}><Badge tone="success"><Sparkles />{t.free}</Badge></motion.div>
+    <motion.span className="tour-price" {...enter(2)}><CountUp value={0} format={() => locale === "fr" ? "0 €" : "€0"} /></motion.span>
   </div>;
   if (scene === "meter") return <div className="tour-art tour-meter">
-    <svg viewBox="0 0 120 70" aria-hidden="true"><path className="dial" d="M10 64a50 50 0 0 1 100 0" /><path className="dial-fill" d="M10 64a50 50 0 0 1 100 0" /><line className="needle" x1="60" y1="64" x2="60" y2="22" /><circle cx="60" cy="64" r="5" /></svg>
-    <span className="tour-badge" data-kind="usage">{t.usage}</span>
+    <svg viewBox="0 0 120 70" aria-hidden="true">
+      <defs><linearGradient id="tour-dial" x1="0" x2="1"><stop offset="0" stopColor="#19e6b0" /><stop offset=".6" stopColor="#ffb547" /><stop offset="1" stopColor="#ff6b72" /></linearGradient></defs>
+      <path className="dial" d="M10 64a50 50 0 0 1 100 0" />
+      <motion.path className="dial-fill" d="M10 64a50 50 0 0 1 100 0" initial={{ pathLength: 0 }} animate={{ pathLength: [0, .72, .45, .6] }} transition={{ duration: 2.6, ease: "easeInOut" }} />
+      <motion.line className="needle" x1="60" y1="64" x2="60" y2="24" style={{ transformOrigin: "60px 64px" }} initial={{ rotate: -90 }} animate={{ rotate: [-90, 40, -10, 18] }} transition={{ duration: 2.6, ease: "easeInOut" }} />
+      <circle cx="60" cy="64" r="5" />
+    </svg>
+    <motion.div {...enter(1)}><Badge tone="warning"><Gauge />{t.usage}</Badge></motion.div>
     <span className="tour-caption">{t.meter}</span>
   </div>;
   return <div className="tour-art tour-trial">
-    <div className="tour-days">{t.days.map((day) => <span key={day}>{day}</span>)}</div>
-    <div className="tour-prices"><span>{t.month}</span><span>{t.year}</span></div>
+    <div className="tour-days">{t.days.map((day, index) => <motion.span key={day} initial={{ rotateY: 90, opacity: 0 }} animate={{ rotateY: 0, opacity: 1 }}
+      transition={{ ...spring.bouncy, delay: .15 + index * .14 }}><Rocket />{day}</motion.span>)}</div>
+    <motion.div className="tour-prices" {...enter(4)}><span>{t.month}</span><span>{t.year}</span></motion.div>
   </div>;
 }
 
 export function Onboarding({ locale, open, onClose }: { locale: Locale; open: boolean; onClose: () => void }) {
   const [index, setIndex] = useState(0);
+  const [direction, setDirection] = useState(1);
   const t = copy[locale];
   const scene = scenes[index];
   const last = index === scenes.length - 1;
   useEffect(() => { if (open) setIndex(0); }, [open]);
-
   function close() {
     localStorage.setItem(seenKey, "1");
     onClose();
   }
-
+  function go(next: number) {
+    setDirection(next > index ? 1 : -1);
+    setIndex(Math.max(0, Math.min(scenes.length - 1, next)));
+  }
   useEffect(() => {
     if (!open) return;
     const keydown = (event: KeyboardEvent) => {
-      if (event.key === "ArrowRight") setIndex((value) => Math.min(value + 1, scenes.length - 1));
-      if (event.key === "ArrowLeft") setIndex((value) => Math.max(value - 1, 0));
+      if (event.key === "ArrowRight") { setDirection(1); setIndex((value) => Math.min(value + 1, scenes.length - 1)); }
+      if (event.key === "ArrowLeft") { setDirection(-1); setIndex((value) => Math.max(value - 1, 0)); }
     };
     document.addEventListener("keydown", keydown);
     return () => document.removeEventListener("keydown", keydown);
   }, [open]);
-
-  return <Dialog isOpen={open} onOpenChange={(value) => { if (!value) close(); }} width={620} aria-label={t.label}>
+  return <Dialog isOpen={open} onClose={close} width={920} label={t.label} className="tour-modal">
     <div className="tour" data-scene={scene}>
-      <div className="tour-stage" key={scene}><Illustration scene={scene} locale={locale} /></div>
-      <div className="tour-copy" aria-live="polite">
-        <p className="tour-step">{t.step(index + 1)}</p>
-        <h2>{t.slides[scene][0]}</h2>
-        <p>{t.slides[scene][1]}</p>
+      <div className="tour-stage" data-scene={scene}>
+        <AnimatePresence mode="wait" custom={direction} initial={false}>
+          <motion.div key={scene} className="tour-stage-inner" custom={direction}
+            initial={{ opacity: 0, x: direction * 40, filter: "blur(8px)" }} animate={{ opacity: 1, x: 0, filter: "blur(0px)" }}
+            exit={{ opacity: 0, x: direction * -30, filter: "blur(6px)" }} transition={{ duration: .4, ease: [.22, 1, .36, 1] }}>
+            <Illustration scene={scene} locale={locale} />
+          </motion.div>
+        </AnimatePresence>
       </div>
-      <div className="tour-dots" aria-hidden="true">{scenes.map((item, position) => <span key={item} data-active={position === index} />)}</div>
-      <div className="tour-actions">
-        {!last ? <Button variant="ghost" size="sm" label={t.skip} onClick={close} /> : <span />}
-        <div className="card-actions">
-          {index > 0 && <Button variant="secondary" size="sm" label={t.back} onClick={() => setIndex(index - 1)} />}
-          <Button variant="primary" size="sm" label={last ? t.start : t.next} onClick={() => last ? close() : setIndex(index + 1)} />
+      <div className="tour-side">
+        <div className="tour-progress" aria-hidden="true">{scenes.map((item, position) => <span key={item} data-done={position < index || undefined}>
+          {position === index && <motion.span layoutId="tour-progress" className="tour-progress-fill" transition={spring.smooth} />}</span>)}</div>
+        <div className="tour-copy" aria-live="polite">
+          <p className="tour-step kx-label">{t.step(index + 1)}</p>
+          <SplitTitle key={`${locale}-${scene}`} text={t.slides[scene][0]} className="kx-h1 tour-title" />
+          <motion.p key={`${scene}-text`} className="kx-body-lg" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .15, duration: .4 }}>{t.slides[scene][1]}</motion.p>
+        </div>
+        <div className="tour-actions">
+          {!last ? <Button variant="ghost" size="sm" onClick={close}>{t.skip}</Button> : <span />}
+          <div className="card-actions">
+            {index > 0 && <Button variant="secondary" icon={<ArrowLeft />} onClick={() => go(index - 1)}>{t.back}</Button>}
+            <Button variant={last ? "prisme" : "primary"} iconAfter={last ? <Rocket /> : <ArrowRight />} onClick={() => last ? close() : go(index + 1)}>{last ? t.start : t.next}</Button>
+          </div>
         </div>
       </div>
     </div>
