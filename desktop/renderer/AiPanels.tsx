@@ -3,6 +3,7 @@ import { Cpu, Gauge, KeyRound, Sparkles } from "lucide-react";
 import { Input, Label, TextField } from "react-aria-components";
 import { Badge, Button, ProgressBar } from "../kx-ui/components";
 import { CountUp } from "../kx-ui/fx/motion-fx";
+import { KLoader } from "../kx-ui/fx/KMark";
 import type { AiKind, GoogleUsage, Locale, PaidProvider } from "./catalog";
 
 const { kaya } = window;
@@ -99,7 +100,7 @@ export function ProvidersPanel({ locale, usage, reloadUsage, provider, setProvid
     finally { setBusy(false); }
   }
 
-  const google = usage === undefined ? <p>…</p> : !usage ? <><p>{t.unknown}</p><Button size="sm" variant="secondary" onClick={reloadUsage}>{t.retry}</Button></>
+  const google = usage === undefined ? <KLoader size={28} className="panel-loader" /> : !usage ? <><p>{t.unknown}</p><Button size="sm" variant="secondary" onClick={reloadUsage}>{t.retry}</Button></>
     : !usage.signedIn ? <><p>{t.signedOut}</p><Button size="sm" variant="primary" onClick={onAccount}>{t.signIn}</Button></>
     : <><p>{usage.google.keyHint ? t.keyOn(usage.google.keyHint) : t.keyOff}</p>
       <Button size="sm" variant={usage.google.keyHint ? "secondary" : "primary"} onClick={onKey}>{usage.google.keyHint ? t.changeKey : t.addKey}</Button></>;
@@ -139,7 +140,7 @@ export function UsagePanel({ locale, usage, reloadUsage, provider, setProvider }
   return <>
     <article className="provider-card">
       <header><span className="provider-mark" data-kind="free"><Sparkles /></span><h3>{t.usageGoogle}</h3><Badge tone="success" className="ai-badge"><Sparkles />{t.googleKind}</Badge></header>
-      {usage === undefined ? <p>…</p> : !usage || !usage.signedIn ? <><p>{usage ? t.signedOut : t.unknown}</p>{!usage && <Button size="sm" variant="secondary" onClick={reloadUsage}>{t.retry}</Button>}</> : <>
+      {usage === undefined ? <KLoader size={28} className="panel-loader" /> : !usage || !usage.signedIn ? <><p>{usage ? t.signedOut : t.unknown}</p>{!usage && <Button size="sm" variant="secondary" onClick={reloadUsage}>{t.retry}</Button>}</> : <>
         <div className="meters">
           <div><span>{t.month}</span><strong><CountUp value={usage.google.month} format={(n) => t.requests(Math.round(n))} /></strong></div>
           <div><span>{t.today}</span><strong><CountUp value={usage.google.today} format={(n) => t.requests(Math.round(n))} /></strong></div>

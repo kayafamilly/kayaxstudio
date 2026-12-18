@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { motion } from "motion/react";
 import { Button } from "../kx-ui/components";
 import { CountUp } from "../kx-ui/fx/motion-fx";
+import { KLoader } from "../kx-ui/fx/KMark";
 import { spring } from "../kx-ui/motion";
 import type { AppRatings, Locale, OwnRating, RatingSummary } from "./catalog";
 
@@ -10,7 +11,7 @@ const appNames: Record<string, string> = { vibetest: "TestMe", vibepdf: "Anythin
 
 const copy = {
   fr: {
-    title: "Notes et avis", reviews: (n: number) => `${n} avis`, notEnough: "Pas encore assez d’avis pour une note moyenne.",
+    title: "Notes et avis", loading: "Chargement des avis…", reviews: (n: number) => `${n} avis`, notEnough: "Pas encore assez d’avis pour une note moyenne.",
     none: "Aucun avis pour l’instant. Soyez le premier !", yours: "Votre avis", stars: (n: number) => `${n} étoile${n > 1 ? "s" : ""} sur 5`,
     placeholder: "Qu’avez-vous aimé ? Qu’est-ce qui manque ? (facultatif)", publish: "Publier mon avis", update: "Modifier mon avis",
     published: "Merci ! Votre avis est publié.", signIn: "Connectez-vous pour donner votre avis.", signInButton: "Se connecter",
@@ -20,7 +21,7 @@ const copy = {
     ask: (name: string) => `Vous utilisez ${name} ? Donnez votre avis en 10 secondes.`, askButton: "Donner mon avis",
   },
   en: {
-    title: "Ratings and reviews", reviews: (n: number) => `${n} review${n > 1 ? "s" : ""}`, notEnough: "Not enough reviews yet for an average rating.",
+    title: "Ratings and reviews", loading: "Loading reviews…", reviews: (n: number) => `${n} review${n > 1 ? "s" : ""}`, notEnough: "Not enough reviews yet for an average rating.",
     none: "No reviews yet. Be the first!", yours: "Your review", stars: (n: number) => `${n} star${n > 1 ? "s" : ""} out of 5`,
     placeholder: "What did you like? What is missing? (optional)", publish: "Publish my review", update: "Update my review",
     published: "Thank you! Your review is published.", signIn: "Sign in to leave a review.", signInButton: "Sign in",
@@ -77,7 +78,8 @@ export function RatingsSection({ appId, locale, onSignIn, onChange }: { appId: s
   }
 
   if (data === null) return <section className="ratings"><h2>{t.title}</h2><p className="muted">{t.unavailable}</p></section>;
-  if (!data) return <section className="ratings"><h2>{t.title}</h2><p className="muted">…</p></section>;
+  if (data === undefined) return <section className="ratings"><h2>{t.title}</h2><KLoader size={36} className="panel-loader" label={t.loading} /></section>;
+  if (!data) return <section className="ratings"><h2>{t.title}</h2><p className="muted">{t.unavailable}</p></section>;
   const { summary } = data;
   return <section className="ratings" aria-labelledby="ratings-title">
     <div className="ratings-head">
