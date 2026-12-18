@@ -290,6 +290,8 @@ html[data-theme="light"] #waveform { mix-blend-mode: multiply; opacity: .85; }
 .card-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 22px; margin-top: 2px; }
 .card-download-size { display: inline-flex; align-items: center; gap: 5px; color: var(--kx-text-3); font-size: 12px; }
 .card-download-size svg { width: 13px; height: 13px; }
+.remove-button { margin-left: auto; color: var(--kx-text-3); }
+.remove-button:hover:not(:disabled) { color: var(--kx-danger, #e5484d); }
 .card-actions { position: relative; z-index: 4; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin-top: auto; padding-top: 10px; }
 .action { display: grid; gap: 6px; min-width: 0; }
 .action .kx-button[data-busy] { font-variant-numeric: tabular-nums; }

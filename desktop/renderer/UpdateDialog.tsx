@@ -26,7 +26,7 @@ export function UpdateDialog({ update, locale, onUpdate, onLater, onClose }: {
 }) {
   const copy = updateCopy[locale];
   const name = update ? update.name?.[locale] || update.id : "";
-  return <Dialog isOpen={Boolean(update)} onClose={onClose} width={480} title={update ? copy.title(name) : undefined} dismissable={!update?.required}>
+  return <Dialog isOpen={Boolean(update)} onClose={onClose} width={480} title={update ? copy.title(name) : undefined}>
     {update && <div className="confirm-copy update-copy" data-agent={update.id} data-required={update.required || undefined}>
       <div className="confirm-lead"><AgentEmblem id={update.id} size={48} state="ready" /><p>{update.required ? copy.required(name) : copy.optional}</p></div>
       <dl className="update-versions">

@@ -6,6 +6,8 @@
   <meta name="color-scheme" content="light dark">
   <title>kayaXstudio Desktop</title>
   <link rel="stylesheet" href="/renderer.css">
+  <!-- React Aria injects a <style> unless an element with this id exists; its rule is in kx-ui/base.css (CSP: style-src 'self'). -->
+  <meta id="react-aria-pressable-style" name="kx-react-aria" content="kx-ui/base.css">
 </head>
 <body>
   <!-- Shown until React mounts: the same K loader as kx-ui/fx/KMark.tsx (kept in sync by hand). -->

@@ -223,12 +223,13 @@ function makeWindow(options, preferences, show = true) {
   });
 }
 
-function localResponse(name, contents, network = [], pdf = false) {
+// `styles` adds hashed style blocks to style-src: only the Store passes one (Paper Shaders), packages never do.
+function localResponse(name, contents, network = [], pdf = false, styles = "") {
   const connect = ["'self'", ...network, ...network.map((origin) => origin.replace("https:", "wss:"))].join(" ");
   return new Response(contents, {
     headers: {
       "Content-Type": packageFileType(name, pdf) || "application/octet-stream",
-      "Content-Security-Policy": `default-src 'none'; script-src 'self'${pdf ? " 'wasm-unsafe-eval'" : ""}; style-src 'self' ${paperShaderStyle}; ${pdf ? "style-src-attr 'unsafe-inline'; " : ""}img-src 'self' data:${pdf ? ' blob:' : ''}; font-src 'self'; media-src 'self' blob:; worker-src 'self'${pdf ? ' blob:' : ''}; connect-src ${connect}; base-uri 'none'; frame-src 'none'; form-action 'none'; object-src 'none'`,
+      "Content-Security-Policy": `default-src 'none'; script-src 'self'${pdf ? " 'wasm-unsafe-eval'" : ""}; style-src 'self'${styles ? ` ${styles}` : ""}; ${pdf ? "style-src-attr 'unsafe-inline'; " : ""}img-src 'self' data:${pdf ? ' blob:' : ''}; font-src 'self'; media-src 'self' blob:; worker-src 'self'${pdf ? ' blob:' : ''}; connect-src ${connect}; base-uri 'none'; frame-src 'none'; form-action 'none'; object-src 'none'`,
       "X-Content-Type-Options": "nosniff",
     },
   });
@@ -388,7 +389,7 @@ function registerShell() {
     const url = new URL(request.url);
     const name = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
     if (url.hostname !== "store" || request.method !== "GET" || !/^(?:assets\/)?[a-z0-9.-]+$/.test(name)) return new Response(null, { status: 404 });
-    try { return localResponse(name, await readFile(join(root, "ui", name))); }
+    try { return localResponse(name, await readFile(join(root, "ui", name)), [], false, paperShaderStyle); }
     catch { return new Response(null, { status: 404 }); }
   });
 }

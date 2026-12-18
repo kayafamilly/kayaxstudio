@@ -93,14 +93,20 @@ export function DecryptedText({ text, className = "" }: { text: string; classNam
 }
 
 /** Title whose characters rise into place with GSAP SplitText whenever `text` changes. */
-export function SplitTitle({ text, as: Tag = "h2", id, className = "" }: { text: string; as?: "h1" | "h2"; id?: string; className?: string }) {
+type SplitTitleProps = { text: string; as?: "h1" | "h2"; id?: string; className?: string };
+/** A new text remounts the heading: SplitText's revert would otherwise restore the previous text over React's. */
+export function SplitTitle(props: SplitTitleProps) {
+  return <SplitHeading key={props.text} {...props} />;
+}
+
+function SplitHeading({ text, as: Tag = "h2", id, className = "" }: SplitTitleProps) {
   const ref = useRef<HTMLHeadingElement>(null);
   useGSAP(() => {
     if (!ref.current || reducedMotion()) return;
     const split = SplitText.create(ref.current, { type: "chars,words", charsClass: "kx-char", aria: "auto" });
     gsap.from(split.chars, { yPercent: 70, opacity: 0, rotateX: -50, filter: "blur(6px)", duration: .8, ease: "expo.out", stagger: .022 });
     return () => split.revert();
-  }, { dependencies: [text], scope: ref, revertOnUpdate: true });
+  }, { scope: ref });
   return <Tag ref={ref} id={id} className={className} tabIndex={-1}>{text}</Tag>;
 }
 

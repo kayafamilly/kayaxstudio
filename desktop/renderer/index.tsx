@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import {
-  ArrowLeft, ArrowUpRight, Compass, Cpu, Download, Ellipsis, Gauge, Globe, HardDrive, LayoutGrid, LifeBuoy, Moon, Play,
+  ArrowLeft, ArrowUpRight, Compass, Cpu, Download, Gauge, Globe, HardDrive, LayoutGrid, LifeBuoy, Moon, Play,
   RefreshCw, Search, Settings as SettingsIcon, Sparkles, Star, Sun, Trash2, UserRound, WifiOff, Zap,
 } from "lucide-react";
 import "../kx-ui/tokens.css";
@@ -11,7 +11,7 @@ import "../kx-ui/base.css";
 import "../kx-ui/components.css";
 import "../kx-ui/fx.css";
 import "./store.css";
-import { Badge, Button, Dialog, IconButton, Kbd, Menu, ProgressBar, ProgressRing, SegmentedTabs, Skeleton, Tooltip, TooltipProvider, trackPointer } from "../kx-ui/components";
+import { Badge, Button, Dialog, IconButton, Kbd, ProgressBar, ProgressRing, SegmentedTabs, Skeleton, Tooltip, TooltipProvider, trackPointer } from "../kx-ui/components";
 import { AgentCover, AgentEmblem, PrismeLogo, accentStyle, identity } from "../kx-ui/fx/identity";
 import { AgentRibbon, DecryptedText, Reveal, SplitTitle, burstFrom, flyPixels } from "../kx-ui/fx/motion-fx";
 import { Intro, introDue } from "../kx-ui/fx/Intro";
@@ -52,7 +52,7 @@ const labels = {
     updateBusy: "Fermez les apps ouvertes et attendez la fin des opérations avant de redémarrer.",
     updateFailed: "La mise à jour n’a pas pu démarrer. Fermez et relancez Desktop pour réessayer.",
     ribbon: "Les agents du studio", ribbonLead: "Survolez un agent pour le découvrir.",
-    light: "Passer en thème clair", dark: "Passer en thème sombre", shortcuts: "Raccourcis", more: "Plus d’options",
+    light: "Passer en thème clair", dark: "Passer en thème sombre", shortcuts: "Raccourcis",
     details: "Voir la fiche", version: "Version", download: "Téléchargement", ai: "Intelligence artificielle", rating: "Note",
     noRating: "Pas encore notée", labStatus: "En développement", labLead: "Les prochains logiciels du studio, en préparation.",
     greeting: (hour: number) => hour < 6 ? "Bonne nuit" : hour < 18 ? "Bonjour" : "Bonsoir",
@@ -75,7 +75,7 @@ const labels = {
     updateBusy: "Close all open apps and wait for current operations to finish before restarting.",
     updateFailed: "The update could not start. Close and reopen Desktop to try again.",
     ribbon: "The studio’s agents", ribbonLead: "Hover an agent to discover it.",
-    light: "Switch to light theme", dark: "Switch to dark theme", shortcuts: "Shortcuts", more: "More options",
+    light: "Switch to light theme", dark: "Switch to dark theme", shortcuts: "Shortcuts",
     details: "View details", version: "Version", download: "Download", ai: "Artificial intelligence", rating: "Rating",
     noRating: "Not rated yet", labStatus: "In development", labLead: "The studio’s next software, in the making.",
     greeting: (hour: number) => hour < 6 ? "Good night" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening",
@@ -545,11 +545,8 @@ function App() {
         {development ? <div className="card-actions">{webAction(item) ?? <span className="development-status">{ui.development}</span>}</div> : <div className="card-actions">
           {action(item)}
           {update && action(update, undefined, true)}
-          {!inStore && <Menu trigger={<IconButton label={ui.more} size="sm" tooltip={false}><Ellipsis /></IconButton>} items={[
-            { label: ui.details, icon: <ArrowUpRight />, onSelect: () => showDetail(item, anchor) },
-            "separator",
-            { label: t.remove, icon: <Trash2 />, danger: true, disabled: Boolean(operations[item.id]), onSelect: () => confirmRemoval(item) },
-          ]} />}
+          {!inStore && <Button variant="ghost" size="sm" className="remove-button" icon={<Trash2 />} disabled={Boolean(operations[item.id])}
+            onClick={() => confirmRemoval(item)}>{t.remove}</Button>}
         </div>}
       </div>
     </motion.article>;
@@ -769,7 +766,7 @@ function App() {
       <Onboarding locale={locale} open={tour && !intro} onClose={() => setTour(false)} />
       <UpdateDialog update={appUpdate} locale={locale} onClose={nextUpdate}
         onUpdate={(update) => void acceptUpdate(update)} onLater={(update) => void postponeUpdate(update)} />
-      <Dialog isOpen={Boolean(remove)} onClose={() => setRemove(undefined)} width={440} role="alertdialog"
+      <Dialog isOpen={Boolean(remove)} onClose={() => setRemove(undefined)} width={440}
         title={remove ? t.confirm(remove.name[locale]) : undefined}>
         {remove && <div className="confirm-copy" data-agent={remove.id}>
           <div className="confirm-lead"><AgentEmblem id={remove.id} size={44} /><p>{remove.id === "voiceme" ? t.voiceRemoveInfo : remove.id === "vibepdf" ? t.fileRemoveInfo : t.confirmInfo}</p></div>
