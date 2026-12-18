@@ -204,6 +204,9 @@ h1, .hero h2, .section-heading h2, .empty h3 { margin: 0; font-family: var(--dis
 .detail .cover { min-height: 330px; }
 .detail-copy { padding: clamp(20px, 3vw, 42px); }
 .detail h1 { font-size: clamp(50px, 6vw, 91px); margin-top: 6px; overflow-wrap: anywhere; }
+/* Long names such as VibeCodingStudio stay on one line instead of breaking mid-word. */
+.detail h1[data-long] { font-size: clamp(38px, 4.1vw, 66px); }
+.hero h2[data-long] { font-size: clamp(42px, 4.6vw, 70px); }
 .detail-copy p { color: #dbd3e2; line-height: 1.6; margin: 12px 0 14px; }
 .detail-meta { font-size: 13px; color: var(--muted); margin-bottom: 16px; }
 .notice { border: 1px solid #525184; background: #272443; border-left: 4px solid var(--violet); border-radius: 4px; padding: 10px 13px; font-size: 13px; margin: 0 0 16px; color: #f3edf8; }
@@ -348,6 +351,7 @@ div.notice { display: flex; align-items: center; justify-content: space-between;
 .tour-badge[data-kind="free"], .ai-badge[data-kind="free"] { background: #173528; color: #8ff0c1; }
 .tour-badge[data-kind="usage"], .ai-badge[data-kind="usage"] { background: #3a2a14; color: #ffc875; }
 .ai-badge[data-kind="local"] { background: #24233d; color: #b9bdff; }
+.ai-badge[data-kind="own"] { background: #2d2412; color: #ffd98a; }
 .tour-price { font-family: var(--display); font-style: italic; font-weight: 900; font-size: 44px; }
 .tour-meter svg { width: 180px; height: 105px; }
 .tour-meter .dial, .tour-meter .dial-fill { fill: none; stroke-width: 10; stroke-linecap: round; }

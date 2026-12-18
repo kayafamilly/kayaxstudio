@@ -5,11 +5,14 @@ import testme from "@/desktop/ui/assets/cover-testme.webp";
 import voiceme from "@/desktop/ui/assets/cover-voiceme.webp";
 import anythingfile from "@/desktop/ui/assets/cover-vibepdf.webp";
 import video from "@/desktop/ui/assets/cover-oneforallvideo.webp";
+import vibecoding from "@/desktop/ui/assets/cover-vibecodingstudio.webp";
 
 type Bilingual = Record<Locale, string>;
 type Editorial = { cover: typeof testme; summary: Bilingual; access: Bilingual; steps: Record<Locale, NonNullable<DemoApp["steps"]>> };
 
-const editorial: Record<Scene, Editorial> = {
+// Apps with a motion demo on the page; the others show their cover.
+const scenes: readonly Scene[] = ["vibetest", "voiceme", "vibepdf", "oneforallvideo"];
+const editorial: Record<string, Editorial> = {
   vibetest: {
     cover: testme,
     summary: { fr: "Répétez un entretien, un pitch ou une conversation à voix haute. L’agent vous répond, puis vous aide à améliorer vos réponses.", en: "Rehearse an interview, a pitch or a conversation out loud. The agent responds, then helps you improve your answers." },
@@ -34,14 +37,20 @@ const editorial: Record<Scene, Editorial> = {
     access: { fr: "Compte vérifié dès l’ouverture. Clé Google AI Studio pour les fonctions Gemini.", en: "Verified account required to open. Google AI Studio key required for Gemini features." },
     steps: { fr: ["Ouvrir un projet de montage", "Remplacer un plan sur la timeline", "Choisir l’export MP4"], en: ["Open an editing project", "Replace a shot on the timeline", "Choose MP4 export"] },
   },
+  vibecodingstudio: {
+    cover: vibecoding,
+    summary: { fr: "Décrivez votre site en quelques phrases : l’IA le construit sur votre PC, puis vous le retouchez en discutant avec elle, version après version.", en: "Describe your website in a few sentences: the AI builds it on your PC, then you refine it by chatting, version after version." },
+    access: { fr: "Essai de 3 jours sur ce PC, puis abonnement au Store. Utilise votre propre IA : Antigravity ou votre clé OpenRouter.", en: "3-day trial on this PC, then a Store subscription. Uses your own AI: Antigravity or your OpenRouter key." },
+    steps: { fr: ["Décrire son site", "Laisser l’IA le construire", "Le retoucher en discutant"], en: ["Describe your site", "Let the AI build it", "Refine it by chatting"] },
+  },
 };
 
 export type Edition = { platform: "Windows" | "macOS" | "Linux"; version: string };
 const enginePlatforms = { Windows: "win32", macOS: "darwin", Linux: "linux" } as const;
 
 export function presentApp(app: SignedDesktopApp, locale: Locale, editions: Edition[]): DemoApp {
-  const scene = Object.hasOwn(editorial, app.id) ? app.id as Scene : undefined;
-  const copy = scene ? editorial[scene] : undefined;
+  const scene = (scenes as readonly string[]).includes(app.id) ? app.id as Scene : undefined;
+  const copy = Object.hasOwn(editorial, app.id) ? editorial[app.id] : undefined;
   const oldPdf = scene === "vibepdf" && compareVersion(app.version, "1.1.0") < 0;
   return {
     id: app.id,

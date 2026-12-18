@@ -3,7 +3,7 @@ import { Button } from "@astryxdesign/core/Button";
 import type { AppRatings, Locale, OwnRating, RatingSummary } from "./catalog";
 
 const { kaya } = window;
-const appNames: Record<string, string> = { vibetest: "TestMe", vibepdf: "AnythingFile", voiceme: "VoiceMe", oneforallvideo: "OneForAllVideo" };
+const appNames: Record<string, string> = { vibetest: "TestMe", vibepdf: "AnythingFile", voiceme: "VoiceMe", oneforallvideo: "OneForAllVideo", vibecodingstudio: "VibeCodingStudio" };
 
 const copy = {
   fr: {

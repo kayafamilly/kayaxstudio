@@ -47,7 +47,7 @@ export function DesktopDemos({ apps, locale, requestedDemo }: { apps: DemoApp[];
 
     {apps.map((app, appIndex) => <section key={app.id} id={`${id}-panel-${app.id}`} role="tabpanel"
       aria-labelledby={`${id}-tab-${app.id}`} hidden={index !== appIndex}>
-      {index === appIndex && <div className={styles.demoLayout} data-app={app.scene}>
+      {index === appIndex && <div className={styles.demoLayout} data-app={app.id}>
         <div className={styles.demoMedia}
           onTouchStart={event => {
             const point = event.touches[0];
@@ -67,6 +67,7 @@ export function DesktopDemos({ apps, locale, requestedDemo }: { apps: DemoApp[];
           {app.scene ? <MotionLoop media={app.scene === "oneforallvideo" ? app.scene : `${app.scene}-${locale}`}
             label={app.steps?.join(" · ") || app.name}
             onLoop={() => { if (rotate && !hovered) setIndex((index + 1) % apps.length); }} />
+            : app.cover ? <Image src={app.cover} className={styles.demoCover} alt="" sizes="(max-width: 760px) 100vw, 60vw" />
             : <div className={styles.demoPlaceholder}><SquareTerminal size={36} aria-hidden="true" /></div>}
         </div>
         <div className={styles.demoText}>

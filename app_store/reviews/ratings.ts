@@ -5,7 +5,7 @@ import path from "node:path";
 import Database from "better-sqlite3";
 
 // Store ratings: 1 to 5 stars, one per account and app, optional text, moderated by reports and the studio.
-export const ratedApps = ["vibetest", "vibepdf", "voiceme", "oneforallvideo"] as const;
+export const ratedApps = ["vibetest", "vibepdf", "voiceme", "oneforallvideo", "vibecodingstudio"] as const;
 export type RatedApp = typeof ratedApps[number];
 export const MIN_RATINGS_FOR_AVERAGE = 5;
 const HIDE_AFTER_REPORTS = 3;

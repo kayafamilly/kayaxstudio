@@ -7,8 +7,8 @@ import type { AiKind, GoogleUsage, Locale, PaidProvider } from "./catalog";
 const { kaya } = window;
 
 export const aiBadges: Record<Locale, Record<AiKind, string>> = {
-  fr: { free: "IA gratuite", usage: "IA à l’usage", local: "100 % sur votre PC" },
-  en: { free: "Free AI", usage: "Pay-as-you-go AI", local: "100% on your PC" },
+  fr: { free: "IA gratuite", usage: "IA à l’usage", local: "100 % sur votre PC", own: "Votre propre IA" },
+  en: { free: "Free AI", usage: "Pay-as-you-go AI", local: "100% on your PC", own: "Your own AI" },
 };
 
 const appNames: Record<string, string> = { vibetest: "TestMe", vibepdf: "AnythingFile", oneforallvideo: "OneForAllVideo" };

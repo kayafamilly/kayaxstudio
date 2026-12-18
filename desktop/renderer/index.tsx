@@ -524,7 +524,7 @@ function App() {
                   <Artwork item={detail} locale={locale} />
                   <div className="detail-copy">
                     <div className="card-category">{detail.category[locale]}{badge(detail)}</div>
-                    <h1 id="detail-title" tabIndex={-1}>{detail.name[locale]}</h1>
+                    <h1 id="detail-title" tabIndex={-1} data-long={detail.name[locale].length > 12 || undefined}>{detail.name[locale]}</h1>
                     <p>{detail.description[locale]}</p>
                     {isDevelopment(detail) ? <>
                       <span className="development-status">{ui.development}</span>
@@ -551,7 +551,7 @@ function App() {
                   <Artwork item={featured} locale={locale} featured />
                   <div className="hero-copy">
                     <p className="feature-label">{ui.featured}</p>
-                    <h2 id="featured-name">{featured.name[locale]}</h2>
+                    <h2 id="featured-name" data-long={featured.name[locale].length > 12 || undefined}>{featured.name[locale]}</h2>
                     <p className="feature-lead">{featured.id === "vibetest" ? t.heroLead : featured.category[locale]}</p>
                     <p className="feature-description">{featured.description[locale]}</p>
                     <div className="hero-actions">{action(featured, "hero-action")}

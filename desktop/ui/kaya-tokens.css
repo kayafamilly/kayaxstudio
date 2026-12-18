@@ -18,3 +18,4 @@ html[data-app="testme"] { --kx-accent: #ffd063; --kx-accent-soft: #2e2817; }
 html[data-app="voiceme"] { --kx-accent: #ff9fcf; --kx-accent-soft: #351a2b; }
 html[data-app="anythingfile"] { --kx-accent: #85e7bc; --kx-accent-soft: #15302a; }
 html[data-app="oneforallvideo"] { --kx-accent: #8ab4ff; --kx-accent-soft: #172238; }
+html[data-app="vibecodingstudio"] { --kx-accent: #ffc857; --kx-accent-soft: #2d2412; }

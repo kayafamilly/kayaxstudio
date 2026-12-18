@@ -133,8 +133,10 @@
 .landing [data-app="voiceme"] { --app-color: #ffb1db; }
 .landing [data-app="vibepdf"] { --app-color: #a4ebcd; }
 .landing [data-app="oneforallvideo"] { --app-color: #abc5ff; }
+.landing [data-app="vibecodingstudio"] { --app-color: #ffd98a; }
+.demoCover { object-fit: cover; }
 .demoMedia, .demoText { min-width: 0; }
-.motionLoop, .demoPlaceholder {
+.motionLoop, .demoPlaceholder, .demoCover {
   display: block;
   width: 100%;
   height: auto;

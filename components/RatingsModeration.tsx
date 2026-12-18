@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 type Item = { id: string; appId: string; stars: number; text: string | null; author: string; status: "visible" | "hidden"; reports: number; reply: string | null; updatedAt: number };
-const names: Record<string, string> = { vibetest: "TestMe", vibepdf: "AnythingFile", voiceme: "VoiceMe", oneforallvideo: "OneForAllVideo" };
+const names: Record<string, string> = { vibetest: "TestMe", vibepdf: "AnythingFile", voiceme: "VoiceMe", oneforallvideo: "OneForAllVideo", vibecodingstudio: "VibeCodingStudio" };
 
 export function RatingsModeration() {
   const [items, setItems] = useState<Item[] | null>(null);

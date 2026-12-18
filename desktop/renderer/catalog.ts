@@ -36,11 +36,13 @@ export type PaidProvider = {
   connected: boolean; monthlyBudget: number | null; hint?: string; error?: string;
   usageDaily?: number | null; usageMonthly?: number | null; usageTotal?: number | null; limit?: number | null; limitRemaining?: number | null;
 };
-export type AiKind = "free" | "usage" | "local";
+export type AiKind = "free" | "usage" | "local" | "own";
 /** How each app gets its AI: free Google key, a pay-as-you-go provider, or fully on this computer. */
 export function aiKind(item: { id: string; ai?: AiKind }): AiKind | null {
-  if (item.ai === "free" || item.ai === "usage" || item.ai === "local") return item.ai;
+  if (item.ai === "free" || item.ai === "usage" || item.ai === "local" || item.ai === "own") return item.ai;
   if (item.id === "voiceme") return "local";
+  // VibeCodingStudio uses the AI the user already has on this PC: Antigravity or their own OpenRouter key.
+  if (item.id === "vibecodingstudio") return "own";
   if (item.id === "vibetest" || item.id === "vibepdf" || item.id === "oneforallvideo") return "free";
   return null;
 }
@@ -119,6 +121,7 @@ export function artworkFor(id: string) {
     case "voiceme": return { color: "pink", file: "voiceme" };
     case "vibepdf": return { color: "mint", file: "vibepdf" };
     case "oneforallvideo": return { color: "blue", file: "oneforallvideo" };
+    case "vibecodingstudio": return { color: "gold", file: "vibecodingstudio" };
     default: {
       const total = [...id].reduce((sum, char) => sum + char.charCodeAt(0), 0);
       return { color: ["blue", "gold", "pink", "mint"][total % 4] };

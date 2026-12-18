@@ -268,7 +268,7 @@ async function storeUsage() {
   return data && typeof data.signedIn === "boolean" ? data : null;
 }
 
-const ratedApps = new Set(["vibetest", "vibepdf", "voiceme", "oneforallvideo"]);
+const ratedApps = new Set(["vibetest", "vibepdf", "voiceme", "oneforallvideo", "vibecodingstudio"]);
 async function storeRatings(kind, locale, value) {
   const base = `${source}/api/ratings`;
   const request = (url, init = {}) => getAccountSession().fetch(url, {
