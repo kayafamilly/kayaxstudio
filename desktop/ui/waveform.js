@@ -44,7 +44,11 @@ export function mountWaveform(canvas) {
     ctx.globalCompositeOperation = "source-over";
   }
 
+  const reduced = () => reducedMotion.matches || document.documentElement.dataset.motion === "reduced";
+
   function animate(now) {
+    // The loop checks the preference itself: the media query's change event can arrive a few frames late.
+    if (reduced()) return draw(0);
     if (now - drawnAt > 30) {
       draw(now / 850);
       drawnAt = now;
@@ -54,20 +58,31 @@ export function mountWaveform(canvas) {
 
   function update() {
     cancelAnimationFrame(frame);
-    if (!visible || document.hidden || !width || !height) return;
-    if (reducedMotion.matches || document.documentElement.dataset.motion === "reduced") draw(0);
-    else frame = requestAnimationFrame(animate);
+    if (!width || !height) return;
+    // Reduced motion draws the still frame at once, even off screen, so the waveform never shows a moving frame first.
+    if (reduced()) return draw(0);
+    if (visible && !document.hidden) frame = requestAnimationFrame(animate);
   }
 
-  const observer = new ResizeObserver(([entry]) => {
-    width = entry.contentRect.width;
-    height = entry.contentRect.height;
+  function resize(nextWidth, nextHeight) {
     const scale = Math.min(window.devicePixelRatio, 2);
-    canvas.width = Math.round(width * scale);
-    canvas.height = Math.round(height * scale);
-    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    const pixels = [Math.round(nextWidth * scale), Math.round(nextHeight * scale)];
+    width = nextWidth;
+    height = nextHeight;
+    // Setting the bitmap size clears it: only do it when the size really changed.
+    if (canvas.width !== pixels[0] || canvas.height !== pixels[1]) {
+      canvas.width = pixels[0];
+      canvas.height = pixels[1];
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      if (!reduced()) draw(performance.now() / 850);
+    }
     update();
-  });
+  }
+
+  // The first frame is drawn right away: a freshly shown hero never flashes an empty canvas.
+  const box = canvas.getBoundingClientRect();
+  if (box.width && box.height) resize(box.width, box.height);
+  const observer = new ResizeObserver(([entry]) => resize(entry.contentRect.width, entry.contentRect.height));
   observer.observe(canvas);
   const intersection = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; update(); });
   intersection.observe(canvas);

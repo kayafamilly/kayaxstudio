@@ -19,12 +19,15 @@ type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onAnimationSta
   icon?: ReactNode;
   iconAfter?: ReactNode;
   ref?: Ref<HTMLButtonElement>;
+  /** Unavailable while work runs, but still focusable: a native `disabled` would drop keyboard focus to the page. */
+  busy?: boolean;
 };
 
-export function Button({ variant = "secondary", size = "md", icon, iconAfter, children, className = "", type = "button", ref, ...props }: ButtonProps) {
+export function Button({ variant = "secondary", size = "md", icon, iconAfter, children, className = "", type = "button", ref, busy = false, onClick, ...props }: ButtonProps) {
   return <motion.button ref={ref} type={type} className={`kx-button ${className}`} data-variant={variant} data-size={size}
-    whileTap={props.disabled ? undefined : { scale: .97 }} transition={spring.snappy}
-    onPointerMove={trackPointer} {...props}>
+    whileTap={props.disabled || busy ? undefined : { scale: .97 }} transition={spring.snappy}
+    onPointerMove={trackPointer} aria-disabled={busy || undefined} aria-busy={busy || undefined} {...props}
+    onClick={busy ? (event) => event.preventDefault() : onClick}>
     {icon}{children !== undefined && <span className="kx-button-label">{children}</span>}{iconAfter}
   </motion.button>;
 }
