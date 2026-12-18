@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
@@ -464,7 +464,7 @@ function App() {
       : open ? <Play /> : <Download />;
     return <div className="action">
       <Button id={id} variant={open || updating ? "primary" : "prisme"} size={size} data-control={updating ? "update" : "primary"} icon={icon}
-        disabled={Boolean(operation || (!open && offline))} data-busy={operation ? "" : undefined}
+        busy={Boolean(operation)} disabled={!operation && !open && offline} data-busy={operation ? "" : undefined}
         onClick={(event) => void run(open ? "open" : "install", item, event.currentTarget)}>{shown}</Button>
       {operation?.command === "install" && <ProgressBar label={`${t.busy} ${item.name[locale]}`} value={operation.progress ?? 0} />}
     </div>;
@@ -784,7 +784,7 @@ function App() {
 /** The hero's art area: transparent over the 3D scene, it carries TestMe's live waveform and the pointer parallax. */
 function HeroCover({ id, onPointerMove }: { id: string; onPointerMove: (event: PointerEvent<HTMLDivElement>) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (canvas.current) return mountWaveform(canvas.current);
   }, [id]);
   return <div className="cover hero-cover" aria-hidden="true" onPointerMove={onPointerMove} onPointerLeave={(event) => {

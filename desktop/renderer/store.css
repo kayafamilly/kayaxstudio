@@ -5,6 +5,9 @@
   height: 100dvh;
   display: grid;
   grid-template-columns: var(--kx-sidebar-width) minmax(0, 1fr);
+  /* Right after a resize, Chromium can lay out one or two frames with the previous breakpoint: the shell clips
+     them instead of letting the window scroll sideways. */
+  overflow: clip;
   background: var(--kx-canvas);
   color: var(--kx-text);
 }

@@ -44,9 +44,24 @@ export function usePrefs() {
 export const reducedMotion = () => prefs.motion === "reduced" || systemMotion.matches;
 export const isDark = () => prefs.theme === "dark" || (prefs.theme === "system" && systemDark.matches);
 
+let webgl2: boolean | undefined;
+/** Paper Shaders and three.js need WebGL 2; some VMs, remote sessions and blocklisted GPUs do not have it. */
+export function webgl2Available() {
+  if (webgl2 === undefined) {
+    try {
+      const context = document.createElement("canvas").getContext("webgl2");
+      webgl2 = Boolean(context);
+      context?.getExtension("WEBGL_lose_context")?.loseContext();
+    } catch {
+      webgl2 = false;
+    }
+  }
+  return webgl2;
+}
+
 /** The effective effects tier: 3D and live shaders only where the machine can afford them. */
 export function effectsLevel(): Exclude<EffectsChoice, "auto"> {
-  if (reducedMotion()) return "eco";
+  if (reducedMotion() || !webgl2Available()) return "eco";
   if (prefs.effects !== "auto") return prefs.effects;
   const cores = navigator.hardwareConcurrency || 4;
   const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
