@@ -494,6 +494,7 @@ function showStoreScreen(screen) {
   if (!storeWindow.webContents.isLoading()) storeWindow.webContents.send("store:screen");
 }
 
+// Reports why a separate Windows program (OneForAllVideo or VibeCodingStudio) could not start.
 function reportVideoLaunchError(code) {
   pendingVideoLaunchError = code;
   if (storeWindow && !storeWindow.isDestroyed()) storeWindow.webContents.send("store:video-launch-error");

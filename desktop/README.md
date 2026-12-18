@@ -58,6 +58,12 @@ Les nouveaux agents qui utilisent Gemini doivent relier leur API au contrôle d�
 
 Envoyer le dossier prêt à publier à l’équipe qui signe le catalogue. Lancer `npm run release:prepare -- CHEMIN_DU_PAQUET` depuis `desktop` en passant tous les dossiers tiers à inclure dans le catalogue. TestMe et VoiceMe sont inclus par défaut. Publier les fichiers signés produits dans `release/`. Une application continue à être distribuée sous le même identifiant quand sa version change.
 
+## VibeCodingStudio pour Windows
+
+VibeCodingStudio 1.0.0 nécessite kayaXstudio Desktop 1.11.0 et Windows x64. Comme OneForAllVideo, c’est un programme Windows complet : le paquet signé liste chaque fichier dans `runtime.json`, le Store les télécharge depuis `runtime/vibecodingstudio/` et vérifie chaque empreinte, puis lance `VibeCodingStudio.exe` avec un profil dédié. Un second « Ouvrir » ramène sa fenêtre au premier plan. La désinstallation retire le programme et garde les sites de l’utilisateur dans `%LOCALAPPDATA%\VibeWebStudio`. L’IA reste celle de l’utilisateur (Antigravity ou sa clé OpenRouter) : le Store ne relaie aucune requête. Un Store plus ancien affiche la fiche et répond « mise à jour requise ».
+
+Construire le dossier portable dans le dépôt VibeCodingStudio, puis lancer `npm run build:vibecodingstudio -- DOSSIER_PORTABLE` et `npm run release:prepare -- --vibecodingstudio-runtime=DOSSIER_PORTABLE .local/vibecodingstudio-1.0.0` avec les autres options habituelles. `npm run test:vibecodingstudio:windows` installe, ouvre, ramène au premier plan et désinstalle le vrai programme depuis un catalogue signé par une clé jetable. `KAYAX_TEST_VIBECODINGSTUDIO_PORTABLE` indique le dossier portable s’il n’est pas dans `C:\VibeCodingStudio\release\win-unpacked`. Ces commandes demandent Node 22 ou plus récent.
+
 ## Parcours VoiceMe
 
 VoiceMe 1.0.2 nécessite kayaXstudio Desktop 1.7.9 et Windows x64 avec AVX2. À l’installation, le Store vérifie le modèle Pocket TTS, son moteur Windows et le vérificateur Whisper partagé par les deux langues. Prévoir environ 290 Mo au total. La seconde langue ajoute environ 219 Mo à la demande. VoiceMe synthétise puis vérifie le WAV sur le PC après le contrôle d’accès en ligne. Une omission suspecte déclenche une seconde génération du passage. Chaque langue conserve un profil et demande une confirmation avant le remplacement. La désinstallation retire les modèles et les exécutables. Une case permet de supprimer aussi les deux profils vocaux.

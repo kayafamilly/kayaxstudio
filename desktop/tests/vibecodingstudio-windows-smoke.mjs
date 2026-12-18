@@ -10,6 +10,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { _electron as electron } from "playwright-core";
 import { fileDigest } from "../engine/voiceme-assets.mjs";
@@ -17,7 +18,7 @@ import { vibeCodingStudioAssetPath, vibeCodingStudioFiles } from "../engine/vibe
 import { createFixture, packageFolder } from "./local-fixture.mjs";
 
 assert.equal(process.platform, "win32");
-const desktop = resolve(new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
+const desktop = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const portable = resolve(process.env.KAYAX_TEST_VIBECODINGSTUDIO_PORTABLE || "C:/VibeCodingStudio/release/win-unpacked");
 assert((await stat(join(portable, "VibeCodingStudio.exe"))).isFile(), "Build the VibeCodingStudio portable folder first.");
 
@@ -160,8 +161,8 @@ try {
   await page.evaluate(() => window.kaya.action("remove", "vibecodingstudio", "fr"));
   assert.equal(await lstat(runtimes).catch(error => error.code), "ENOENT");
   assert.deepEqual(await page.evaluate(() => window.kaya.action("installed")), []);
-  const sitesAfter = await readdir(sites).catch(() => null);
-  assert.deepEqual(sitesAfter === null ? null : sitesAfter.filter(name => sitesBefore?.includes(name)), sitesBefore, "The user's VibeWebStudio data changed.");
+  const sitesAfter = new Set(await readdir(sites).catch(() => []));
+  assert((sitesBefore ?? []).every(name => sitesAfter.has(name)), "The user's VibeWebStudio data changed.");
   console.log("Uninstalled: the program is gone, the user's sites are still there.");
 } finally {
   if (pid) await inspectStudio(pid, "Stop-Process -Id $app.Id -Force").catch(() => {});

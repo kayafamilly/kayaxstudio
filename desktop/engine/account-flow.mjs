@@ -1,6 +1,7 @@
 export const accountProtocol = "kayaxstudio";
 const geminiApps = { vibetest: "TestMe", vibepdf: "AnythingFile", oneforallvideo: "OneForAllVideo" };
-const apps = new Set([...Object.keys(geminiApps), "voiceme"]);
+// Apps the account site may name when it sends the user back to Desktop after verification.
+const apps = new Set([...Object.keys(geminiApps), "voiceme", "vibecodingstudio"]);
 export const hasGeminiFeatures = id => Object.hasOwn(geminiApps, id);
 
 export function geminiOpenPrompt(id, locale) {

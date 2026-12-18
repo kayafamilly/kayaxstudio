@@ -130,3 +130,9 @@ test("removing VibeCodingStudio frees only its own runtime", async (t) => {
   assert.deepEqual(await readdir(runtimes), ["oneforallvideo"]);
   assert.equal(await readFile(join(profile, "settings.json"), "utf8"), "{}");
 });
+
+test("the account site can send the user back to VibeCodingStudio after verification", async () => {
+  const { parseAccountReturn } = await import("../engine/account-flow.mjs");
+  assert.deepEqual(parseAccountReturn(["kayaxstudio://account/verified?locale=fr&app=vibecodingstudio"]), { locale: "fr", id: "vibecodingstudio" });
+  assert.equal(parseAccountReturn(["kayaxstudio://account/verified?locale=fr&app=unknown-app"]), null);
+});

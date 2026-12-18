@@ -14,7 +14,7 @@ for (const invalid of [link + "&token=secret", link + "&app=vibepdf", link + "#x
   "kayaxstudio://account@external.test/verified?locale=fr", "kayaxstudio://account/verified?locale=fr&app=foreign"]) {
   assert.equal(parseAccountReturn([invalid]), null);
 }
-assert.deepEqual(accountPrompt("ACCOUNT_REQUIRED", "fr").buttons, ["Se connecter", "Créer un compte", "Annuler"]);
+assert.deepEqual(accountPrompt("ACCOUNT_REQUIRED", "fr").buttons, ["Se connecter", "Créer un compte gratuit", "Annuler"]);
 assert.equal(accountPrompt("API_KEY_REQUIRED", "fr").modes[0], "key");
 
 const shell = resolve(fileURLToPath(new URL("../", import.meta.url)));
