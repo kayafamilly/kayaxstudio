@@ -1,0 +1,242 @@
+[
+  {
+    "id": "vibetest",
+    "kind": "icon",
+    "model": "google/gemini-3.1-flash-image",
+    "cost": 0.0684565,
+    "date": "2026-12-18T10:16:45.693Z",
+    "prompt": "App icon symbol for \"TestMe\", an AI coach to practise job interviews, investor pitches and foreign-language conversations out loud. One bold, instantly readable symbol: a studio microphone wrapped by two soft sound waves. Centered, about 60% of the frame, front view with a slight 3/4 depth. Made of glossy gradient glass from #ffc24b to #ff8a3d, with a soft inner glow, with the same glossy finish as the kayaXstudio logo reference. Full-bleed square: the dark background fills the whole canvas edge to edge. No rounded tile, no border, no frame. Crisp silhouette that stays readable at 48 pixels. kayaXstudio \"Prisme\" brand style: premium, minimal, modern software brand art. Deep ink background (#08090f) with a soft volumetric glow behind the subject. Glossy translucent glass and smooth enamel materials, soft studio rim light, subtle reflections, clean vector-like 3D forms with rounded edges. Brand signature: a few small square pixels detach from the top-right of the main shape and float away, exactly like the pixels escaping the K in the kayaXstudio logo reference. Use the logo reference only for its material, lighting and pixel motif: never draw the letter K. Absolutely no text, letters, numbers, words, brand logos or watermark. No people, no hands, no UI screenshots."
+  },
+  {
+    "id": "vibetest",
+    "kind": "cover",
+    "model": "google/gemini-3.1-flash-lite-image",
+    "cost": 0.03479375,
+    "date": "2026-12-18T10:17:07.579Z",
+    "prompt": "Wide cinematic key visual for \"TestMe\", an AI coach to practise job interviews, investor pitches and foreign-language conversations out loud. The first reference image is this app's icon: keep its exact symbol, colours and glass material. Show that symbol as a large 3D glass object slightly left of center, with soft concentric sound waves and a few floating rounded speech bubbles, and small square pixels drifting off to the upper right. Soft gradient light in #ffc24b and #ff8a3d, calm negative space on the right third, subtle reflection on a dark glossy floor. kayaXstudio \"Prisme\" brand style: premium, minimal, modern software brand art. Deep ink background (#08090f) with a soft volumetric glow behind the subject. Glossy translucent glass and smooth enamel materials, soft studio rim light, subtle reflections, clean vector-like 3D forms with rounded edges. Brand signature: a few small square pixels detach from the top-right of the main shape and float away, exactly like the pixels escaping the K in the kayaXstudio logo reference. Use the logo reference only for its material, lighting and pixel motif: never draw the letter K. Absolutely no text, letters, numbers, words, brand logos or watermark. No people, no hands, no UI screenshots."
+  },
+  {
+    "id": "voiceme",
+    "kind": "icon",
+    "model": "google/gemini-3.1-flash-image",
+    "cost": 0.067903,
+    "date": "2026-12-18T10:17:17.532Z",
+    "prompt": "App icon symbol for \"VoiceMe\", clones your own voice locally and turns any text into natural speech. One bold, instantly readable symbol: a glowing orb emitting a flowing voice waveform ribbon. Centered, about 60% of the frame, front view with a slight 3/4 depth. Made of glossy gradient glass from #ff8ad8 to #9d5cff, with a soft inner glow, with the same glossy finish as the kayaXstudio logo reference. Full-bleed square: the dark background fills the whole canvas edge to edge. No rounded tile, no border, no frame. Crisp silhouette that stays readable at 48 pixels. kayaXstudio \"Prisme\" brand style: premium, minimal, modern software brand art. Deep ink background (#08090f) with a soft volumetric glow behind the subject. Glossy translucent glass and smooth enamel materials, soft studio rim light, subtle reflections, clean vector-like 3D forms with rounded edges. Brand signature: a few small square pixels detach from the top-right of the main shape and float away, exactly like the pixels escaping the K in the kayaXstudio logo reference. Use the logo reference only for its material, lighting and pixel motif: never draw the letter K. Absolutely no text, letters, numbers, words, brand logos or watermark. No people, no hands, no UI screenshots."
+  },
+  {
+    "id": "voiceme",
+    "kind": "cover",
+    "model": "google/gemini-3.1-flash-lite-image",
+    "cost": 0.0347805,
+    "date": "2026-12-18T10:17:22.440Z",
+    "prompt": "Wide cinematic key visual for \"VoiceMe\", clones your own voice locally and turns any text into natural speech. The first reference image is this app's icon: keep its exact symbol, colours and glass material. Show that symbol as a large 3D glass object slightly left of center, with a long flowing waveform ribbon unfurling from a glowing orb, and small square pixels drifting off to the upper right. Soft gradient light in #ff8ad8 and #9d5cff, calm negative space on the right third, subtle reflection on a dark glossy floor. kayaXstudio \"Prisme\" brand style: premium, minimal, modern software brand art. Deep ink background (#08090f) with a soft volumetric glow behind the subject. Glossy translucent glass and smooth enamel materials, soft studio rim light, subtle reflections, clean vector-like 3D forms with rounded edges. Brand signature: a few small square pixels detach from the top-right of the main shape and float away, exactly like the pixels escaping the K in the kayaXstudio logo reference. Use the logo reference only for its material, lighting and pixel motif: never draw the letter K. Absolutely no text, letters, numbers, words, brand logos or watermark. No people, no hands, no UI screenshots."
+  },
+  {
+    "id": "vibepdf",
+    "kind": "icon",
+    "model": "google/gemini-3.1-flash-image",
+    "cost": 0.0685985,
+    "date": "2026-12-18T10:17:29.106Z",
+    "prompt": "App icon symbol for \"AnythingFile\", an agent that merges, converts, translates and signs your documents. One bold, instantly readable symbol: a fanned stack of three glass document sheets with a small four-point spark. Centered, about 60% of the frame, front view with a slight 3/4 depth. Made of glossy gradient glass from #2ee6a6 to #12c6ee, with a soft inner glow, with the same glossy finish as the kayaXstudio logo reference. Full-bleed square: the dark background fills the whole canvas edge to edge. No rounded tile, no border, no frame. Crisp silhouette that stays readable at 48 pixels. kayaXstudio \"Prisme\" brand style: premium, minimal, modern software brand art. Deep ink background (#08090f) with a soft volumetric glow behind the subject. Glossy translucent glass and smooth enamel materials, soft studio rim light, subtle reflections, clean vector-like 3D forms with rounded edges. Brand signature: a few small square pixels detach from the top-right of the main shape and float away, exactly like the pixels escaping the K in the kayaXstudio logo reference. Use the logo reference only for its material, lighting and pixel motif: never draw the letter K. Absolutely no text, letters, numbers, words, brand logos or watermark. No people, no hands, no UI screenshots."
+  },
+  {
+    "id": "vibepdf",
+    "kind": "cover",
+    "model": "google/gemini-3.1-flash-lite-image",
+    "cost": 0.0348515,
+    "date": "2026-12-18T10:17:33.640Z",
+    "prompt": "Wide cinematic key visual for \"AnythingFile\", an agent that merges, converts, translates and signs your documents. The first reference image is this app's icon: keep its exact symbol, colours and glass material. Show that symbol as a large 3D glass object slightly left of center, with glass document sheets gliding and merging into one, with a small spark, and small square pixels drifting off to the upper right. Soft gradient light in #2ee6a6 and #12c6ee, calm negative space on the right third, subtle reflection on a dark glossy floor. kayaXstudio \"Prisme\" brand style: premium, minimal, modern software brand art. Deep ink background (#08090f) with a soft volumetric glow behind the subject. Glossy translucent glass and smooth enamel materials, soft studio rim light, subtle reflections, clean vector-like 3D forms with rounded edges. Brand signature: a few small square pixels detach from the top-right of the main shape and float away, exactly like the pixels escaping the K in the kayaXstudio logo reference. Use the logo reference only for its material, lighting and pixel motif: never draw the letter K. Absolutely no text, letters, numbers, words, brand logos or watermark. No people, no hands, no UI screenshots."
+  },
+  {
+    "id": "oneforallvideo",
+    "kind": "icon",
+    "model": "google/gemini-3.1-flash-image",
+    "cost": 0.0685995,
+    "date": "2026-12-18T10:17:40.205Z",
+    "prompt": "App icon symbol for \"OneForAllVideo\", an AI video editor that understands your footage. One bold, instantly readable symbol: a glass film frame holding a rounded play triangle. Centered, about 60% of the frame, front view with a slight 3/4 depth. Made of glossy gradient glass from #ff7a59 to #ff3d6e, with a soft inner glow, with the same glossy finish as the kayaXstudio logo reference. Full-bleed square: the dark background fills the whole canvas edge to edge. No rounded tile, no border, no frame. Crisp silhouette that stays readable at 48 pixels. kayaXstudio \"Prisme\" brand style: premium, minimal, modern software brand art. Deep ink background (#08090f) with a soft volumetric glow behind the subject. Glossy translucent glass and smooth enamel materials, soft studio rim light, subtle reflections, clean vector-like 3D forms with rounded edges. Brand signature: a few small square pixels detach from the top-right of the main shape and float away, exactly like the pixels escaping the K in the kayaXstudio logo reference. Use the logo reference only for its material, lighting and pixel motif: never draw the letter K. Absolutely no text, letters, numbers, words, brand logos or watermark. No people, no hands, no UI screenshots."
+  },
+  {
+    "id": "oneforallvideo",
+    "kind": "cover",
+    "model": "google/gemini-3.1-flash-lite-image",
+    "cost": 0.034869,
+    "date": "2026-12-18T10:17:45.322Z",
+    "prompt": "Wide cinematic key visual for \"OneForAllVideo\", an AI video editor that understands your footage. The first reference image is this app's icon: keep its exact symbol, colours and glass material. Show that symbol as a large 3D glass object slightly left of center, with a strip of floating glass film frames curving through space around a play triangle, and small square pixels drifting off to the upper right. Soft gradient light in #ff7a59 and #ff3d6e, calm negative space on the right third, subtle reflection on a dark glossy floor. kayaXstudio \"Prisme\" brand style: premium, minimal, modern software brand art. Deep ink background (#08090f) with a soft volumetric glow behind the subject. Glossy translucent glass and smooth enamel materials, soft studio rim light, subtle reflections, clean vector-like 3D forms with rounded edges. Brand signature: a few small square pixels detach from the top-right of the main shape and float away, exactly like the pixels escaping the K in the kayaXstudio logo reference. Use the logo reference only for its material, lighting and pixel motif: never draw the letter K. Absolutely no text, letters, numbers, words, brand logos or watermark. No people, no hands, no UI screenshots."
+  },
+  {
+    "id": "nomadrent",
+    "kind": "icon",
+    "model": "google/gemini-3.1-flash-image",
+    "cost": 0.0685035,
+    "date": "2026-12-18T10:17:52.262Z",
+    "prompt": "App icon symbol for \"NomadRent\", a rental search agent that shortlists places to stay for your trip. One bold, instantly readable symbol: a small modern house with a map location pin above it. Centered, about 60% of the frame, front view with a slight 3/4 depth. Made of glossy gradient glass from #7dd3fc to #3b6cf6, with a soft inner glow, with the same glossy finish as the kayaXstudio logo reference. Full-bleed square: the dark background fills the whole canvas edge to edge. No rounded tile, no border, no frame. Crisp silhouette that stays readable at 48 pixels. kayaXstudio \"Prisme\" brand style: premium, minimal, modern software brand art. Deep ink background (#08090f) with a soft volumetric glow behind the subject. Glossy translucent glass and smooth enamel materials, soft studio rim light, subtle reflections, clean vector-like 3D forms with rounded edges. Brand signature: a few small square pixels detach from the top-right of the main shape and float away, exactly like the pixels escaping the K in the kayaXstudio logo reference. Use the logo reference only for its material, lighting and pixel motif: never draw the letter K. Absolutely no text, letters, numbers, words, brand logos or watermark. No people, no hands, no UI screenshots."
+  },
+  {
+    "id": "nomadrent",
+    "kind": "cover",
+    "model": "google/gemini-3.1-flash-lite-image",
+    "cost": 0.0342275,
+    "date": "2026-12-18T10:17:58.652Z",
+    "prompt": "Wide cinematic key visual for \"NomadRent\", a rental search agent that shortlists places to stay for your trip. The first reference image is this app's icon: keep its exact symbol, colours and glass material. Show that symbol as a large 3D glass object slightly left of center, with a small glass globe and floating rounded listing cards around a little house, and small square pixels drifting off to the upper right. Soft gradient light in #7dd3fc and #3b6cf6, calm negative space on the right third, subtle reflection on a dark glossy floor. kayaXstudio \"Prisme\" brand style: premium, minimal, modern software brand art. Deep ink background (#08090f) with a soft volumetric glow behind the subject. Glossy translucent glass and smooth enamel materials, soft studio rim light, subtle reflections, clean vector-like 3D forms with rounded edges. Brand signature: a few small square pixels detach from the top-right of the main shape and float away, exactly like the pixels escaping the K in the kayaXstudio logo reference. Use the logo reference only for its material, lighting and pixel motif: never draw the letter K. Absolutely no text, letters, numbers, words, brand logos or watermark. No people, no hands, no UI screenshots."
+  },
+  {
+    "id": "shadow",
+    "kind": "icon",
+    "model": "google/gemini-3.1-flash-image",
+    "cost": 0.067904,
+    "date": "2026-12-18T10:18:09.059Z",
+    "prompt": "App icon symbol for \"Shadow\", a hands-free voice assistant for Android phones. One bold, instantly readable symbol: a sleek smartphone silhouette with a soft glowing voice wave in front of it. Centered, about 60% of the frame, front view with a slight 3/4 depth. Made of glossy gradient glass from #a5b4fc to #5b3cf0, with a soft inner glow, with the same glossy finish as the kayaXstudio logo reference. Full-bleed square: the dark background fills the whole canvas edge to edge. No rounded tile, no border, no frame. Crisp silhouette that stays readable at 48 pixels. kayaXstudio \"Prisme\" brand style: premium, minimal, modern software brand art. Deep ink background (#08090f) with a soft volumetric glow behind the subject. Glossy translucent glass and smooth enamel materials, soft studio rim light, subtle reflections, clean vector-like 3D forms with rounded edges. Brand signature: a few small square pixels detach from the top-right of the main shape and float away, exactly like the pixels escaping the K in the kayaXstudio logo reference. Use the logo reference only for its material, lighting and pixel motif: never draw the letter K. Absolutely no text, letters, numbers, words, brand logos or watermark. No people, no hands, no UI screenshots."
+  },
+  {
+    "id": "shadow",
+    "kind": "cover",
+    "model": "google/gemini-3.1-flash-lite-image",
+    "cost": 0.03422625,
+    "date": "2026-12-18T10:18:15.683Z",
+    "prompt": "Wide cinematic key visual for \"Shadow\", a hands-free voice assistant for Android phones. The first reference image is this app's icon: keep its exact symbol, colours and glass material. Show that symbol as a large 3D glass object slightly left of center, with a floating smartphone casting a soft coloured shadow, with gentle voice waves, and small square pixels drifting off to the upper right. Soft gradient light in #a5b4fc and #5b3cf0, calm negative space on the right third, subtle reflection on a dark glossy floor. kayaXstudio \"Prisme\" brand style: premium, minimal, modern software brand art. Deep ink background (#08090f) with a soft volumetric glow behind the subject. Glossy translucent glass and smooth enamel materials, soft studio rim light, subtle reflections, clean vector-like 3D forms with rounded edges. Brand signature: a few small square pixels detach from the top-right of the main shape and float away, exactly like the pixels escaping the K in the kayaXstudio logo reference. Use the logo reference only for its material, lighting and pixel motif: never draw the letter K. Absolutely no text, letters, numbers, words, brand logos or watermark. No people, no hands, no UI screenshots."
+  },
+  {
+    "id": "potentialai",
+    "kind": "icon",
+    "model": "google/gemini-3.1-flash-image",
+    "cost": 0.068665,
+    "date": "2026-12-18T10:18:22.492Z",
+    "prompt": "App icon symbol for \"PotentialAI\", turns a hiring brief into a tailored assessment with case studies. One bold, instantly readable symbol: a four-point star rising above three ascending steps. Centered, about 60% of the frame, front view with a slight 3/4 depth. Made of glossy gradient glass from #d9f99d to #22c55e, with a soft inner glow, with the same glossy finish as the kayaXstudio logo reference. Full-bleed square: the dark background fills the whole canvas edge to edge. No rounded tile, no border, no frame. Crisp silhouette that stays readable at 48 pixels. kayaXstudio \"Prisme\" brand style: premium, minimal, modern software brand art. Deep ink background (#08090f) with a soft volumetric glow behind the subject. Glossy translucent glass and smooth enamel materials, soft studio rim light, subtle reflections, clean vector-like 3D forms with rounded edges. Brand signature: a few small square pixels detach from the top-right of the main shape and float away, exactly like the pixels escaping the K in the kayaXstudio logo reference. Use the logo reference only for its material, lighting and pixel motif: never draw the letter K. Absolutely no text, letters, numbers, words, brand logos or watermark. No people, no hands, no UI screenshots."
+  },
+  {
+    "id": "potentialai",
+    "kind": "cover",
+    "model": "google/gemini-3.1-flash-lite-image",
+    "cost": 0.0348185,
+    "date": "2026-12-18T10:18:27.185Z",
+    "prompt": "Wide cinematic key visual for \"PotentialAI\", turns a hiring brief into a tailored assessment with case studies. The first reference image is this app's icon: keep its exact symbol, colours and glass material. Show that symbol as a large 3D glass object slightly left of center, with ascending glass steps leading to a bright four-point star, with floating case-study cards, and small square pixels drifting off to the upper right. Soft gradient light in #d9f99d and #22c55e, calm negative space on the right third, subtle reflection on a dark glossy floor. kayaXstudio \"Prisme\" brand style: premium, minimal, modern software brand art. Deep ink background (#08090f) with a soft volumetric glow behind the subject. Glossy translucent glass and smooth enamel materials, soft studio rim light, subtle reflections, clean vector-like 3D forms with rounded edges. Brand signature: a few small square pixels detach from the top-right of the main shape and float away, exactly like the pixels escaping the K in the kayaXstudio logo reference. Use the logo reference only for its material, lighting and pixel motif: never draw the letter K. Absolutely no text, letters, numbers, words, brand logos or watermark. No people, no hands, no UI screenshots."
+  },
+  {
+    "id": "vocalia",
+    "kind": "icon",
+    "model": "google/gemini-3.1-flash-image",
+    "cost": 0.0686,
+    "date": "2026-12-18T10:18:34.390Z",
+    "prompt": "App icon symbol for \"Vocalia\", translates a conversation aloud so two people can each speak their own language. One bold, instantly readable symbol: two overlapping rounded speech bubbles linked by a sound wave. Centered, about 60% of the frame, front view with a slight 3/4 depth. Made of glossy gradient glass from #99f6e4 to #0891b2, with a soft inner glow, with the same glossy finish as the kayaXstudio logo reference. Full-bleed square: the dark background fills the whole canvas edge to edge. No rounded tile, no border, no frame. Crisp silhouette that stays readable at 48 pixels. kayaXstudio \"Prisme\" brand style: premium, minimal, modern software brand art. Deep ink background (#08090f) with a soft volumetric glow behind the subject. Glossy translucent glass and smooth enamel materials, soft studio rim light, subtle reflections, clean vector-like 3D forms with rounded edges. Brand signature: a few small square pixels detach from the top-right of the main shape and float away, exactly like the pixels escaping the K in the kayaXstudio logo reference. Use the logo reference only for its material, lighting and pixel motif: never draw the letter K. Absolutely no text, letters, numbers, words, brand logos or watermark. No people, no hands, no UI screenshots."
+  },
+  {
+    "id": "vocalia",
+    "kind": "cover",
+    "model": "google/gemini-3.1-flash-lite-image",
+    "cost": 0.0347845,
+    "date": "2026-12-18T10:18:39.156Z",
+    "prompt": "Wide cinematic key visual for \"Vocalia\", translates a conversation aloud so two people can each speak their own language. The first reference image is this app's icon: keep its exact symbol, colours and glass material. Show that symbol as a large 3D glass object slightly left of center, with two speech bubbles facing each other, exchanging a flowing sound wave, and small square pixels drifting off to the upper right. Soft gradient light in #99f6e4 and #0891b2, calm negative space on the right third, subtle reflection on a dark glossy floor. kayaXstudio \"Prisme\" brand style: premium, minimal, modern software brand art. Deep ink background (#08090f) with a soft volumetric glow behind the subject. Glossy translucent glass and smooth enamel materials, soft studio rim light, subtle reflections, clean vector-like 3D forms with rounded edges. Brand signature: a few small square pixels detach from the top-right of the main shape and float away, exactly like the pixels escaping the K in the kayaXstudio logo reference. Use the logo reference only for its material, lighting and pixel motif: never draw the letter K. Absolutely no text, letters, numbers, words, brand logos or watermark. No people, no hands, no UI screenshots."
+  },
+  {
+    "id": "vibemobilestudio",
+    "kind": "icon",
+    "model": "google/gemini-3.1-flash-image",
+    "cost": 0.067906,
+    "date": "2026-12-18T10:18:48.546Z",
+    "prompt": "App icon symbol for \"VibeMobileStudio\", turns a mobile app idea into a testable prototype. One bold, instantly readable symbol: a smartphone with three small glass interface cards popping out of its screen. Centered, about 60% of the frame, front view with a slight 3/4 depth. Made of glossy gradient glass from #f5d0fe to #c026d3, with a soft inner glow, with the same glossy finish as the kayaXstudio logo reference. Full-bleed square: the dark background fills the whole canvas edge to edge. No rounded tile, no border, no frame. Crisp silhouette that stays readable at 48 pixels. kayaXstudio \"Prisme\" brand style: premium, minimal, modern software brand art. Deep ink background (#08090f) with a soft volumetric glow behind the subject. Glossy translucent glass and smooth enamel materials, soft studio rim light, subtle reflections, clean vector-like 3D forms with rounded edges. Brand signature: a few small square pixels detach from the top-right of the main shape and float away, exactly like the pixels escaping the K in the kayaXstudio logo reference. Use the logo reference only for its material, lighting and pixel motif: never draw the letter K. Absolutely no text, letters, numbers, words, brand logos or watermark. No people, no hands, no UI screenshots."
+  },
+  {
+    "id": "vibemobilestudio",
+    "kind": "cover",
+    "model": "google/gemini-3.1-flash-lite-image",
+    "cost": 0.0349445,
+    "date": "2026-12-18T10:18:53.578Z",
+    "prompt": "Wide cinematic key visual for \"VibeMobileStudio\", turns a mobile app idea into a testable prototype. The first reference image is this app's icon: keep its exact symbol, colours and glass material. Show that symbol as a large 3D glass object slightly left of center, with a smartphone with interface panels assembling in the air like building blocks, and small square pixels drifting off to the upper right. Soft gradient light in #f5d0fe and #c026d3, calm negative space on the right third, subtle reflection on a dark glossy floor. kayaXstudio \"Prisme\" brand style: premium, minimal, modern software brand art. Deep ink background (#08090f) with a soft volumetric glow behind the subject. Glossy translucent glass and smooth enamel materials, soft studio rim light, subtle reflections, clean vector-like 3D forms with rounded edges. Brand signature: a few small square pixels detach from the top-right of the main shape and float away, exactly like the pixels escaping the K in the kayaXstudio logo reference. Use the logo reference only for its material, lighting and pixel motif: never draw the letter K. Absolutely no text, letters, numbers, words, brand logos or watermark. No people, no hands, no UI screenshots."
+  },
+  {
+    "id": "gmailvibe",
+    "kind": "icon",
+    "model": "google/gemini-3.1-flash-image",
+    "cost": 0.0686235,
+    "date": "2026-12-18T10:19:00.663Z",
+    "prompt": "App icon symbol for \"GmailVibe\", a voice assistant that finds, summarises and drafts your emails. One bold, instantly readable symbol: a plain envelope with a small sound wave rising from its flap. Centered, about 60% of the frame, front view with a slight 3/4 depth. Made of glossy gradient glass from #fecaca to #e11d48, with a soft inner glow, with the same glossy finish as the kayaXstudio logo reference. Full-bleed square: the dark background fills the whole canvas edge to edge. No rounded tile, no border, no frame. Crisp silhouette that stays readable at 48 pixels. kayaXstudio \"Prisme\" brand style: premium, minimal, modern software brand art. Deep ink background (#08090f) with a soft volumetric glow behind the subject. Glossy translucent glass and smooth enamel materials, soft studio rim light, subtle reflections, clean vector-like 3D forms with rounded edges. Brand signature: a few small square pixels detach from the top-right of the main shape and float away, exactly like the pixels escaping the K in the kayaXstudio logo reference. Use the logo reference only for its material, lighting and pixel motif: never draw the letter K. Absolutely no text, letters, numbers, words, brand logos or watermark. No people, no hands, no UI screenshots."
+  },
+  {
+    "id": "gmailvibe",
+    "kind": "cover",
+    "model": "google/gemini-3.1-flash-lite-image",
+    "cost": 0.03483425,
+    "date": "2026-12-18T10:19:05.851Z",
+    "prompt": "Wide cinematic key visual for \"GmailVibe\", a voice assistant that finds, summarises and drafts your emails. The first reference image is this app's icon: keep its exact symbol, colours and glass material. Show that symbol as a large 3D glass object slightly left of center, with floating envelopes and a ribbon of sound weaving between them, and small square pixels drifting off to the upper right. Soft gradient light in #fecaca and #e11d48, calm negative space on the right third, subtle reflection on a dark glossy floor. kayaXstudio \"Prisme\" brand style: premium, minimal, modern software brand art. Deep ink background (#08090f) with a soft volumetric glow behind the subject. Glossy translucent glass and smooth enamel materials, soft studio rim light, subtle reflections, clean vector-like 3D forms with rounded edges. Brand signature: a few small square pixels detach from the top-right of the main shape and float away, exactly like the pixels escaping the K in the kayaXstudio logo reference. Use the logo reference only for its material, lighting and pixel motif: never draw the letter K. Absolutely no text, letters, numbers, words, brand logos or watermark. No people, no hands, no UI screenshots."
+  },
+  {
+    "id": "vibear",
+    "kind": "icon",
+    "model": "google/gemini-3.1-flash-image",
+    "cost": 0.068443,
+    "date": "2026-12-18T10:19:12.920Z",
+    "prompt": "App icon symbol for \"VibeAR\", scans an object with a phone camera and places a 3D copy at life size in another room. One bold, instantly readable symbol: a glass cube inside four AR corner brackets. Centered, about 60% of the frame, front view with a slight 3/4 depth. Made of glossy gradient glass from #c7d2fe to #8e2df5, with a soft inner glow, with the same glossy finish as the kayaXstudio logo reference. Full-bleed square: the dark background fills the whole canvas edge to edge. No rounded tile, no border, no frame. Crisp silhouette that stays readable at 48 pixels. kayaXstudio \"Prisme\" brand style: premium, minimal, modern software brand art. Deep ink background (#08090f) with a soft volumetric glow behind the subject. Glossy translucent glass and smooth enamel materials, soft studio rim light, subtle reflections, clean vector-like 3D forms with rounded edges. Brand signature: a few small square pixels detach from the top-right of the main shape and float away, exactly like the pixels escaping the K in the kayaXstudio logo reference. Use the logo reference only for its material, lighting and pixel motif: never draw the letter K. Absolutely no text, letters, numbers, words, brand logos or watermark. No people, no hands, no UI screenshots."
+  },
+  {
+    "id": "vibear",
+    "kind": "cover",
+    "model": "google/gemini-3.1-flash-lite-image",
+    "cost": 0.0348645,
+    "date": "2026-12-18T10:19:18.146Z",
+    "prompt": "Wide cinematic key visual for \"VibeAR\", scans an object with a phone camera and places a 3D copy at life size in another room. The first reference image is this app's icon: keep its exact symbol, colours and glass material. Show that symbol as a large 3D glass object slightly left of center, with a glass object being reconstructed from points and small cubes inside AR corner brackets, and small square pixels drifting off to the upper right. Soft gradient light in #c7d2fe and #8e2df5, calm negative space on the right third, subtle reflection on a dark glossy floor. kayaXstudio \"Prisme\" brand style: premium, minimal, modern software brand art. Deep ink background (#08090f) with a soft volumetric glow behind the subject. Glossy translucent glass and smooth enamel materials, soft studio rim light, subtle reflections, clean vector-like 3D forms with rounded edges. Brand signature: a few small square pixels detach from the top-right of the main shape and float away, exactly like the pixels escaping the K in the kayaXstudio logo reference. Use the logo reference only for its material, lighting and pixel motif: never draw the letter K. Absolutely no text, letters, numbers, words, brand logos or watermark. No people, no hands, no UI screenshots."
+  },
+  {
+    "id": "vibedetector",
+    "kind": "icon",
+    "model": "google/gemini-3.1-flash-image",
+    "cost": 0.068658,
+    "date": "2026-12-18T10:19:25.210Z",
+    "prompt": "App icon symbol for \"VibeDetector\", explores signs of AI generation or editing in images. One bold, instantly readable symbol: a magnifying lens over a small grid of square pixels. Centered, about 60% of the frame, front view with a slight 3/4 depth. Made of glossy gradient glass from #fde68a to #d97706, with a soft inner glow, with the same glossy finish as the kayaXstudio logo reference. Full-bleed square: the dark background fills the whole canvas edge to edge. No rounded tile, no border, no frame. Crisp silhouette that stays readable at 48 pixels. kayaXstudio \"Prisme\" brand style: premium, minimal, modern software brand art. Deep ink background (#08090f) with a soft volumetric glow behind the subject. Glossy translucent glass and smooth enamel materials, soft studio rim light, subtle reflections, clean vector-like 3D forms with rounded edges. Brand signature: a few small square pixels detach from the top-right of the main shape and float away, exactly like the pixels escaping the K in the kayaXstudio logo reference. Use the logo reference only for its material, lighting and pixel motif: never draw the letter K. Absolutely no text, letters, numbers, words, brand logos or watermark. No people, no hands, no UI screenshots."
+  },
+  {
+    "id": "vibedetector",
+    "kind": "cover",
+    "model": "google/gemini-3.1-flash-lite-image",
+    "cost": 0.03478225,
+    "date": "2026-12-18T10:19:29.681Z",
+    "prompt": "Wide cinematic key visual for \"VibeDetector\", explores signs of AI generation or editing in images. The first reference image is this app's icon: keep its exact symbol, colours and glass material. Show that symbol as a large 3D glass object slightly left of center, with a picture frame with a soft scanning beam revealing a grid of pixels, and small square pixels drifting off to the upper right. Soft gradient light in #fde68a and #d97706, calm negative space on the right third, subtle reflection on a dark glossy floor. kayaXstudio \"Prisme\" brand style: premium, minimal, modern software brand art. Deep ink background (#08090f) with a soft volumetric glow behind the subject. Glossy translucent glass and smooth enamel materials, soft studio rim light, subtle reflections, clean vector-like 3D forms with rounded edges. Brand signature: a few small square pixels detach from the top-right of the main shape and float away, exactly like the pixels escaping the K in the kayaXstudio logo reference. Use the logo reference only for its material, lighting and pixel motif: never draw the letter K. Absolutely no text, letters, numbers, words, brand logos or watermark. No people, no hands, no UI screenshots."
+  },
+  {
+    "id": "skydrop",
+    "kind": "icon",
+    "model": "google/gemini-3.1-flash-image",
+    "cost": 0.068644,
+    "date": "2026-12-18T10:19:36.596Z",
+    "prompt": "App icon symbol for \"SkyDrop\", transfers files between phones, tablets and computers. One bold, instantly readable symbol: a soft cloud with a rounded arrow dropping down from it. Centered, about 60% of the frame, front view with a slight 3/4 depth. Made of glossy gradient glass from #bae6fd to #0ea5e9, with a soft inner glow, with the same glossy finish as the kayaXstudio logo reference. Full-bleed square: the dark background fills the whole canvas edge to edge. No rounded tile, no border, no frame. Crisp silhouette that stays readable at 48 pixels. kayaXstudio \"Prisme\" brand style: premium, minimal, modern software brand art. Deep ink background (#08090f) with a soft volumetric glow behind the subject. Glossy translucent glass and smooth enamel materials, soft studio rim light, subtle reflections, clean vector-like 3D forms with rounded edges. Brand signature: a few small square pixels detach from the top-right of the main shape and float away, exactly like the pixels escaping the K in the kayaXstudio logo reference. Use the logo reference only for its material, lighting and pixel motif: never draw the letter K. Absolutely no text, letters, numbers, words, brand logos or watermark. No people, no hands, no UI screenshots."
+  },
+  {
+    "id": "skydrop",
+    "kind": "cover",
+    "model": "google/gemini-3.1-flash-lite-image",
+    "cost": 0.03480675,
+    "date": "2026-12-18T10:19:42.399Z",
+    "prompt": "Wide cinematic key visual for \"SkyDrop\", transfers files between phones, tablets and computers. The first reference image is this app's icon: keep its exact symbol, colours and glass material. Show that symbol as a large 3D glass object slightly left of center, with small glass file tiles arcing between two floating devices beneath a soft cloud, and small square pixels drifting off to the upper right. Soft gradient light in #bae6fd and #0ea5e9, calm negative space on the right third, subtle reflection on a dark glossy floor. kayaXstudio \"Prisme\" brand style: premium, minimal, modern software brand art. Deep ink background (#08090f) with a soft volumetric glow behind the subject. Glossy translucent glass and smooth enamel materials, soft studio rim light, subtle reflections, clean vector-like 3D forms with rounded edges. Brand signature: a few small square pixels detach from the top-right of the main shape and float away, exactly like the pixels escaping the K in the kayaXstudio logo reference. Use the logo reference only for its material, lighting and pixel motif: never draw the letter K. Absolutely no text, letters, numbers, words, brand logos or watermark. No people, no hands, no UI screenshots."
+  },
+  {
+    "id": "domyfinance",
+    "kind": "icon",
+    "model": "google/gemini-3.1-flash-image",
+    "cost": 0.067907,
+    "date": "2026-12-18T10:19:51.841Z",
+    "prompt": "App icon symbol for \"DoMyFinance\", an AI assistant that keeps a company's accounts, taxes and admin deadlines in order. One bold, instantly readable symbol: a rising bar chart with a small check mark. Centered, about 60% of the frame, front view with a slight 3/4 depth. Made of glossy gradient glass from #bbf7d0 to #10b981, with a soft inner glow, with the same glossy finish as the kayaXstudio logo reference. Full-bleed square: the dark background fills the whole canvas edge to edge. No rounded tile, no border, no frame. Crisp silhouette that stays readable at 48 pixels. kayaXstudio \"Prisme\" brand style: premium, minimal, modern software brand art. Deep ink background (#08090f) with a soft volumetric glow behind the subject. Glossy translucent glass and smooth enamel materials, soft studio rim light, subtle reflections, clean vector-like 3D forms with rounded edges. Brand signature: a few small square pixels detach from the top-right of the main shape and float away, exactly like the pixels escaping the K in the kayaXstudio logo reference. Use the logo reference only for its material, lighting and pixel motif: never draw the letter K. Absolutely no text, letters, numbers, words, brand logos or watermark. No people, no hands, no UI screenshots."
+  },
+  {
+    "id": "domyfinance",
+    "kind": "cover",
+    "model": "google/gemini-3.1-flash-lite-image",
+    "cost": 0.034841,
+    "date": "2026-12-18T10:19:56.740Z",
+    "prompt": "Wide cinematic key visual for \"DoMyFinance\", an AI assistant that keeps a company's accounts, taxes and admin deadlines in order. The first reference image is this app's icon: keep its exact symbol, colours and glass material. Show that symbol as a large 3D glass object slightly left of center, with rising glass bar charts and a calendar card with a check mark, and small square pixels drifting off to the upper right. Soft gradient light in #bbf7d0 and #10b981, calm negative space on the right third, subtle reflection on a dark glossy floor. kayaXstudio \"Prisme\" brand style: premium, minimal, modern software brand art. Deep ink background (#08090f) with a soft volumetric glow behind the subject. Glossy translucent glass and smooth enamel materials, soft studio rim light, subtle reflections, clean vector-like 3D forms with rounded edges. Brand signature: a few small square pixels detach from the top-right of the main shape and float away, exactly like the pixels escaping the K in the kayaXstudio logo reference. Use the logo reference only for its material, lighting and pixel motif: never draw the letter K. Absolutely no text, letters, numbers, words, brand logos or watermark. No people, no hands, no UI screenshots."
+  },
+  {
+    "id": "shadow",
+    "kind": "cover",
+    "model": "google/gemini-3.1-flash-image",
+    "cost": 0.0684525,
+    "date": "2026-12-18T10:20:53.798Z",
+    "prompt": "Wide cinematic key visual for \"Shadow\", a hands-free voice assistant for Android phones. The first reference image is this app's icon: keep its exact symbol, colours and glass material. Show that symbol as a large 3D glass object slightly left of center, with a floating smartphone casting a soft coloured shadow, with gentle voice waves, and small square pixels drifting off to the upper right. Soft gradient light in #a5b4fc and #5b3cf0, calm negative space on the right third, subtle reflection on a dark glossy floor. kayaXstudio \"Prisme\" brand style: premium, minimal, modern software brand art. Deep ink background (#08090f) with a soft volumetric glow behind the subject. Glossy translucent glass and smooth enamel materials, soft studio rim light, subtle reflections, clean vector-like 3D forms with rounded edges. Brand signature: a few small square pixels detach from the top-right of the main shape and float away, exactly like the pixels escaping the K in the kayaXstudio logo reference. Use the logo reference only for its material, lighting and pixel motif: never draw the letter K. Absolutely no text, letters, numbers, words, brand logos or watermark. No people, no hands, no UI screenshots."
+  },
+  {
+    "id": "vibemobilestudio",
+    "kind": "cover",
+    "model": "google/gemini-3.1-flash-image",
+    "cost": 0.069009,
+    "date": "2026-12-18T10:21:01.429Z",
+    "prompt": "Wide cinematic key visual for \"VibeMobileStudio\", turns a mobile app idea into a testable prototype. The first reference image is this app's icon: keep its exact symbol, colours and glass material. Show that symbol as a large 3D glass object slightly left of center, with a smartphone with interface panels assembling in the air like building blocks, and small square pixels drifting off to the upper right. Soft gradient light in #f5d0fe and #c026d3, calm negative space on the right third, subtle reflection on a dark glossy floor. kayaXstudio \"Prisme\" brand style: premium, minimal, modern software brand art. Deep ink background (#08090f) with a soft volumetric glow behind the subject. Glossy translucent glass and smooth enamel materials, soft studio rim light, subtle reflections, clean vector-like 3D forms with rounded edges. Brand signature: a few small square pixels detach from the top-right of the main shape and float away, exactly like the pixels escaping the K in the kayaXstudio logo reference. Use the logo reference only for its material, lighting and pixel motif: never draw the letter K. Absolutely no text, letters, numbers, words, brand logos or watermark. No people, no hands, no UI screenshots."
+  }
+]
