@@ -12,6 +12,7 @@ import { createProviders } from "./providers.mjs";
 import { createVoiceMe, removeAbandonedVoiceMeJobs } from "./voiceme.mjs";
 import { installModel, readModelCatalog, removeVoiceMeAssets } from "./voiceme-assets.mjs";
 import { installOneForAllVideo, launchOneForAllVideo, oneForAllVideoId, removeOneForAllVideoRuntime } from "./oneforallvideo.mjs";
+import { installVibeCodingStudio, launchVibeCodingStudio, removeVibeCodingStudioRuntime, vibeCodingStudioId } from "./vibecodingstudio.mjs";
 import { createFileWorkspace } from "./anythingpdf/workspace.mjs";
 import { createModuleResolver, readFileModules } from "./anythingpdf/modules.mjs";
 import { MAX_FILE_PLAN_BYTES } from "./anythingpdf/operations.mjs";
@@ -39,11 +40,15 @@ const busy = new Set();
 const localAgents = new Map();
 const pdfWorkspaces = new Map();
 let oneForAllVideoProcess;
+let vibeCodingStudioProcess;
 let pendingVideoLaunchError;
 let pendingStoreScreen;
 let providers;
 const storeProviders = () => providers ??= createProviders(join(app.getPath("userData"), "providers"));
 const oneForAllVideoRuntime = () => join(app.getPath("userData"), "runtimes", oneForAllVideoId);
+const vibeCodingStudioRuntime = () => join(app.getPath("userData"), "runtimes", vibeCodingStudioId);
+// Separate Windows programs started by the Store; while one runs, the Store stays open and does not restart.
+const externalAppRunning = () => Boolean(oneForAllVideoProcess?.connected || vibeCodingStudioProcess?.connected);
 const storeLocaleFile = () => join(app.getPath("userData"), "store-locale");
 let updatePrompts;
 const appUpdatePrompts = () => updatePrompts ??= createUpdatePrompts(join(app.getPath("userData"), "app-updates.json"));
@@ -533,6 +538,7 @@ async function pendingAppUpdates() {
 async function openAgent(id, locale, progress, skipKeyGuide = false, skipOptionalUpdate = false) {
   const existingWindow = windows.get(id);
   const existingVideo = id === oneForAllVideoId && oneForAllVideoProcess;
+  const existingStudio = id === vibeCodingStudioId && vibeCodingStudioProcess;
   if (!skipKeyGuide && hasGeminiFeatures(id) && (existingWindow || existingVideo?.connected)) {
     const access = await authorizeApp(id, "open").catch(() => null);
     if (access?.keySetupRequired) {
@@ -547,6 +553,10 @@ async function openAgent(id, locale, progress, skipKeyGuide = false, skipOptiona
   }
   if (existingVideo?.connected) {
     existingVideo.send("oneforallvideo:focus", () => {});
+    return;
+  }
+  if (existingStudio?.connected) {
+    existingStudio.send("vibecodingstudio:focus", () => {});
     return;
   }
   const { state, offline } = await appUpdate(id);
@@ -565,6 +575,19 @@ async function openAgent(id, locale, progress, skipKeyGuide = false, skipOptiona
     child.once("exit", (code) => {
       if (oneForAllVideoProcess === child) oneForAllVideoProcess = undefined;
       if (code !== null && code !== 0) reportVideoLaunchError("VIDEO_START_FAILED");
+      if (BrowserWindow.getAllWindows().length === 0) app.quit();
+    });
+    return;
+  }
+  if (id === vibeCodingStudioId && bundle.permissions.includes("vibecodingstudio-local")) {
+    const profile = join(app.getPath("userData"), "agent-profiles", vibeCodingStudioId);
+    await mkdir(profile, { recursive: true });
+    // VibeCodingStudio uses the user's own AI (Antigravity or OpenRouter key), so it sends the Store no requests.
+    const child = await launchVibeCodingStudio(vibeCodingStudioRuntime(), profile, bundle, () => {}, progress);
+    vibeCodingStudioProcess = child;
+    child.once("exit", (code) => {
+      if (vibeCodingStudioProcess === child) vibeCodingStudioProcess = undefined;
+      if (code !== null && code !== 0) reportVideoLaunchError("VIBECODING_START_FAILED");
       if (BrowserWindow.getAllWindows().length === 0) app.quit();
     });
     return;
@@ -817,10 +840,14 @@ function registerCommands() {
       if (action === "open") return await openAgent(id, locale, publishProgress, false, deleteVoice === true);
       if (action === "install") {
         const previous = await store.load(id).catch(() => null);
-        const item = await store.install(id, (value) => publishProgress(id === "voiceme" || id === oneForAllVideoId ? value * .05 : value), async (bundle) => {
+        const item = await store.install(id, (value) => publishProgress(id === "voiceme" || id === oneForAllVideoId || id === vibeCodingStudioId ? value * .05 : value), async (bundle) => {
           if (bundle.permissions.includes("oneforallvideo-local")) {
             if (oneForAllVideoProcess) throw new Error("APP_BUSY");
             await installOneForAllVideo(oneForAllVideoRuntime(), bundle, feed, (value) => publishProgress(.05 + .95 * value));
+          }
+          if (bundle.permissions.includes("vibecodingstudio-local")) {
+            if (vibeCodingStudioProcess) throw new Error("APP_BUSY");
+            await installVibeCodingStudio(vibeCodingStudioRuntime(), bundle, feed, (value) => publishProgress(.05 + .95 * value));
           }
           if (bundle.permissions.includes("voiceme-local")) {
             if (windows.has(id)) throw new Error("VOICEME_CLOSE_FIRST");
@@ -855,6 +882,11 @@ function registerCommands() {
         if (id === oneForAllVideoId) {
           if (oneForAllVideoProcess) throw new Error("APP_BUSY");
           await removeOneForAllVideoRuntime(app.getPath("userData"));
+        }
+        if (id === vibeCodingStudioId) {
+          if (vibeCodingStudioProcess) throw new Error("APP_BUSY");
+          // Only the program is removed: the user's sites stay in %LOCALAPPDATA%\VibeWebStudio.
+          await removeVibeCodingStudioRuntime(app.getPath("userData"));
         }
         if (id === "voiceme") {
           if (windows.has(id)) throw new Error("VOICEME_CLOSE_FIRST");
@@ -921,6 +953,7 @@ async function openFromArguments(args) {
     if (/^APP_UPDATE_(?:REQUIRED|AVAILABLE)$/.test(error.message)) offerAppUpdate(id, { open: true });
     else if (accountErrors.has(error.message)) notifyAccount(error.message, id, locale, storeWindow, true);
     else if (id === oneForAllVideoId) reportVideoLaunchError(error.message === "VIDEO_RUNTIME_INVALID" ? error.message : "VIDEO_START_FAILED");
+    else if (id === vibeCodingStudioId) reportVideoLaunchError(error.message === "VIBECODING_RUNTIME_INVALID" ? error.message : "VIBECODING_START_FAILED");
   }
   finally { busy.delete(id); }
 }
@@ -946,7 +979,7 @@ else {
         onStatus: (status) => {
           if (storeWindow && !storeWindow.isDestroyed()) storeWindow.webContents.send("store:update-status", status);
         },
-        canRestart: () => !busy.size && !accountPromptOpen && !oneForAllVideoProcess?.connected &&
+        canRestart: () => !busy.size && !accountPromptOpen && !externalAppRunning() &&
           BrowserWindow.getAllWindows().every(window => window === storeWindow),
         quit: () => app.quit(),
       });
@@ -961,6 +994,6 @@ else {
   const dispatchArguments = (args) => ready.then(() => { showStore(); return openFromArguments(args); });
   app.on("second-instance", (_event, args) => void dispatchArguments(args));
   app.on("window-all-closed", () => {
-    if (!macOS && !oneForAllVideoProcess?.connected) app.quit();
+    if (!macOS && !externalAppRunning()) app.quit();
   });
 }

@@ -235,7 +235,9 @@ function App() {
   }
 
   useEffect(() => kaya.videoLaunchError(code => {
-    setNotice({ message: code === "VIDEO_RUNTIME_INVALID" ? t.videoRuntimeInvalid : t.videoStartFailed, error: true });
+    const messages = { VIDEO_RUNTIME_INVALID: t.videoRuntimeInvalid, VIDEO_START_FAILED: t.videoStartFailed,
+      VIBECODING_RUNTIME_INVALID: t.studioRuntimeInvalid, VIBECODING_START_FAILED: t.studioStartFailed };
+    setNotice({ message: messages[code] ?? t.videoStartFailed, error: true });
   }), [t]);
 
   function setLanguage(language: Locale) {
@@ -368,7 +370,7 @@ function App() {
         void offerUpdate(item.id, true);
         return false;
       }
-      const code = String(error).match(/\b(ACCOUNT_REQUIRED|SUBSCRIPTION_REQUIRED|VIDEO_ACCOUNT_REQUIRED|API_KEY_REQUIRED|SIGN_IN_REQUIRED|EMAIL_NOT_VERIFIED|TRIAL_RESERVED|ACCESS_UNAVAILABLE|ENGINE_UPDATE_REQUIRED|VOICEME_INSTALL_FAILED|VOICEME_CLOSE_FIRST|APP_CLOSE_FIRST|VIDEO_DOWNLOAD_FAILED|VIDEO_RUNTIME_INVALID|VIDEO_START_FAILED|UNSUPPORTED_PLATFORM|APP_BUSY)\b/)?.[0];
+      const code = String(error).match(/\b(ACCOUNT_REQUIRED|SUBSCRIPTION_REQUIRED|VIDEO_ACCOUNT_REQUIRED|API_KEY_REQUIRED|SIGN_IN_REQUIRED|EMAIL_NOT_VERIFIED|TRIAL_RESERVED|ACCESS_UNAVAILABLE|ENGINE_UPDATE_REQUIRED|VOICEME_INSTALL_FAILED|VOICEME_CLOSE_FIRST|APP_CLOSE_FIRST|VIDEO_DOWNLOAD_FAILED|VIDEO_RUNTIME_INVALID|VIDEO_START_FAILED|VIBECODING_DOWNLOAD_FAILED|VIBECODING_RUNTIME_INVALID|VIBECODING_START_FAILED|UNSUPPORTED_PLATFORM|APP_BUSY)\b/)?.[0];
       const errors: Record<string, string> = {
         ACCOUNT_REQUIRED: t.accountRequired, SUBSCRIPTION_REQUIRED: t.subscriptionRequired,
         VIDEO_ACCOUNT_REQUIRED: t.videoAccountRequired,
@@ -376,6 +378,7 @@ function App() {
         ACCESS_UNAVAILABLE: t.accessUnavailable, ENGINE_UPDATE_REQUIRED: t.incompatible,
         VOICEME_INSTALL_FAILED: t.voiceMeInstallFailed, VOICEME_CLOSE_FIRST: t.voiceMeCloseFirst, APP_CLOSE_FIRST: t.appCloseFirst(item.name[locale]),
         VIDEO_DOWNLOAD_FAILED: t.videoRetry, VIDEO_RUNTIME_INVALID: t.videoRuntimeInvalid, VIDEO_START_FAILED: t.videoStartFailed,
+        VIBECODING_DOWNLOAD_FAILED: t.studioRetry, VIBECODING_RUNTIME_INVALID: t.studioRuntimeInvalid, VIBECODING_START_FAILED: t.studioStartFailed,
         UNSUPPORTED_PLATFORM: item.id === "voiceme" ? t.voiceMeUnsupported : t.windowsRequired, APP_BUSY: ui.actionBusy,
       };
       setNotice({ message: code ? errors[code] : t.failed, error: true });

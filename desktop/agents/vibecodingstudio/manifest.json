@@ -1,0 +1,15 @@
+{
+  "id": "vibecodingstudio",
+  "version": "1.0.0",
+  "minEngineVersion": "1.11.0",
+  "kind": "agent",
+  "entry": "index.html",
+  "permissions": ["vibecodingstudio-local"],
+  "network": [],
+  "name": { "fr": "VibeCodingStudio", "en": "VibeCodingStudio" },
+  "category": { "fr": "Création de sites", "en": "Website builder" },
+  "description": {
+    "fr": "Décrivez votre site, l’IA le construit sur votre PC, puis retouchez-le en discutant. Utilise votre IA : Antigravity ou votre clé OpenRouter.",
+    "en": "Describe your website, the AI builds it on your PC, then refine it by chatting. Uses your own AI: Antigravity or your OpenRouter key."
+  }
+}

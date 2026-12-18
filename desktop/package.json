@@ -1,6 +1,6 @@
 {
   "name": "kayaxstudio-desktop",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "description": "Le store et le moteur d’exécution des applications kayaXstudio.",
   "author": "kayaXstudio",
   "homepage": "https://kayaxstudio.com",
@@ -16,6 +16,7 @@
     "build:testme": "node scripts/testme.mjs",
     "build:vibepdf": "node scripts/vibepdf.mjs",
     "build:oneforallvideo": "node scripts/oneforallvideo.mjs",
+    "build:vibecodingstudio": "node scripts/vibecodingstudio.mjs",
     "assets": "node scripts/assets.mjs",
     "release:prepare": "node scripts/release.mjs",
     "release:prepare-update": "node scripts/desktop-update.mjs",
@@ -27,12 +28,13 @@
     "dist:release": "npm run dist -- --config.forceCodeSigning=true",
     "dist:linux": "npm run assets && npm run build:renderer && electron-builder --linux deb rpm --publish never",
     "dist:mac": "npm run assets && npm run build:renderer && electron-builder --mac dmg --publish never",
-    "test": "node --test tests/packages.test.mjs tests/app-updates.test.mjs tests/voiceme.test.mjs tests/desktop-update.test.mjs tests/download-manifest.test.mjs",
+    "test": "node --test tests/packages.test.mjs tests/vibecodingstudio.test.mjs tests/app-updates.test.mjs tests/voiceme.test.mjs tests/desktop-update.test.mjs tests/download-manifest.test.mjs",
     "test:windows": "npm run build:renderer && node tests/windows-smoke.mjs",
     "test:windows:local": "npm run build:renderer && node tests/testme-local-smoke.mjs",
     "test:app-update:windows": "npm run build:renderer && node tests/app-update-windows-smoke.mjs",
     "test:account:windows": "npm run build:renderer && node tests/account-windows-smoke.mjs",
     "test:oneforallvideo:windows": "npm run build:renderer && node tests/oneforallvideo-cold-windows-smoke.mjs",
+    "test:vibecodingstudio:windows": "npm run build:renderer && node tests/vibecodingstudio-windows-smoke.mjs",
     "test:voiceme:windows": "npm run build:renderer && node tests/voiceme-windows-smoke.mjs"
   },
   "devDependencies": {

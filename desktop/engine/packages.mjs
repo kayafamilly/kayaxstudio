@@ -3,13 +3,14 @@ import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promise
 import { join } from "node:path";
 import { readModelCatalog } from "./voiceme-assets.mjs";
 import { oneForAllVideoFiles } from "./oneforallvideo.mjs";
+import { vibeCodingStudioFiles } from "./vibecodingstudio.mjs";
 import { readFileModules } from "./anythingpdf/modules.mjs";
 
 import { format, idPattern, compareVersion, readSignedCatalog } from "./catalog.mjs";
 export { format, maxPackageBytes, idPattern, versionPattern, compareVersion, readSignedCatalog } from "./catalog.mjs";
 
 const filePattern = /^(?:[a-z0-9_-]+\/)*[a-z0-9_.-]+$/;
-const actionOwners = { "vibetest-api": "vibetest", "voiceme-local": "voiceme", "vibepdf-local": "vibepdf", "oneforallvideo-local": "oneforallvideo" };
+const actionOwners = { "vibetest-api": "vibetest", "voiceme-local": "voiceme", "vibepdf-local": "vibepdf", "oneforallvideo-local": "oneforallvideo", "vibecodingstudio-local": "vibecodingstudio" };
 const httpsOrigin = /^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 export const fileTypes = {
   html: "text/html; charset=utf-8", js: "application/javascript; charset=utf-8",
@@ -55,6 +56,7 @@ export function readBundle(raw, item) {
     catch { throw new Error("INVALID_PACKAGE"); }
   }
   if (bundle.permissions.includes("oneforallvideo-local")) oneForAllVideoFiles(bundle);
+  if (bundle.permissions.includes("vibecodingstudio-local")) vibeCodingStudioFiles(bundle);
   if (bundle.permissions.includes("vibepdf-local")) readFileModules(bundle);
   return bundle;
 }

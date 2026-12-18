@@ -88,7 +88,7 @@ interface DesktopBridge {
   action(action: "remove", id: string, locale: Locale, deleteVoice?: boolean): Promise<void>;
   action(action: "update-install"): Promise<"started" | "invalid" | "busy" | "unavailable">;
   updateStatus(listener: (status: DesktopUpdate) => void): () => void;
-  videoLaunchError(listener: (code: "VIDEO_RUNTIME_INVALID" | "VIDEO_START_FAILED") => void): () => void;
+  videoLaunchError(listener: (code: "VIDEO_RUNTIME_INVALID" | "VIDEO_START_FAILED" | "VIBECODING_RUNTIME_INVALID" | "VIBECODING_START_FAILED") => void): () => void;
   progress(listener: (event: { id: string; value: number }) => void): () => void;
   appUpdate(listener: (event: { id: string; open: boolean; required: boolean }) => void): () => void;
   screen(listener: (screen: "subscription") => void): () => void;

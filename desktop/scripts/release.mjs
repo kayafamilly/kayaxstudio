@@ -8,6 +8,8 @@ import { modelAssetPath, qualityFiles, readModelCatalog, runtimeArchive } from "
 import { prepareModelAssets, stageModelAssets, stageRuntimeAsset } from "./voiceme-models.mjs";
 import { oneForAllVideoAssetPath, oneForAllVideoFiles } from "../engine/oneforallvideo.mjs";
 import { stageOneForAllVideoFiles } from "./oneforallvideo.mjs";
+import { vibeCodingStudioAssetPath, vibeCodingStudioFiles } from "../engine/vibecodingstudio.mjs";
+import { stageVibeCodingStudioFiles } from "./vibecodingstudio.mjs";
 import { fileModulePath } from "../engine/anythingpdf/modules.mjs";
 import { stageFileModules } from "./anythingpdf-assets.mjs";
 
@@ -30,6 +32,8 @@ if (appsOnly && (!inherit || !args.includes("--no-default"))) {
 }
 const videoRuntimeArg = args.find((arg) => arg.startsWith("--oneforallvideo-runtime="));
 const videoRuntime = videoRuntimeArg && resolve(videoRuntimeArg.slice("--oneforallvideo-runtime=".length));
+const studioRuntimeArg = args.find((arg) => arg.startsWith("--vibecodingstudio-runtime="));
+const studioRuntime = studioRuntimeArg && resolve(studioRuntimeArg.slice("--vibecodingstudio-runtime=".length));
 const pdfRuntime = process.env.ANYTHINGPDF_RUNTIME_ARCHIVES && resolve(process.env.ANYTHINGPDF_RUNTIME_ARCHIVES);
 // --min-version=id:x.y.z forces installed copies of that application under x.y.z to update before opening.
 const minVersions = new Map(args.filter((arg) => arg.startsWith("--min-version=")).map((arg) => {
@@ -80,6 +84,9 @@ function describeDownload(item, bundle) {
   if (bundle.permissions.includes("oneforallvideo-local")) {
     const bytes = Object.values(oneForAllVideoFiles(bundle)).reduce((sum, file) => sum + file.size, item.bytes);
     item.downloadBytes = { fr: bytes, en: bytes };
+  } else if (bundle.permissions.includes("vibecodingstudio-local")) {
+    const bytes = Object.values(vibeCodingStudioFiles(bundle)).reduce((sum, file) => sum + file.size, item.bytes);
+    item.downloadBytes = { fr: bytes, en: bytes };
   } else if (bundle.permissions.includes("voiceme-local")) {
     const models = readModelCatalog(Buffer.from(bundle.files["models.json"], "base64").toString("utf8"));
     const verificationBytes = models.quality ? Object.keys(qualityFiles).reduce((sum, name) => sum + models.quality[name].size, 0) : 0;
@@ -96,6 +103,9 @@ for (const item of previous) {
   await writeFile(join(output, item.package), raw);
   if (!appsOnly && bundle.permissions.includes("oneforallvideo-local")) {
     await stageOneForAllVideoFiles(bundle, output, (name, file) => join(inherit, oneForAllVideoAssetPath(bundle, name, file)));
+  }
+  if (!appsOnly && bundle.permissions.includes("vibecodingstudio-local")) {
+    await stageVibeCodingStudioFiles(bundle, output, (name, file) => join(inherit, vibeCodingStudioAssetPath(bundle, name, file)));
   }
   if (!appsOnly && bundle.permissions.includes("vibepdf-local")) {
     await stageFileModules(bundle, output, (name, file) => join(inherit, fileModulePath(name, file)));
@@ -124,13 +134,17 @@ for (const source of sources) {
     if (order === 0 && existing.sha256 === item.sha256) continue;
     if (order <= 0) throw new Error(`Increment the published version before replacing ${id} ${existing.version}.`);
   }
-  if (appsOnly && (bundle.permissions.includes("oneforallvideo-local") ||
+  if (appsOnly && (bundle.permissions.includes("oneforallvideo-local") || bundle.permissions.includes("vibecodingstudio-local") ||
       (bundle.permissions.includes("voiceme-local") && bundle.files["models.json"] !== inheritedVoiceModels))) {
     throw new Error(`Use full staging when updating external runtime assets for ${id}.`);
   }
   if (bundle.permissions.includes("oneforallvideo-local")) {
     if (!videoRuntime) throw new Error("Provide --oneforallvideo-runtime=PORTABLE_WINDOWS_DIRECTORY.");
     await stageOneForAllVideoFiles(bundle, output, (name) => join(videoRuntime, name));
+  }
+  if (bundle.permissions.includes("vibecodingstudio-local")) {
+    if (!studioRuntime) throw new Error("Provide --vibecodingstudio-runtime=PORTABLE_WINDOWS_DIRECTORY.");
+    await stageVibeCodingStudioFiles(bundle, output, (name) => join(studioRuntime, name));
   }
   if (bundle.permissions.includes("vibepdf-local") && compareVersion(bundle.version, "1.1.0") >= 0) {
     if (appsOnly || !pdfRuntime || !bundle.files["runtimes.json"]) throw new Error("Provide the complete AnythingPDF runtime archives for the release.");

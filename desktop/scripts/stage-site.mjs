@@ -8,6 +8,8 @@ import { fileDigest, modelAssetPath, readModelCatalog, runtimeArchive } from "..
 import { stageModelAssets, stageRuntimeAsset } from "./voiceme-models.mjs";
 import { oneForAllVideoAssetPath } from "../engine/oneforallvideo.mjs";
 import { stageOneForAllVideoFiles } from "./oneforallvideo.mjs";
+import { vibeCodingStudioAssetPath } from "../engine/vibecodingstudio.mjs";
+import { stageVibeCodingStudioFiles } from "./vibecodingstudio.mjs";
 import { fileModulePath } from "../engine/anythingpdf/modules.mjs";
 import { stageFileModules } from "./anythingpdf-assets.mjs";
 
@@ -67,6 +69,9 @@ for (const item of apps) {
   const bundle = readBundle(await readFile(join(release, item.package)), item);
   if (bundle.permissions.includes("oneforallvideo-local")) {
     await stageOneForAllVideoFiles(bundle, destination, (name, file) => join(release, oneForAllVideoAssetPath(bundle, name, file)));
+  }
+  if (bundle.permissions.includes("vibecodingstudio-local")) {
+    await stageVibeCodingStudioFiles(bundle, destination, (name, file) => join(release, vibeCodingStudioAssetPath(bundle, name, file)));
   }
   if (bundle.permissions.includes("vibepdf-local")) {
     await stageFileModules(bundle, destination, (name, file) => join(release, fileModulePath(name, file)));
