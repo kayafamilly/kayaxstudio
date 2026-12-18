@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, Float, Lightformer, RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
@@ -112,7 +112,16 @@ function Clear() {
 }
 
 export default function PrismScene({ accent, running, pixels = 46 }: { accent: [string, string]; running: boolean; pixels?: number }) {
-  return <Canvas className="kx-prism-canvas" dpr={[1, 1.5]} frameloop={running ? "always" : "demand"}
+  // Renders continuously only while the hero is on screen: scrolled away, it costs nothing.
+  const [visible, setVisible] = useState(true);
+  const observer = useRef<IntersectionObserver | null>(null);
+  useEffect(() => () => observer.current?.disconnect(), []);
+  const live = running && visible;
+  return <Canvas className="kx-prism-canvas" dpr={[1, 1.5]} frameloop={live ? "always" : "demand"}
+    onCreated={({ gl }) => {
+      observer.current = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
+      observer.current.observe(gl.domElement);
+    }}
     camera={{ position: [0, 0, 8.4], fov: 38 }} gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
     aria-hidden="true">
     <Clear />
@@ -125,7 +134,7 @@ export default function PrismScene({ accent, running, pixels = 46 }: { accent: [
       <Lightformer intensity={1.4} position={[-5, 0, 2]} scale={[2, 6, 1]} color="#12c6ee" />
       <Lightformer intensity={1.4} position={[5, -1, 2]} scale={[2, 6, 1]} color="#8e2df5" />
     </Environment>
-    <Float speed={running ? 1.4 : 0} rotationIntensity={.25} floatIntensity={.6}>
+    <Float speed={live ? 1.4 : 0} rotationIntensity={.25} floatIntensity={.6}>
       <Logo />
     </Float>
     <Pixels count={pixels} accent={accent} />

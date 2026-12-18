@@ -8,7 +8,17 @@
   <link rel="stylesheet" href="/renderer.css">
 </head>
 <body>
-  <div id="root"></div>
+  <!-- Shown until React mounts: the same K loader as kx-ui/fx/KMark.tsx (kept in sync by hand). -->
+  <div id="root">
+    <div class="boot"><div class="kx-loader" role="status">
+      <svg class="kx-k" data-variant="loader" width="72" height="72" viewBox="0 0 64 64" aria-hidden="true" overflow="visible">
+        <defs><linearGradient id="kx-boot-k" x1="13" y1="10" x2="52" y2="56" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#b4f5a8"/><stop offset=".3" stop-color="#19e6b0"/><stop offset=".55" stop-color="#12c6ee"/><stop offset=".78" stop-color="#4c5cff"/><stop offset="1" stop-color="#8e2df5"/></linearGradient></defs>
+        <g class="kx-k-body" fill="none" stroke="url(#kx-boot-k)" stroke-width="10.5"><path d="M23 35.5 46.5 50.5" stroke-linecap="round"/><path d="M18.75 47.5V16.5" stroke-linecap="round"/><path d="M21.5 36 34 23.5"/></g>
+        <g class="kx-k-pixels" fill="url(#kx-boot-k)"><rect class="kx-k-px" x="29.4" y="19.2" width="4.4" height="4.4" rx="0.79"/><rect class="kx-k-px" x="34.2" y="19.2" width="4.4" height="4.4" rx="0.79"/><rect class="kx-k-px" x="34.2" y="24" width="4.4" height="4.4" rx="0.79"/><rect class="kx-k-px" x="34.2" y="14.4" width="4.4" height="4.4" rx="0.79"/><rect class="kx-k-px" x="39.2" y="19.4" width="3.8" height="3.8" rx="0.68"/><rect class="kx-k-px" x="39.4" y="12.6" width="3.4" height="3.4" rx="0.61"/><rect class="kx-k-px" x="43.8" y="16.6" width="3" height="3" rx="0.54"/><rect class="kx-k-px" x="44.2" y="8.8" width="2.8" height="2.8" rx="0.5"/><rect class="kx-k-px" x="49.2" y="12.8" width="2.4" height="2.4" rx="0.43"/><rect class="kx-k-px" x="49.6" y="4.8" width="2.2" height="2.2" rx="0.4"/></g>
+      </svg>
+      <span class="kx-visually-hidden">kayaXstudio Desktop</span>
+    </div></div>
+  </div>
   <script type="module" src="/renderer.js"></script>
 </body>
 </html>

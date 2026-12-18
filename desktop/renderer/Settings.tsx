@@ -4,6 +4,7 @@ import { Brush, CreditCard, Gauge, Languages, MessageSquareText, Moon, Monitor, 
 import { Radio, RadioGroup } from "react-aria-components";
 import { Badge, Button } from "../kx-ui/components";
 import { CountUp } from "../kx-ui/fx/motion-fx";
+import { KLoader } from "../kx-ui/fx/KMark";
 import { setPrefs, usePrefs, type EffectsChoice, type MotionChoice, type ThemeChoice } from "../kx-ui/prefs";
 import { spring } from "../kx-ui/motion";
 import type { Locale, StoreAccess } from "./catalog";
@@ -131,7 +132,7 @@ export function Settings({ locale, tab, access, onTab, onLanguage, onRefresh, on
   const tabs = order.filter((id) => id === "subscription" || id === "general" || id === "appearance" || panels[id]);
   const current = tabs.includes(tab) ? tab : "subscription";
   const extra = current !== "subscription" && current !== "general" && current !== "appearance" ? panels[current] : null;
-  const status = access === undefined ? null : !access ? <div className="status-card" data-state="unknown">
+  const status = access === undefined ? <div className="status-card"><KLoader size={32} className="panel-loader" /></div> : !access ? <div className="status-card" data-state="unknown">
     <h3>{t.unknown}</h3><p>{t.unknownInfo}</p><Button size="sm" variant="secondary" onClick={onRefresh}>{t.retry}</Button>
   </div> : access.status === "trial" ? <div className="status-card" data-state="trial">
     <div className="trial-days" aria-hidden="true">{[0, 1, 2].map((day) => <span key={day} data-on={day < access.daysLeft || undefined} />)}</div>

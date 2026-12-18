@@ -14,7 +14,8 @@ import "./store.css";
 import { Badge, Button, Dialog, IconButton, Kbd, Menu, ProgressBar, ProgressRing, SegmentedTabs, Skeleton, Tooltip, TooltipProvider, trackPointer } from "../kx-ui/components";
 import { AgentCover, AgentEmblem, PrismeLogo, accentStyle, identity } from "../kx-ui/fx/identity";
 import { AgentRibbon, DecryptedText, Reveal, SplitTitle, burstFrom, flyPixels } from "../kx-ui/fx/motion-fx";
-import { Splash, splashDue } from "../kx-ui/fx/Splash";
+import { Intro, introDue } from "../kx-ui/fx/Intro";
+import { KLoader, KMark } from "../kx-ui/fx/KMark";
 import { getPrefs, isDark, reducedMotion, setPrefs, useEffectsLevel, usePrefs } from "../kx-ui/prefs";
 import { spring } from "../kx-ui/motion";
 import { prismPointer } from "../kx-ui/three/pointer";
@@ -117,7 +118,7 @@ function App() {
   const [operations, setOperations] = useState<Record<string, Operation>>({});
   const [access, setAccess] = useState<StoreAccess | null>();
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("subscription");
-  const [splash, setSplash] = useState(splashDue);
+  const [intro, setIntro] = useState(introDue);
   const [tour, setTour] = useState(() => !onboardingSeen());
   const [allProjects, setAllProjects] = useState(false);
   const [usage, reloadUsage] = useGoogleUsage();
@@ -568,13 +569,14 @@ function App() {
   const featuredIdentity = featured ? identity(featured.id) : null;
   const hero = featured && featuredIdentity && <div className="hero-stage" data-agent={featured.id} style={accentStyle(featured.id)}>
     <div className="hero-backdrop" aria-hidden="true">
-      {effects !== "eco" && <Suspense fallback={null}>
+      {/* The WebGL layers wait for the intro to end: it covers them, and they would cost it frames. */}
+      {effects !== "eco" && !intro && <Suspense fallback={null}>
         <MeshBackdrop colors={dark ? ["#08090f", featuredIdentity.b, "#4c5cff", "#12c6ee", "#0c0e16"] : ["#f7f5f0", featuredIdentity.a, "#9aa4ff", "#8ef0d0", "#fbfaf7"]}
           speed={effects === "high" ? .22 : 0} />
       </Suspense>}
     </div>
     <div className="hero-3d" aria-hidden="true">
-      {effects === "high" && <Suspense fallback={null}><PrismScene accent={[featuredIdentity.a, featuredIdentity.b]} running={!splash} /></Suspense>}
+      {effects === "high" && !intro && <Suspense fallback={<KLoader size={72} className="hero-loader" />}><PrismScene accent={[featuredIdentity.a, featuredIdentity.b]} running={!reducedMotion()} /></Suspense>}
       {effects !== "high" && <div className="hero-3d-fallback"><PrismeLogo size={220} animated={effects === "balanced"} /></div>}
     </div>
     <section id="hero" className="hero" aria-labelledby="featured-name">
@@ -642,7 +644,7 @@ function App() {
             <Tooltip content={offline ? t.offline : t.refresh}>
               <Button id="refresh" className="sync-button" size="sm" variant="ghost" aria-label={t.refresh} disabled={loading} onClick={() => void refresh()}
                 icon={offline ? <WifiOff /> : <span className="online-dot" data-offline={offline} />}
-                iconAfter={<RefreshCw className={loading ? "spinning" : undefined} />}>
+                iconAfter={loading ? <KMark size={18} variant="loader" className="sync-k" /> : <RefreshCw />}>
                 <span className="sync-text">{loading ? t.loading : offline ? t.offline : ui.connection}</span>
               </Button>
             </Tooltip>
@@ -738,7 +740,10 @@ function App() {
                       {previews.length > 0 && !query && <Button variant="ghost" size="sm" onClick={() => document.getElementById("development-heading")?.focus()}>{ui.projects}</Button>}
                     </div>
                   </div>
-                  {loading && inStore && !matching.length ? <div className="cards">{[0, 1, 2].map((index) => <Skeleton key={index} className="card-skeleton" />)}</div>
+                  {loading && inStore && !matching.length ? <div className="catalog-loading">
+                    <KLoader size={64} label={t.loading} />
+                    <div className="cards" aria-hidden="true">{[0, 1, 2].map((index) => <Skeleton key={index} className="card-skeleton" />)}</div>
+                  </div>
                   : matching.length ? <div className="cards">{matching.map(card)}</div> : <motion.div className="empty" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
                     <div className="empty-emblems" aria-hidden="true">{["vibetest", "voiceme", "vibepdf"].map((id, index) =>
                       <motion.span key={id} animate={reducedMotion() ? undefined : { y: [0, -6, 0] }} transition={{ duration: 3.2, repeat: Infinity, delay: index * .4, ease: "easeInOut" }}>
@@ -760,8 +765,8 @@ function App() {
           </div>
         </main>
       </div>
-      {splash && <Splash target={() => document.querySelector(".kx-brand-logo")} onDone={() => setSplash(false)} />}
-      <Onboarding locale={locale} open={tour && !splash} onClose={() => setTour(false)} />
+      {intro && <Intro locale={locale} target={() => document.querySelector(".kx-brand-logo")} onDone={() => setIntro(false)} />}
+      <Onboarding locale={locale} open={tour && !intro} onClose={() => setTour(false)} />
       <UpdateDialog update={appUpdate} locale={locale} onClose={nextUpdate}
         onUpdate={(update) => void acceptUpdate(update)} onLater={(update) => void postponeUpdate(update)} />
       <Dialog isOpen={Boolean(remove)} onClose={() => setRemove(undefined)} width={440} role="alertdialog"

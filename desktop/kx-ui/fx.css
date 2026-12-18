@@ -59,6 +59,39 @@
 .kx-cover-emblem { filter: drop-shadow(0 10px 24px color-mix(in oklch, var(--kx-accent-2) 40%, transparent)); transform: translate(calc(var(--art-x, 0px) * -.6), calc(var(--art-y, 0px) * -.6)); transition: transform 300ms var(--kx-ease-out); }
 .kx-cover-emblem .kx-emblem-tile { opacity: .22; }
 
+/* ---------- Generated art (Nano Banana): icons and covers ---------- */
+.kx-emblem-art { border-radius: 26%; box-shadow: 0 8px 22px -8px color-mix(in oklch, var(--kx-accent-2, var(--kx-cobalt)) 55%, transparent); }
+.kx-emblem-face { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; background: #08090f; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .12); }
+.kx-emblem-face::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), inset 0 0 0 1px rgb(255 255 255 / .1); pointer-events: none; }
+.kx-emblem-face img { display: block; width: 100%; height: 100%; object-fit: cover; transform: scale(1.04); transition: transform var(--kx-duration-slow) var(--kx-ease-out); }
+:where(button, a, article, .kx-hover):hover > .kx-emblem-art img, .kx-emblem-art:hover img { transform: scale(1.12) rotate(-2deg); }
+.kx-emblem-shine, .kx-cover-shine {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / .28) 48%, transparent 60%);
+  transform: translateX(-120%);
+  pointer-events: none;
+}
+:where(button, a, article, .kx-hover):hover > .kx-emblem-art .kx-emblem-shine, .kx-emblem-art:hover .kx-emblem-shine, :where(article):hover .kx-emblem-art .kx-emblem-shine,
+:where(article, .kx-hover):hover .kx-cover-shine, .kx-cover:hover .kx-cover-shine { animation: kx-shine 900ms var(--kx-ease-out); }
+@keyframes kx-shine { to { transform: translateX(120%); } }
+.kx-emblem-art[data-state="sleep"] { filter: saturate(.6) brightness(.9); }
+
+.kx-cover[data-art="image"] { background: #08090f; }
+/* Outer layer follows the pointer, inner layer drifts slowly on its own: the art always feels alive. */
+.kx-cover-art {
+  position: absolute;
+  inset: -6%;
+  z-index: -1;
+  transform: translate(calc(var(--art-x, 0px) * -1.2), calc(var(--art-y, 0px) * -1.2));
+  transition: transform 400ms var(--kx-ease-out);
+}
+.kx-cover-art img { display: block; width: 100%; height: 100%; object-fit: cover; animation: kx-cover-drift 22s var(--kx-ease-in-out) infinite alternate; transition: filter var(--kx-duration-slow) var(--kx-ease-out); }
+@keyframes kx-cover-drift { from { transform: scale(1.02) translate(0, 0); } to { transform: scale(1.1) translate(-1.5%, -1%); } }
+:where(article, .kx-hover):hover .kx-cover-art img, .kx-cover:hover .kx-cover-art img { filter: saturate(1.15) brightness(1.06); }
+.kx-cover[data-art="image"]::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, transparent 55%, rgb(8 9 15 / .35)); pointer-events: none; }
+
 /* ---------- Ribbon (agent logos) ---------- */
 .kx-ribbon {
   position: relative;
@@ -95,21 +128,80 @@
 .kx-mesh { position: absolute; inset: 0; }
 .kx-prism-canvas { position: absolute !important; inset: 0; }
 
-.kx-splash {
-  --kx-splash-veil: 1;
+/* ---------- The K: logo, loader, intro ---------- */
+.kx-k { display: block; overflow: visible; }
+/* CSS origins for the CSS animations only: in the intro, GSAP computes its own SVG origins. */
+.kx-k:not([data-variant="intro"]) .kx-k-px { transform-box: fill-box; transform-origin: center; }
+.kx-k .kx-k-trail { opacity: 0; }
+
+/* float: the escaped pixels drift gently (sidebar logo, onboarding). */
+.kx-k[data-variant="float"] .kx-k-px:not([data-attached]) { animation: kx-pixel-float 4.8s var(--kx-ease-in-out) infinite; }
+.kx-k[data-variant="float"] .kx-k-px:nth-child(2n) { animation-delay: -1.6s; animation-duration: 5.6s; }
+.kx-k[data-variant="float"] .kx-k-px:nth-child(3n) { animation-delay: -3.1s; animation-duration: 6.2s; }
+@keyframes kx-pixel-float { 50% { transform: translate(1.5px, -2px) rotate(8deg); opacity: .7; } }
+
+/* loader: the arm keeps shedding its square pixels, which drift off to the upper right and form again. */
+.kx-k[data-variant="loader"] .kx-k-body { animation: kx-k-breathe 1.9s var(--kx-ease-in-out) infinite; }
+.kx-k[data-variant="loader"] .kx-k-px { animation: kx-k-shed 1.9s cubic-bezier(.33, .7, .35, 1) infinite both; }
+.kx-k[data-variant="loader"] .kx-k-px:nth-child(1) { --dx: 3px; --dy: -8px; --r: 70deg; animation-delay: -.2s; }
+.kx-k[data-variant="loader"] .kx-k-px:nth-child(2) { --dx: 8px; --dy: -9px; --r: -50deg; animation-delay: -.5s; }
+.kx-k[data-variant="loader"] .kx-k-px:nth-child(3) { --dx: 10px; --dy: -4px; --r: 90deg; animation-delay: -.95s; }
+.kx-k[data-variant="loader"] .kx-k-px:nth-child(4) { --dx: 5px; --dy: -11px; --r: 40deg; animation-delay: -1.35s; }
+.kx-k[data-variant="loader"] .kx-k-px:nth-child(5) { --dx: 10px; --dy: -8px; --r: -80deg; animation-delay: -.7s; }
+.kx-k[data-variant="loader"] .kx-k-px:nth-child(6) { --dx: 7px; --dy: -12px; --r: 60deg; animation-delay: -1.1s; }
+.kx-k[data-variant="loader"] .kx-k-px:nth-child(7) { --dx: 12px; --dy: -6px; --r: -40deg; animation-delay: -1.55s; }
+.kx-k[data-variant="loader"] .kx-k-px:nth-child(8) { --dx: 7px; --dy: -10px; --r: 110deg; animation-delay: -.35s; }
+.kx-k[data-variant="loader"] .kx-k-px:nth-child(9) { --dx: 9px; --dy: -5px; --r: -70deg; animation-delay: -.85s; }
+.kx-k[data-variant="loader"] .kx-k-px:nth-child(10) { --dx: 5px; --dy: -7px; --r: 50deg; animation-delay: -1.7s; }
+@keyframes kx-k-shed {
+  0% { opacity: 0; transform: scale(.25); }
+  14% { opacity: 1; transform: scale(1); }
+  40% { opacity: 1; transform: translate(0, 0) rotate(0) scale(1); }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--r)) scale(.3); }
+}
+@keyframes kx-k-breathe { 50% { opacity: .86; } }
+
+.kx-loader { display: grid; justify-items: center; gap: 14px; opacity: 0; transition: opacity var(--kx-duration-base) var(--kx-ease-out); }
+.kx-loader[data-visible] { opacity: 1; }
+.kx-loader .kx-k { filter: drop-shadow(0 10px 26px rgb(76 92 255 / .32)); }
+.kx-loader-label { color: var(--kx-text-2); font: 550 13px/1.3 var(--kx-font-text); letter-spacing: .01em; }
+
+/* intro: everything starts hidden, GSAP reveals it. */
+.kx-k[data-variant="intro"] .kx-k-body path { opacity: 0; }
+.kx-k[data-variant="intro"] .kx-k-px { opacity: 0; }
+.kx-intro {
+  --kx-intro-veil: 1;
   position: fixed;
   inset: 0;
   z-index: 100;
   display: grid;
   place-items: center;
-  background: color-mix(in oklch, var(--kx-canvas) calc(var(--kx-splash-veil) * 100%), transparent);
+  background: color-mix(in oklch, var(--kx-canvas) calc(var(--kx-intro-veil) * 100%), transparent);
   cursor: pointer;
+  user-select: none;
 }
-.kx-splash-grid { position: absolute; width: calc(9 * 18px); height: calc(9 * 18px); left: calc(50% - 63px); top: calc(50% - 81px); }
-.kx-splash-pixel { position: absolute; width: 15px; height: 15px; border-radius: 4px; box-shadow: 0 0 18px color-mix(in oklch, currentColor 30%, transparent); }
-.kx-splash-logo { opacity: 0; filter: drop-shadow(0 18px 50px rgb(76 92 255 / .45)); }
+.kx-intro-stage { position: relative; display: grid; justify-items: center; }
+.kx-intro-glow {
+  position: absolute;
+  top: -110px;
+  width: 420px;
+  height: 420px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklch, var(--kx-cyan) 30%, transparent), color-mix(in oklch, var(--kx-violet) 16%, transparent) 55%, transparent);
+  filter: blur(18px);
+  opacity: 0;
+  pointer-events: none;
+}
+.kx-intro-mark { position: relative; filter: drop-shadow(0 22px 60px rgb(76 92 255 / .4)); }
+.kx-intro-word { margin: 26px 0 0; color: var(--kx-text); font: 700 44px/1 var(--kx-font-display); letter-spacing: -.035em; }
+.kx-intro-word span { display: inline-block; opacity: 0; }
+.kx-intro-word .kx-intro-x { background: var(--kx-prisme); background-clip: text; color: transparent; }
+.kx-intro-tagline { margin: 12px 0 0; color: var(--kx-text-2); font: 500 15px/1.4 var(--kx-font-text); letter-spacing: .01em; opacity: 0; }
+.kx-intro-skip { position: absolute; right: 28px; bottom: 24px; color: var(--kx-text-3); font: 500 12px var(--kx-font-text); }
 
-.kx-logo[data-animated] .kx-logo-pixels rect { animation: kx-pixel-float 4.8s var(--kx-ease-in-out) infinite; transform-box: fill-box; transform-origin: center; }
-.kx-logo[data-animated] .kx-logo-pixels rect:nth-child(2n) { animation-delay: -1.6s; animation-duration: 5.6s; }
-.kx-logo[data-animated] .kx-logo-pixels rect:nth-child(3n) { animation-delay: -3.1s; animation-duration: 6.2s; }
-@keyframes kx-pixel-float { 50% { transform: translate(1.5px, -2px) rotate(8deg); opacity: .7; } }
+/* Reduced motion: the loader only pulses its pixels in place (opacity), which still says "loading". */
+@media (prefers-reduced-motion: reduce) {
+  .kx-k[data-variant="loader"] .kx-k-px { animation: kx-k-blink 1.9s ease-in-out infinite; animation-duration: 1.9s !important; animation-iteration-count: infinite !important; }
+}
+html[data-motion="reduced"] .kx-k[data-variant="loader"] .kx-k-px { animation: kx-k-blink 1.9s ease-in-out infinite; animation-duration: 1.9s !important; animation-iteration-count: infinite !important; }
+@keyframes kx-k-blink { 50% { opacity: .35; } }
