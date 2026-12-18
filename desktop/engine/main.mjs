@@ -584,7 +584,7 @@ async function openAgent(id, locale, progress, skipKeyGuide = false, skipOptiona
     const profile = join(app.getPath("userData"), "agent-profiles", vibeCodingStudioId);
     await mkdir(profile, { recursive: true });
     // VibeCodingStudio uses the user's own AI (Antigravity or OpenRouter key), so it sends the Store no requests.
-    const child = await launchVibeCodingStudio(vibeCodingStudioRuntime(), profile, bundle, () => {}, progress);
+    const child = await launchVibeCodingStudio(vibeCodingStudioRuntime(), profile, bundle, () => {}, progress, locale);
     vibeCodingStudioProcess = child;
     child.once("exit", (code) => {
       if (vibeCodingStudioProcess === child) vibeCodingStudioProcess = undefined;

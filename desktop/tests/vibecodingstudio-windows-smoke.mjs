@@ -132,8 +132,9 @@ try {
     if (!title) await wait(250);
   }
   assert(title, "VibeCodingStudio did not show a window.");
-  const [spawned] = await store.evaluate(() => globalThis.studioSpawns.map(({ args, env }) => ({ args, flag: env.KAYAX_VIBECODINGSTUDIO, profile: env.KAYAX_VIBECODINGSTUDIO_PROFILE })));
+  const [spawned] = await store.evaluate(() => globalThis.studioSpawns.map(({ args, env }) => ({ args, flag: env.KAYAX_VIBECODINGSTUDIO, profile: env.KAYAX_VIBECODINGSTUDIO_PROFILE, language: env.KAYAX_LANGUAGE })));
   assert.equal(spawned.flag, "1");
+  assert.equal(spawned.language, "fr", "VibeCodingStudio did not get the Store's language.");
   assert.deepEqual(spawned.args, [`--user-data-dir=${join(profile, "agent-profiles", "vibecodingstudio")}`]);
   assert.deepEqual(accessRequests.at(-1), { appId: "vibecodingstudio", action: "open" });
   console.log(`Opened: "${title}" after ${((Date.now() - openedAt) / 1000).toFixed(1)} s.`);

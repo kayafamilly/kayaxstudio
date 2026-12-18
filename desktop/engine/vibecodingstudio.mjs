@@ -228,7 +228,8 @@ export async function removeVibeCodingStudioRuntime(userData) {
   verifiedRuntime = undefined;
 }
 
-export async function launchVibeCodingStudio(root, profile, bundle, receive, progress) {
+/** locale: the Store's language (en|fr); VibeCodingStudio shows its interface in it. */
+export async function launchVibeCodingStudio(root, profile, bundle, receive, progress, locale) {
   const directory = runtimeDirectory(root, bundle);
   progress?.(0);
   const valid = await verify(directory, vibeCodingStudioFiles(bundle), progress).catch(error => {
@@ -236,7 +237,7 @@ export async function launchVibeCodingStudio(root, profile, bundle, receive, pro
     throw new Error("VIBECODING_START_FAILED", { cause: error });
   });
   if (!valid) throw new Error("VIBECODING_RUNTIME_INVALID");
-  const env = { ...process.env, KAYAX_VIBECODINGSTUDIO: "1", KAYAX_VIBECODINGSTUDIO_PROFILE: profile };
+  const env = { ...process.env, KAYAX_VIBECODINGSTUDIO: "1", KAYAX_VIBECODINGSTUDIO_PROFILE: profile, KAYAX_LANGUAGE: locale === "fr" ? "fr" : "en" };
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.NODE_OPTIONS;
   const child = spawn(join(directory, entry), [`--user-data-dir=${profile}`], {
