@@ -39,6 +39,10 @@ jobs:
           sudo apt-get install -y ./dist/*.deb
           grep -q 'x-scheme-handler/kayaxstudio' /usr/share/applications/kayaxstudio-desktop.desktop
           test "$(rpm -qp --qf '%{ARCH}' dist/*.rpm)" = "$(uname -m)"
+          # Runner images share one machine-id, and the Store's 3-day trial is per machine-id on kayaxstudio.com.
+          # A fresh id gives each run its own trial instead of the long-expired one of the image.
+          sudo rm -f /etc/machine-id /var/lib/dbus/machine-id
+          sudo systemd-machine-id-setup
           xvfb-run -a node tests/installed-linux-smoke.mjs /usr/bin/kayaxstudio-desktop
       - uses: actions/upload-artifact@v6
         with:
