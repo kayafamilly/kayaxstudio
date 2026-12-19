@@ -43,7 +43,14 @@ jobs:
           # A fresh id gives each run its own trial instead of the long-expired one of the image.
           sudo rm -f /etc/machine-id /var/lib/dbus/machine-id
           sudo systemd-machine-id-setup
-          xvfb-run -a node tests/installed-linux-smoke.mjs /usr/bin/kayaxstudio-desktop
+          KAYAX_SMOKE_SHOT="$PWD/dist/smoke-failure.png" xvfb-run -a -s '-screen 0 1440x900x24' node tests/installed-linux-smoke.mjs /usr/bin/kayaxstudio-desktop
+      - if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: linux-${{ matrix.arch }}-smoke-failure
+          retention-days: 3
+          if-no-files-found: ignore
+          path: desktop/dist/smoke-failure.png
       - uses: actions/upload-artifact@v6
         with:
           name: linux-${{ matrix.arch }}

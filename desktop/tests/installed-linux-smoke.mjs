@@ -8,12 +8,13 @@ const executablePath = process.argv[2];
 assert.ok(executablePath, "Pass the installed executable path");
 const profile = await mkdtemp(join(tmpdir(), "kayax-desktop-smoke-"));
 let app;
+let store;
 try {
   app = await electron.launch({
     executablePath, chromiumSandbox: true, args: ["--use-fake-device-for-media-stream"],
     env: { ...process.env, XDG_CONFIG_HOME: profile },
   });
-  const store = await app.firstWindow();
+  store = await app.firstWindow();
   await store.locator('[data-app="vibetest"]').first().waitFor({ timeout: 45_000 });
   const catalog = await store.evaluate(() => window.kaya.action("cached-catalog"));
   assert.deepEqual(catalog.map(({ id }) => id), ["vibetest"]);
@@ -38,6 +39,13 @@ try {
   await store.evaluate(() => window.kaya.action("remove", "vibetest", "en"));
   assert.deepEqual(await store.evaluate(() => window.kaya.action("installed")), []);
   console.log("Installed package opened signed TestMe and captured simulated microphone audio with Chromium sandbox enabled.");
+} catch (error) {
+  // Show what the Store displayed, so a CI failure can be understood without a desktop.
+  if (store) {
+    console.error("Store text:", (await store.evaluate(() => document.body.innerText).catch((e) => String(e))).slice(0, 3000));
+    if (process.env.KAYAX_SMOKE_SHOT) await store.screenshot({ path: process.env.KAYAX_SMOKE_SHOT }).catch(() => {});
+  }
+  throw error;
 } finally {
   await app?.close();
   await rm(profile, { recursive: true, force: true });
